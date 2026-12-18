@@ -1,0 +1,29 @@
+flowchart TB
+  subgraph F["Security Frameworks / Guidelines (versioned)"]
+    direction LR
+    OW["OWASP<br/>API Top 10 / ASVS / WSTG"]
+    NI["NIST"]
+    PC["PCI DSS"]
+    CI["CIS"]
+    CU["Custom"]
+  end
+  REG["Framework Registry<br/>control IDs, versions, source metadata"]
+  MAP["Framework-to-Test Mappings<br/>many-to-many; coverage claims"]
+  CAT["API Security Test Catalog<br/>stable IDs, attack intent, prerequisites,<br/>expected behavior, safety metadata"]
+  INPUT["OpenAPI Specification<br/>+ Security Profile<br/>+ Test Fixtures"]
+  PLAN["Applicability & Test Planner<br/>applicable / needs context / not automatable"]
+  GEN["Postman Test Generator"]
+  OUT["Postman Collection<br/>Environment Templates<br/>Test Data / Manifest"]
+  RUN["Postman CLI / CI/CD"]
+  REPORT["Coverage & Results<br/>tested / failed / skipped / untestable"]
+  F --> REG --> MAP
+  MAP <--> CAT
+  CAT --> PLAN
+  INPUT --> PLAN
+  PLAN --> GEN --> OUT --> RUN --> REPORT
+  MAP --> REPORT
+  PLAN --> REPORT
+  classDef key fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
+  classDef neutral fill:#f7f7f7,stroke:#777,color:#222
+  class CAT key
+  class REG,MAP,PLAN,GEN,OUT,RUN,REPORT neutral
