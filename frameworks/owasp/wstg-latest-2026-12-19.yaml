@@ -1,0 +1,29 @@
+# Curated subset of source identifiers; not a reproduction of the source text.
+framework: "owasp-wstg"
+version: "latest@2026-12-19"
+scope: "selected-ids-only"
+controls:
+  -
+    id: "WSTG-APIT-01"
+    title: "API Reconnaissance"
+  -
+    id: "WSTG-APIT-02"
+    title: "API Broken Object Level Authorization"
+  -
+    id: "WSTG-APIT-03"
+    title: "Excessive Data Exposure"
+  -
+    id: "WSTG-APIT-04"
+    title: "API Broken Function Level Authorization"
+  -
+    id: "WSTG-APIT-05"
+    title: "API Authentication Mechanisms"
+  -
+    id: "WSTG-APIT-06"
+    title: "API Rate Limiting and Resource Consumption"
+  -
+    id: "WSTG-APIT-07"
+    title: "API Mass Assignment"
+  -
+    id: "WSTG-APIT-09"
+    title: "Inbound Webhooks"

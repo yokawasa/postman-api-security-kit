@@ -1,0 +1,58 @@
+# Family-level subject-matter links only; do NOT interpret as test execution or compliance coverage.
+schema_version: "0.1.0"
+framework: "owasp-wstg"
+version: "latest@2026-12-19"
+level: "family"
+mappings:
+  -
+    control_id: "WSTG-APIT-01"
+    family_ids:
+      - "INVENTORY-API"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "WSTG-APIT-02"
+    family_ids:
+      - "AUTHZ-OBJ"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "WSTG-APIT-03"
+    family_ids:
+      - "DATA-EXPOSURE"
+      - "AUTHZ-PROP"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "WSTG-APIT-04"
+    family_ids:
+      - "AUTHZ-FUNC"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "WSTG-APIT-05"
+    family_ids:
+      - "AUTHN-IDENTITY"
+      - "AUTHN-TOKEN"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "WSTG-APIT-06"
+    family_ids:
+      - "RESOURCE-LIMIT"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "WSTG-APIT-07"
+    family_ids:
+      - "AUTHZ-PROP"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "WSTG-APIT-09"
+    family_ids:
+      - "AUTHN-IDENTITY"
+      - "AUTHZ-TENANT"
+      - "BIZ-REPLAY"
+    relationship: "related"
+    review_state: "initial-curation"

@@ -1,0 +1,53 @@
+# Curated subset of source identifiers; not a reproduction of the source text.
+framework: "owasp-astf"
+version: "2.0.2"
+scope: "selected-ids-only"
+controls:
+  -
+    id: "ASTF-API1-2023"
+    title: "ASTF test category API1:2023"
+  -
+    id: "ASTF-API2-2023"
+    title: "ASTF test category API2:2023"
+  -
+    id: "ASTF-API3-2023"
+    title: "ASTF test category API3:2023"
+  -
+    id: "ASTF-API4-2023"
+    title: "ASTF test category API4:2023"
+  -
+    id: "ASTF-API5-2023"
+    title: "ASTF test category API5:2023"
+  -
+    id: "ASTF-API6-2023"
+    title: "ASTF test category API6:2023"
+  -
+    id: "ASTF-API7-2023"
+    title: "ASTF test category API7:2023"
+  -
+    id: "ASTF-API8-2023"
+    title: "ASTF test category API8:2023"
+  -
+    id: "ASTF-API9-2023"
+    title: "ASTF test category API9:2023"
+  -
+    id: "ASTF-API10-2023"
+    title: "ASTF test category API10:2023"
+  -
+    id: "ASTF-GRAPHQL-2023"
+    title: "GraphQL checks"
+  -
+    id: "ASTF-GRPC-2023"
+    title: "gRPC checks"
+  -
+    id: "ASTF-MTLS-2023"
+    title: "Mutual TLS checks"
+  -
+    id: "ASTF-LLM-2023"
+    title: "LLM prompt injection checks"
+  -
+    id: "ASTF-INJECTION-2023"
+    title: "SQL and NoSQL injection checks"
+  -
+    id: "ASTF-REDOS-2023"
+    title: "Regular expression denial of service checks"
