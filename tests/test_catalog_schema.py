@@ -140,7 +140,7 @@ class CatalogSchemaTests(unittest.TestCase):
             shutil.copytree(ROOT / "schema", root / "schema")
             shutil.copytree(ROOT / "examples/catalog", root / "examples/catalog")
             dst = root / "catalog/tests/authorization"
-            dst.mkdir(parents=True)
+            dst.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(root / "examples/catalog/AUTHZ-OBJ-001.yaml", dst / "AUTHZ-OBJ-001.yaml")
             self.assertEqual([], validate(root))
             other = root / "catalog/tests/other"
