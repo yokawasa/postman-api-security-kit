@@ -5,6 +5,7 @@ An independent, experimental API security testing toolkit for Postman, focused o
 ## Design documents
 
 - [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)
+- [Phase 6 Postman Security Test Generator](docs/postman-generator.md)
 - [Phase 5 Security Profile](docs/security-profile.md)
 - [Phase 4 OpenAPI Applicability and Inference](docs/openapi-applicability.md)
 - [Phase 3 Security Test Catalog (54 cases)](docs/security-test-catalog.md)
@@ -41,6 +42,10 @@ python scripts/security_profile.py refine --spec examples/openapi/orders.yaml --
 ```
 
 A generated profile contains **proposals**, not verified access permissions. No API requests are sent.
+
+## Generated BOLA test scope
+
+The [Postman generator](docs/postman-generator.md) supports one cross-user read scenario. A passing run establishes an owner baseline, a reviewed 403/404 denial, and that the configured canary was not found in the non-owner response body. It does **not** establish that no other data leaked. A 401 response fails because invalid authentication does not exercise object-level authorization.
 
 ## License
 
