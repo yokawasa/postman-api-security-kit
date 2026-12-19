@@ -1,0 +1,14 @@
+schema_version: "0.1.0"
+name: "Conservative OpenAPI applicability inference"
+statuses:
+  candidate: "A matching operation exists; runtime fixture and expected behavior still require validation."
+  context_required: "A structural candidate exists, but authorization or object context is unknown."
+  flow_required: "Business states and transitions cannot be inferred from API structure."
+  no_structural_match: "No safe structural candidate was found; this is not proof of non-applicability."
+rules:
+  - "Match only documented HTTP methods and explicit identifier locations."
+  - "Use root-level security unless the operation overrides it, including an empty override."
+  - "Require declared protected operations for authentication scenarios."
+  - "Never infer resource ownership, tenant membership, roles or business intent from parameter names."
+  - "Treat operation names and resource hints as advisory; do not use them as authorization proof."
+  - "Do not make HTTP requests or create executable Postman tests in this phase."
