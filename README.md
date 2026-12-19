@@ -5,6 +5,7 @@ An independent, experimental API security testing toolkit for Postman, focused o
 ## Design documents
 
 - [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)
+- [Phase 4 OpenAPI Applicability and Inference](docs/openapi-applicability.md)
 - [Phase 3 Security Test Catalog (54 cases)](docs/security-test-catalog.md)
 - [Phase 2 Catalog Authoring Guide](docs/catalog-authoring-guide.md)
 - [Catalog JSON Schema](schema/catalog.schema.json)
@@ -21,6 +22,14 @@ python scripts/validate_catalog.py
 python scripts/validate_test_mappings.py
 python -m unittest discover -s tests -v
 ```
+
+## Offline applicability planning
+
+```bash
+python scripts/plan_applicability.py --spec examples/openapi/orders.yaml --output /tmp/applicability.json
+```
+
+Reports are structural hints only; they do not execute requests or demonstrate security coverage.
 
 ## License
 

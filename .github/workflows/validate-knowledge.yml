@@ -3,11 +3,14 @@ on:
   pull_request:
     paths:
       - "catalog/**"
+      - "generation/**"
+      - "examples/openapi/**"
       - "frameworks/**"
       - "mappings/**"
       - "schema/**"
       - "examples/catalog/**"
       - "docs/catalog-authoring-guide.md"
+      - "docs/openapi-applicability.md"
       - "scripts/**"
       - "tests/**"
       - "requirements-dev.txt"
