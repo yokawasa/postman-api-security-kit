@@ -1,0 +1,58 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-FUNC-005"
+title: "Alternate administrative route"
+summary: "Evaluate alternate administrative route against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-FUNC"
+tags:
+  - "authorization"
+  - "function-level"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "invoke"
+  identifier_location: "path"
+  resource_hint: "restricted function"
+requires:
+  actors:
+    - "member"
+  resources:
+    - "restricted_function"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_restricted_function"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated restricted_function fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "member"
+  steps:
+    -
+      action: "mutate"
+      description: "Invoke the same privileged action via an alias or legacy API path."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Equivalent privileged functions must enforce equivalent role checks."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "An alternate route permits a forbidden administrative action."
+  verify_side_effects: true
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated restricted_function fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

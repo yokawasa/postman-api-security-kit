@@ -1,0 +1,65 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "BIZ-ABUSE-002"
+title: "Excessive account creation in bounded window"
+summary: "Evaluate excessive account creation in bounded window against explicit application policy using isolated test identities and resources."
+family: "BIZ-ABUSE"
+tags:
+  - "business-logic"
+  - "biz-abuse"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "create"
+  identifier_location: "body"
+  resource_hint: "signup flow"
+requires:
+  actors:
+    - "anonymous"
+  resources:
+    - "signup_flow"
+  security_profile: true
+  business_flow: true
+  fixtures:
+    - "prepared_signup_flow"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated signup_flow fixtures."
+  - "Define the baseline business rule, eligible states, and account limits in the Security Profile."
+attack:
+  actor: "anonymous"
+  steps:
+    -
+      action: "mutate"
+      description: "Attempt controlled repeated signups within an authorized low-volume test window."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "invariant"
+  oracle: "Documented signup protections must reject or gate attempts beyond policy limits."
+  allowed_statuses:
+    - 200
+    - 201
+    - 202
+    - 204
+    - 400
+    - 403
+    - 409
+    - 422
+    - 429
+  forbidden_effects:
+    - "Accounts are created beyond a configured business limit."
+  verify_side_effects: true
+generation:
+  openapi: "unavailable"
+  security_profile: "required"
+  business_flow: "required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated signup_flow fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

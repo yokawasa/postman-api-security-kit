@@ -1,0 +1,221 @@
+# Index of published catalog entries; examples are intentionally excluded.
+schema_version: "0.1.0"
+catalog_version: "0.1.0"
+description: "Declarative attack scenarios; no executable Postman tests yet."
+tests:
+  -
+    id: "AUTHZ-OBJ-001"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-001.yaml"
+  -
+    id: "AUTHZ-OBJ-002"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-002.yaml"
+  -
+    id: "AUTHZ-OBJ-003"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-003.yaml"
+  -
+    id: "AUTHZ-OBJ-004"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-004.yaml"
+  -
+    id: "AUTHZ-OBJ-005"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-005.yaml"
+  -
+    id: "AUTHZ-OBJ-006"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-006.yaml"
+  -
+    id: "AUTHZ-OBJ-007"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-007.yaml"
+  -
+    id: "AUTHZ-OBJ-008"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-008.yaml"
+  -
+    id: "AUTHZ-OBJ-009"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-009.yaml"
+  -
+    id: "AUTHZ-OBJ-010"
+    family: "AUTHZ-OBJ"
+    path: "catalog/tests/authorization/AUTHZ-OBJ-010.yaml"
+  -
+    id: "AUTHZ-PROP-001"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-001.yaml"
+  -
+    id: "AUTHZ-PROP-002"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-002.yaml"
+  -
+    id: "AUTHZ-PROP-003"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-003.yaml"
+  -
+    id: "AUTHZ-PROP-004"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-004.yaml"
+  -
+    id: "AUTHZ-PROP-005"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-005.yaml"
+  -
+    id: "AUTHZ-PROP-006"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-006.yaml"
+  -
+    id: "AUTHZ-PROP-007"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-007.yaml"
+  -
+    id: "AUTHZ-PROP-008"
+    family: "AUTHZ-PROP"
+    path: "catalog/tests/authorization/AUTHZ-PROP-008.yaml"
+  -
+    id: "AUTHZ-FUNC-001"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-001.yaml"
+  -
+    id: "AUTHZ-FUNC-002"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-002.yaml"
+  -
+    id: "AUTHZ-FUNC-003"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-003.yaml"
+  -
+    id: "AUTHZ-FUNC-004"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-004.yaml"
+  -
+    id: "AUTHZ-FUNC-005"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-005.yaml"
+  -
+    id: "AUTHZ-FUNC-006"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-006.yaml"
+  -
+    id: "AUTHZ-FUNC-007"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-007.yaml"
+  -
+    id: "AUTHZ-TENANT-001"
+    family: "AUTHZ-TENANT"
+    path: "catalog/tests/authorization/AUTHZ-TENANT-001.yaml"
+  -
+    id: "AUTHZ-TENANT-002"
+    family: "AUTHZ-TENANT"
+    path: "catalog/tests/authorization/AUTHZ-TENANT-002.yaml"
+  -
+    id: "AUTHZ-TENANT-003"
+    family: "AUTHZ-TENANT"
+    path: "catalog/tests/authorization/AUTHZ-TENANT-003.yaml"
+  -
+    id: "AUTHZ-TENANT-004"
+    family: "AUTHZ-TENANT"
+    path: "catalog/tests/authorization/AUTHZ-TENANT-004.yaml"
+  -
+    id: "AUTHZ-TENANT-005"
+    family: "AUTHZ-TENANT"
+    path: "catalog/tests/authorization/AUTHZ-TENANT-005.yaml"
+  -
+    id: "AUTHN-IDENTITY-001"
+    family: "AUTHN-IDENTITY"
+    path: "catalog/tests/authentication/AUTHN-IDENTITY-001.yaml"
+  -
+    id: "AUTHN-IDENTITY-002"
+    family: "AUTHN-IDENTITY"
+    path: "catalog/tests/authentication/AUTHN-IDENTITY-002.yaml"
+  -
+    id: "AUTHN-IDENTITY-003"
+    family: "AUTHN-IDENTITY"
+    path: "catalog/tests/authentication/AUTHN-IDENTITY-003.yaml"
+  -
+    id: "AUTHN-IDENTITY-004"
+    family: "AUTHN-IDENTITY"
+    path: "catalog/tests/authentication/AUTHN-IDENTITY-004.yaml"
+  -
+    id: "AUTHN-TOKEN-001"
+    family: "AUTHN-TOKEN"
+    path: "catalog/tests/authentication/AUTHN-TOKEN-001.yaml"
+  -
+    id: "AUTHN-TOKEN-002"
+    family: "AUTHN-TOKEN"
+    path: "catalog/tests/authentication/AUTHN-TOKEN-002.yaml"
+  -
+    id: "AUTHN-TOKEN-003"
+    family: "AUTHN-TOKEN"
+    path: "catalog/tests/authentication/AUTHN-TOKEN-003.yaml"
+  -
+    id: "AUTHN-TOKEN-004"
+    family: "AUTHN-TOKEN"
+    path: "catalog/tests/authentication/AUTHN-TOKEN-004.yaml"
+  -
+    id: "BIZ-FLOW-001"
+    family: "BIZ-FLOW"
+    path: "catalog/tests/business-logic/BIZ-FLOW-001.yaml"
+  -
+    id: "BIZ-FLOW-002"
+    family: "BIZ-FLOW"
+    path: "catalog/tests/business-logic/BIZ-FLOW-002.yaml"
+  -
+    id: "BIZ-FLOW-003"
+    family: "BIZ-FLOW"
+    path: "catalog/tests/business-logic/BIZ-FLOW-003.yaml"
+  -
+    id: "BIZ-FLOW-004"
+    family: "BIZ-FLOW"
+    path: "catalog/tests/business-logic/BIZ-FLOW-004.yaml"
+  -
+    id: "BIZ-FLOW-005"
+    family: "BIZ-FLOW"
+    path: "catalog/tests/business-logic/BIZ-FLOW-005.yaml"
+  -
+    id: "BIZ-FLOW-006"
+    family: "BIZ-FLOW"
+    path: "catalog/tests/business-logic/BIZ-FLOW-006.yaml"
+  -
+    id: "BIZ-REPLAY-001"
+    family: "BIZ-REPLAY"
+    path: "catalog/tests/business-logic/BIZ-REPLAY-001.yaml"
+  -
+    id: "BIZ-REPLAY-002"
+    family: "BIZ-REPLAY"
+    path: "catalog/tests/business-logic/BIZ-REPLAY-002.yaml"
+  -
+    id: "BIZ-REPLAY-003"
+    family: "BIZ-REPLAY"
+    path: "catalog/tests/business-logic/BIZ-REPLAY-003.yaml"
+  -
+    id: "BIZ-REPLAY-004"
+    family: "BIZ-REPLAY"
+    path: "catalog/tests/business-logic/BIZ-REPLAY-004.yaml"
+  -
+    id: "BIZ-ABUSE-001"
+    family: "BIZ-ABUSE"
+    path: "catalog/tests/business-logic/BIZ-ABUSE-001.yaml"
+  -
+    id: "BIZ-ABUSE-002"
+    family: "BIZ-ABUSE"
+    path: "catalog/tests/business-logic/BIZ-ABUSE-002.yaml"
+  -
+    id: "BIZ-ABUSE-003"
+    family: "BIZ-ABUSE"
+    path: "catalog/tests/business-logic/BIZ-ABUSE-003.yaml"
+  -
+    id: "DATA-EXPOSURE-001"
+    family: "DATA-EXPOSURE"
+    path: "catalog/tests/data-exposure/DATA-EXPOSURE-001.yaml"
+  -
+    id: "DATA-EXPOSURE-002"
+    family: "DATA-EXPOSURE"
+    path: "catalog/tests/data-exposure/DATA-EXPOSURE-002.yaml"
+  -
+    id: "DATA-EXPOSURE-003"
+    family: "DATA-EXPOSURE"
+    path: "catalog/tests/data-exposure/DATA-EXPOSURE-003.yaml"

@@ -1,0 +1,58 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-FUNC-006"
+title: "Role-restricted bulk function"
+summary: "Evaluate role-restricted bulk function against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-FUNC"
+tags:
+  - "authorization"
+  - "function-level"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "invoke"
+  identifier_location: "body"
+  resource_hint: "bulk target"
+requires:
+  actors:
+    - "member"
+  resources:
+    - "bulk_target"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_bulk_target"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated bulk_target fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "member"
+  steps:
+    -
+      action: "mutate"
+      description: "Invoke a bulk management function with a non-privileged identity."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "No privileged bulk changes may occur for a regular member."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "Restricted bulk management tasks execute."
+  verify_side_effects: true
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated bulk_target fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

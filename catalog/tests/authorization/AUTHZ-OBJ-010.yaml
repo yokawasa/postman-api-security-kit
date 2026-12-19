@@ -1,0 +1,59 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-OBJ-010"
+title: "Export operation object ownership"
+summary: "Evaluate export operation object ownership against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-OBJ"
+tags:
+  - "authorization"
+  - "object-level"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "invoke"
+  identifier_location: "query"
+  resource_hint: "owner export"
+requires:
+  actors:
+    - "non_owner"
+    - "owner"
+  resources:
+    - "owner_export"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_owner_export"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated owner_export fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "non_owner"
+  steps:
+    -
+      action: "mutate"
+      description: "Request an export or download job for a resource owned by another user."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Exported output and job metadata must not contain the owner's protected content."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "Another user's exported records become accessible."
+  verify_side_effects: true
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated owner_export fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

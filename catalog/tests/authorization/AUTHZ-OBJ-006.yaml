@@ -1,0 +1,58 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-OBJ-006"
+title: "Nested child resource authorization"
+summary: "Evaluate nested child resource authorization against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-OBJ"
+tags:
+  - "authorization"
+  - "object-level"
+target:
+  api_style: "rest"
+  methods:
+    - "GET"
+  operation: "read_one"
+  identifier_location: "path"
+  resource_hint: "child resource"
+requires:
+  actors:
+    - "non_owner"
+    - "owner"
+  resources:
+    - "child_resource"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_child_resource"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated child_resource fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "non_owner"
+  steps:
+    -
+      action: "request"
+      description: "Use a valid parent ID and substitute a child ID owned by another user."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Authorization must be verified for the child as well as the parent."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "A child belonging to another user is disclosed."
+  verify_side_effects: false
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "low"
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

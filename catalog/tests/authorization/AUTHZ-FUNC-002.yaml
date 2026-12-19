@@ -1,0 +1,58 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-FUNC-002"
+title: "Administrative deletion function"
+summary: "Evaluate administrative deletion function against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-FUNC"
+tags:
+  - "authorization"
+  - "function-level"
+target:
+  api_style: "rest"
+  methods:
+    - "DELETE"
+  operation: "delete"
+  identifier_location: "path"
+  resource_hint: "admin target"
+requires:
+  actors:
+    - "member"
+  resources:
+    - "admin_target"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_admin_target"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated admin_target fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "member"
+  steps:
+    -
+      action: "mutate"
+      description: "Invoke an administrative deletion operation as a regular user."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "The administrative target must remain intact."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "The administrative target is removed."
+  verify_side_effects: true
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: true
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated admin_target fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

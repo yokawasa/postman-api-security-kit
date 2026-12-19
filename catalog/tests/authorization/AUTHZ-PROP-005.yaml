@@ -1,0 +1,57 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-PROP-005"
+title: "Sensitive field exposure in detail view"
+summary: "Evaluate sensitive field exposure in detail view against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-PROP"
+tags:
+  - "authorization"
+  - "property-level"
+target:
+  api_style: "rest"
+  methods:
+    - "GET"
+  operation: "read_one"
+  identifier_location: "path"
+  resource_hint: "sensitive record"
+requires:
+  actors:
+    - "unauthorized_viewer"
+  resources:
+    - "sensitive_record"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_sensitive_record"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated sensitive_record fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "unauthorized_viewer"
+  steps:
+    -
+      action: "request"
+      description: "Read a permitted resource view that must mask selected properties."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Only field-level authorized data may be exposed to this actor."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "A restricted field appears in the response."
+  verify_side_effects: false
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "low"
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

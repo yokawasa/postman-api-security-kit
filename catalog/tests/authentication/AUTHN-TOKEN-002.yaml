@@ -1,0 +1,56 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHN-TOKEN-002"
+title: "Revoked token cannot authorize"
+summary: "Evaluate revoked token cannot authorize against explicit application policy using isolated test identities and resources."
+family: "AUTHN-TOKEN"
+tags:
+  - "authentication"
+target:
+  api_style: "rest"
+  methods:
+    - "GET"
+  operation: "read_one"
+  identifier_location: "path"
+  resource_hint: "protected resource"
+requires:
+  actors:
+    - "revoked_token_user"
+  resources:
+    - "protected_resource"
+  security_profile: false
+  business_flow: false
+  fixtures:
+    - "prepared_protected_resource"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated protected_resource fixtures."
+  - "Prepare the authentication credential state described by the scenario."
+attack:
+  actor: "revoked_token_user"
+  steps:
+    -
+      action: "request"
+      description: "Attempt resource access using a token revoked through a supported revocation flow."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Revoked credentials must no longer authorize protected requests."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "A revoked token remains accepted for protected access."
+  verify_side_effects: false
+generation:
+  openapi: "candidate"
+  security_profile: "not_required"
+  business_flow: "not_required"
+safety:
+  risk: "low"
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

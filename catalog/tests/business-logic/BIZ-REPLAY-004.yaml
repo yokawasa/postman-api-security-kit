@@ -1,0 +1,65 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "BIZ-REPLAY-004"
+title: "Reused verification challenge"
+summary: "Evaluate reused verification challenge against explicit application policy using isolated test identities and resources."
+family: "BIZ-REPLAY"
+tags:
+  - "business-logic"
+  - "biz-replay"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "invoke"
+  identifier_location: "body"
+  resource_hint: "used challenge"
+requires:
+  actors:
+    - "customer"
+  resources:
+    - "used_challenge"
+  security_profile: true
+  business_flow: true
+  fixtures:
+    - "prepared_used_challenge"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated used_challenge fixtures."
+  - "Define the baseline business rule, eligible states, and account limits in the Security Profile."
+attack:
+  actor: "customer"
+  steps:
+    -
+      action: "mutate"
+      description: "Reuse an already-consumed verification challenge for a protected action."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "invariant"
+  oracle: "A spent verification challenge must not authorize a new action."
+  allowed_statuses:
+    - 200
+    - 201
+    - 202
+    - 204
+    - 400
+    - 403
+    - 409
+    - 422
+    - 429
+  forbidden_effects:
+    - "A consumed challenge is accepted a second time."
+  verify_side_effects: true
+generation:
+  openapi: "unavailable"
+  security_profile: "required"
+  business_flow: "required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated used_challenge fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

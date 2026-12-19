@@ -1,0 +1,57 @@
+# Proposed control-to-test evidence candidates: partial, not compliance assertions.
+schema_version: "0.1.0"
+framework: "owasp-asvs"
+version: "5.0.0"
+level: "test"
+review_state: "provisional"
+mappings:
+  -
+    control_id: "V8.2.1"
+    test_ids:
+      - "AUTHZ-FUNC-001"
+      - "AUTHZ-FUNC-002"
+      - "AUTHZ-FUNC-003"
+      - "AUTHZ-FUNC-004"
+      - "AUTHZ-FUNC-005"
+      - "AUTHZ-FUNC-006"
+      - "AUTHZ-FUNC-007"
+    relationship: "partial"
+    rationale: "Function authorization probes only; not a complete ASVS requirement check."
+  -
+    control_id: "V8.2.2"
+    test_ids:
+      - "AUTHZ-OBJ-001"
+      - "AUTHZ-OBJ-002"
+      - "AUTHZ-OBJ-003"
+      - "AUTHZ-OBJ-004"
+      - "AUTHZ-OBJ-005"
+      - "AUTHZ-OBJ-006"
+      - "AUTHZ-OBJ-007"
+      - "AUTHZ-OBJ-008"
+      - "AUTHZ-OBJ-009"
+      - "AUTHZ-OBJ-010"
+    relationship: "partial"
+    rationale: "Resource ownership checks partially address data-specific access permissions."
+  -
+    control_id: "V8.2.3"
+    test_ids:
+      - "AUTHZ-PROP-001"
+      - "AUTHZ-PROP-002"
+      - "AUTHZ-PROP-003"
+      - "AUTHZ-PROP-004"
+      - "AUTHZ-PROP-005"
+      - "AUTHZ-PROP-006"
+      - "AUTHZ-PROP-007"
+      - "AUTHZ-PROP-008"
+    relationship: "partial"
+    rationale: "Field-level read and write restrictions partially address property permissions."
+  -
+    control_id: "V8.4.1"
+    test_ids:
+      - "AUTHZ-TENANT-001"
+      - "AUTHZ-TENANT-002"
+      - "AUTHZ-TENANT-003"
+      - "AUTHZ-TENANT-004"
+      - "AUTHZ-TENANT-005"
+    relationship: "partial"
+    rationale: "Tenant boundary tests exercise selected multi-tenant access restrictions."
