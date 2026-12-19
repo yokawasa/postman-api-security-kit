@@ -1,0 +1,42 @@
+# Illustrative configuration only. Never put credentials or live IDs here.
+schema_version: "0.1.0"
+target:
+  base_url: "https://example.invalid"
+  authorization_confirmed: false
+  isolated_environment: false
+  notes: "Set both flags only after an authorized, isolated test target is verified."
+actors:
+  owner:
+    role: "user"
+    tenant: "tenant_a"
+    fixture: "owner"
+    fixture_status: "configured"
+  non_owner:
+    role: "user"
+    tenant: "tenant_a"
+    fixture: "non_owner"
+    fixture_status: "configured"
+resources:
+  owner_resource:
+    owner_actor: "owner"
+    tenant: "tenant_a"
+    fixture: "owner_resource"
+    fixture_status: "configured"
+    protected_properties: ["ownerId"]
+authorization:
+  - actor: "non_owner"
+    resource: "owner_resource"
+    operation: "GET /orders/{orderId}"
+    decision: "deny"
+workflows: {}
+bindings:
+  - test_id: "AUTHZ-OBJ-001"
+    operation: {method: "GET", path: "/orders/{orderId}"}
+    actor: "non_owner"
+    resources: ["owner_resource"]
+    decision: "deny"
+    review_state: "confirmed"
+    oracle: "The non-owner must not read any protected resource data."
+    allowed_statuses: [403, 404]
+    isolation_verified: false
+    reason: "The owner and non-owner are distinct identities in one tenant."

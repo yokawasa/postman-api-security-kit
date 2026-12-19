@@ -5,6 +5,8 @@ An independent, experimental API security testing toolkit for Postman, focused o
 ## Design documents
 
 - [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)
+- [Phase 6 Postman Security Test Generator](docs/postman-generator.md)
+- [Phase 5 Security Profile](docs/security-profile.md)
 - [Phase 4 OpenAPI Applicability and Inference](docs/openapi-applicability.md)
 - [Phase 3 Security Test Catalog (54 cases)](docs/security-test-catalog.md)
 - [Phase 2 Catalog Authoring Guide](docs/catalog-authoring-guide.md)
@@ -30,6 +32,16 @@ python scripts/plan_applicability.py --spec examples/openapi/orders.yaml --outpu
 ```
 
 Reports are structural hints only; they do not execute requests or demonstrate security coverage.
+
+## Offline Security Profile workflow
+
+```bash
+python scripts/security_profile.py init --spec examples/openapi/orders.yaml --output /tmp/security-profile.yaml
+python scripts/security_profile.py validate --spec examples/openapi/orders.yaml --profile /tmp/security-profile.yaml
+python scripts/security_profile.py refine --spec examples/openapi/orders.yaml --profile /tmp/security-profile.yaml --output /tmp/refined-plan.json
+```
+
+A generated profile contains **proposals**, not verified access permissions. No API requests are sent.
 
 ## License
 
