@@ -81,7 +81,9 @@ class ExecutionTests(unittest.TestCase):
     def test_empty_collection_fails_closed_without_launching_cli(self):
         with tempfile.TemporaryDirectory() as folder:
             package=Path(folder)/"package"
-            write_package(self.package,package)
+            blocked_profile=parse_yaml(ROOT/"examples/security-profile.example.yaml")
+            blocked=generate(parse_yaml(ROOT/"examples/openapi/orders.yaml"),blocked_profile,ROOT)
+            write_package(blocked,package)
             with patch("run_security_tests.subprocess.run") as call:
                 with self.assertRaises(ExecutionError):
                     execute(package,Path(folder)/"report")
