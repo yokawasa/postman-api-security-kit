@@ -19,7 +19,7 @@ from security_profile import ProfileError, catalog, refine, valid_base_url
 
 SUPPORTED_IDS = frozenset({"AUTHZ-OBJ-001"})
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-PLACEHOLDER = re.compile(r"\\{([^{}]+)\\}")
+PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
