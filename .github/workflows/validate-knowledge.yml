@@ -31,5 +31,7 @@ jobs:
         run: python scripts/validate_knowledge.py
       - name: Validate catalog entries
         run: python scripts/validate_catalog.py
+      - name: Validate catalog index and test mappings
+        run: python scripts/validate_test_mappings.py
       - name: Run validator tests
         run: python -m unittest discover -s tests -v

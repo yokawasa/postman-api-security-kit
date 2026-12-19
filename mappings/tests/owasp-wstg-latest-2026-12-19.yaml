@@ -1,0 +1,68 @@
+# Proposed control-to-test evidence candidates: partial, not compliance assertions.
+schema_version: "0.1.0"
+framework: "owasp-wstg"
+version: "latest@2026-12-19"
+level: "test"
+review_state: "provisional"
+mappings:
+  -
+    control_id: "WSTG-APIT-02"
+    test_ids:
+      - "AUTHZ-OBJ-001"
+      - "AUTHZ-OBJ-002"
+      - "AUTHZ-OBJ-003"
+      - "AUTHZ-OBJ-004"
+      - "AUTHZ-OBJ-005"
+      - "AUTHZ-OBJ-006"
+      - "AUTHZ-OBJ-007"
+      - "AUTHZ-OBJ-008"
+      - "AUTHZ-OBJ-009"
+      - "AUTHZ-OBJ-010"
+    relationship: "partial"
+    rationale: "Selected BOLA object identifier substitution paths."
+  -
+    control_id: "WSTG-APIT-03"
+    test_ids:
+      - "DATA-EXPOSURE-001"
+      - "DATA-EXPOSURE-002"
+      - "DATA-EXPOSURE-003"
+      - "AUTHZ-PROP-005"
+      - "AUTHZ-PROP-006"
+      - "AUTHZ-PROP-007"
+    relationship: "partial"
+    rationale: "Selected response disclosure and property-level views."
+  -
+    control_id: "WSTG-APIT-04"
+    test_ids:
+      - "AUTHZ-FUNC-001"
+      - "AUTHZ-FUNC-002"
+      - "AUTHZ-FUNC-003"
+      - "AUTHZ-FUNC-004"
+      - "AUTHZ-FUNC-005"
+      - "AUTHZ-FUNC-006"
+      - "AUTHZ-FUNC-007"
+    relationship: "partial"
+    rationale: "Functional authorization probes."
+  -
+    control_id: "WSTG-APIT-05"
+    test_ids:
+      - "AUTHN-IDENTITY-001"
+      - "AUTHN-IDENTITY-002"
+      - "AUTHN-IDENTITY-003"
+      - "AUTHN-IDENTITY-004"
+      - "AUTHN-TOKEN-001"
+      - "AUTHN-TOKEN-002"
+      - "AUTHN-TOKEN-003"
+      - "AUTHN-TOKEN-004"
+    relationship: "partial"
+    rationale: "Authentication mechanism edge cases."
+  -
+    control_id: "WSTG-APIT-07"
+    test_ids:
+      - "AUTHZ-PROP-001"
+      - "AUTHZ-PROP-002"
+      - "AUTHZ-PROP-003"
+      - "AUTHZ-PROP-004"
+      - "AUTHZ-PROP-008"
+    relationship: "partial"
+    rationale: "Mass assignment scenarios involving protected properties."

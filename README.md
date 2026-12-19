@@ -5,6 +5,7 @@ An independent, experimental API security testing toolkit for Postman, focused o
 ## Design documents
 
 - [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)
+- [Phase 3 Security Test Catalog (54 cases)](docs/security-test-catalog.md)
 - [Phase 2 Catalog Authoring Guide](docs/catalog-authoring-guide.md)
 - [Catalog JSON Schema](schema/catalog.schema.json)
 - [Roadmap](docs/roadmap.md)
@@ -17,6 +18,7 @@ An independent, experimental API security testing toolkit for Postman, focused o
 python -m pip install -r requirements-dev.txt
 python scripts/validate_knowledge.py
 python scripts/validate_catalog.py
+python scripts/validate_test_mappings.py
 python -m unittest discover -s tests -v
 ```
 
