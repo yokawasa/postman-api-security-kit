@@ -9,3 +9,7 @@ In the local BOLA example, you should see one generated scenario consisting of t
 A passed test supports only this narrowly defined claim: the owner baseline returned 2xx and included its known canary; the peer received the reviewed deny status; and the peer response lacked that canary. It does **not** prove that no other sensitive information leaked, that every endpoint is secure, or that OWASP requirements are fully satisfied.
 
 A `no_structural_match` planning status does not imply that a test is not applicable. A `ready` Profile status does not imply that the Postman template is implemented. CI reports and framework-specific coverage are planned for Phase 7.
+
+## Phase 7 execution summary
+
+After running the generated Collection with `scripts/run_security_tests.py`, inspect `security-execution.json`. The summary distinguishes generated scenario counts from JUnit assertion counts; it deliberately leaves executed **scenario** coverage unknown because JUnit alone does not prove per-test-ID completion. See [Phase 7 reporting](../phase7-execution.md).
