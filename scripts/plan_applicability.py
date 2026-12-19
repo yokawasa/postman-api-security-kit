@@ -99,7 +99,7 @@ def bearer_scheme(document, requirement):
 
 def operations(document):
     version = document.get("openapi", "")
-    if not isinstance(version, str) or not re.fullmatch(r"3\\.(?:0|1)\\.\\d+(?:[-+][A-Za-z0-9.-]+)?", version):
+    if not isinstance(version, str) or not re.fullmatch(r"3\.(?:0|1)\.\d+(?:[-+][A-Za-z0-9.-]+)?", version):
         raise PlanningError("Only OpenAPI 3.0.x and 3.1.x are supported")
     paths = document.get("paths")
     if not isinstance(paths, dict):
@@ -242,7 +242,7 @@ def main(argv=None):
         spec = parse_yaml(args.spec)
         index = parse_yaml(args.root / "catalog/catalog.yaml")
         result = infer(spec, index, args.root)
-        encoded = json.dumps(result, indent=2, ensure_ascii=False) + "\\n"
+        encoded = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded, encoding="utf-8")
