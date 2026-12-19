@@ -1,6 +1,6 @@
 # Extensible API Security Testing Architecture
 
-> Status: **Proposed** · Scope: MVP architecture and future framework extension · Project: `postman-api-security-kit`
+> Status: **Proposed** · Scope: production-oriented architecture and future framework extension · Project: `postman-api-security-kit`
 
 ## 1. Purpose and product boundary
 
@@ -175,9 +175,9 @@ For each framework control and attack family, the report should distinguish:
 
 **Execution coverage** can be reported as `executed / applicable` only when the applicability denominator and excluded states are disclosed. **Pass rate** is `passed / executed` and must be shown separately. A high pass rate must not hide untested requirements.
 
-## 7. MVP decisions and future extensions
+## 7. Initial implementation priorities and future extensions
 
-For MVP, implement the framework registry and mapping abstraction with OWASP sources only; focus the catalog on BOLA, BOPLA, BFLA, tenant isolation, broken authentication and selected business-flow attacks. Build OpenAPI 3.x REST support, a minimal Security Profile, Postman Collection generation, GitHub Actions execution and a basic coverage report.
+The initial implementation prioritizes a versioned framework registry and mapping abstraction, starting with OWASP sources. The catalog focuses first on BOLA, BOPLA, BFLA, tenant isolation, broken authentication and selected business-flow attacks. The delivery scope includes OpenAPI 3.x REST support, a Security Profile, Postman Collection generation, GitHub Actions execution and a coverage report. These are initial milestones of an ongoing project, not limitations of a prototype.
 
 Deferred: full support for NIST/CIS/PCI DSS, automatic certification claims, alternate runtime engines, destructive scans without operator consent, and comprehensive business workflow discovery.
 

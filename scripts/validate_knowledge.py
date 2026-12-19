@@ -46,7 +46,7 @@ def validate(root: Path) -> list[str]:
         families.add(fid)
         if family.get("domain") not in domains:
             errors.append(f"{fid}: unknown domain")
-        if family.get("scope") not in {"mvp", "later"}:
+        if family.get("scope") not in {"core", "planned"}:
             errors.append(f"{fid}: invalid scope")
     if not families:
         errors.append("taxonomy: no families")

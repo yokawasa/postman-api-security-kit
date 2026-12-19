@@ -4,7 +4,7 @@ Status: implemented as initial curation (not yet a security test catalog).
 
 ## Why the sources are separate
 
-`catalog/taxonomy.yaml` contains **project-owned, stable attack families**, not OWASP labels. Each family has an `mvp` or `later` designation. OWASP risks, ASVS verification requirements, WSTG testing guidance, ASTF executable reference tests, and MITRE CWE weakness classes have different purposes and are **not equivalent**.
+`catalog/taxonomy.yaml` contains **project-owned, stable attack families**, not OWASP labels. Each family has a `core` or `planned` scope designation, which expresses implementation priority rather than completion status. OWASP risks, ASVS verification requirements, WSTG testing guidance, ASTF executable reference tests, and MITRE CWE weakness classes have different purposes and are **not equivalent**.
 
 `frameworks/registry.yaml` identifies each external source and version and links to curated identifiers in `frameworks/**`. `mappings/*.yaml` connects those identifiers to project families. These **family-level relationships** are a discovery aid, not validated test-to-control evidence and not a compliance claim.
 
