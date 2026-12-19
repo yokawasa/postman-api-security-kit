@@ -59,6 +59,27 @@ class SecurityProfileTests(unittest.TestCase):
         p["authorization"]=[]
         self.assertTrue(any("authorization rule missing" in x for x in validate_profile(p,self.spec,ROOT)))
 
+    def test_confirmed_object_binding_requires_other_owner(self):
+        p = deepcopy(self.example)
+        p["resources"]["owner_resource"]["owner_actor"] = "non_owner"
+        errors = validate_profile(p, self.spec, ROOT)
+        self.assertTrue(any("cannot be the protected resource owner" in x for x in errors))
+        p["resources"]["owner_resource"]["owner_actor"] = None
+        errors = validate_profile(p, self.spec, ROOT)
+        self.assertTrue(any("resource owner must be declared" in x for x in errors))
+
+    def test_denial_binding_rejects_success_status(self):
+        p = deepcopy(self.example)
+        p["bindings"][0]["allowed_statuses"] = [200]
+        errors = validate_profile(p, self.spec, ROOT)
+        self.assertTrue(any("denial must use documented 4xx" in x for x in errors))
+
+    def test_owner_tenant_consistency(self):
+        p = deepcopy(self.example)
+        p["resources"]["owner_resource"]["tenant"] = "tenant_b"
+        errors = validate_profile(p, self.spec, ROOT)
+        self.assertTrue(any("tenant conflicts" in x for x in errors))
+
     def test_unknown_operation_and_actor_rejected(self):
         p=deepcopy(self.example)
         p["bindings"][0]["operation"]["path"]="/not-a-path"
