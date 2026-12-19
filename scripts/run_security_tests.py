@@ -13,7 +13,11 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
+
+
+MAX_JUNIT_BYTES = 10 * 1024 * 1024
 
 
 class ExecutionError(ValueError):
@@ -46,15 +50,26 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
     if missing:
         raise ExecutionError("Required runtime environment values missing: " + ", ".join(missing))
     url = values["base_url"]
-    if not (url.startswith("http://") or url.startswith("https://")):
+    try:
+        target = urlsplit(url)
+    except ValueError as exc:
+        raise ExecutionError("base_url must be an HTTP(S) address") from exc
+    if target.scheme not in ("http", "https") or not target.hostname:
         raise ExecutionError("base_url must be an HTTP(S) address")
+    print("WARNING: Confirm that the environment base_url and all Collection requests "
+          "still target your authorized environment; package edits can change the target.",
+          file=sys.stderr)
     return manifest, collection
 
 
 def summarize_junit(path: Path) -> dict:
     """Parse JUnit, fail closed if no test cases, malformed XML or missing report."""
     try:
-        root = ET.parse(path).getroot()
+        with path.open("rb") as stream:
+            data = stream.read(MAX_JUNIT_BYTES + 1)
+        if len(data) > MAX_JUNIT_BYTES:
+            raise ExecutionError("JUnit report exceeds the 10 MiB limit")
+        root = ET.fromstring(data)
     except (OSError, ET.ParseError) as exc:
         raise ExecutionError(f"Missing or invalid JUnit report: {exc}") from exc
     if root.tag not in ("testsuite", "testsuites"):
@@ -126,7 +141,7 @@ def execute(package: Path, output: Path, postman: str = "postman",
     try:
         assertions = summarize_junit(junit)
     except ExecutionError as exc:
-        failure = str(exc)
+        failure = "; ".join(filter(None, (failure, str(exc))))
     report = summary(manifest, cli_code, assertions, failure)
     # Do not include run stdout/stderr, response bodies, headers, tokens or JUnit
     # failure messages in the machine-readable aggregate report.
@@ -151,9 +166,12 @@ def main(argv=None) -> int:
         count_text = f"{counts['passed']}/{counts['total']} assertions" if counts else "no usable assertion report"
         print(f"Execution: {report['execution_status']} ({count_text}); "
               f"generated {report['generated_scenarios']}/{report['catalog_total']} catalog scenarios")
+        print(f"CLI exit code: {report['cli_exit_code']}")
+        if report["report_error"]:
+            print("Report error: " + report["report_error"], file=sys.stderr)
         print(f"Summary: {args.output / 'security-execution.json'}")
         return code
-    except ExecutionError as exc:
+    except (ExecutionError, OSError) as exc:
         print("ERROR: " + str(exc), file=sys.stderr)
         return 2
 

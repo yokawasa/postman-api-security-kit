@@ -1,5 +1,7 @@
 """Execution reporting: deterministic fake CLI and JUnit fixture tests."""
 from copy import deepcopy
+import io
+from contextlib import redirect_stdout, redirect_stderr
 import json
 from pathlib import Path
 import sys
@@ -10,7 +12,7 @@ import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"scripts"))
-from run_security_tests import summarize_junit, summary, execute, ExecutionError
+from run_security_tests import summarize_junit, summary, execute, main, ExecutionError
 from generate_postman import generate, write_package
 from plan_applicability import parse_yaml
 
@@ -106,6 +108,97 @@ class ExecutionTests(unittest.TestCase):
             write_package(self.package,package)
             with self.assertRaisesRegex(ExecutionError,"Required runtime"):
                 execute(package,Path(folder)/"report")
+
+
+
+    def test_cli_launch_and_timeout_diagnostics(self):
+        for error in (FileNotFoundError("private-detail"),
+                      subprocess.TimeoutExpired("postman", 1, output=b"secret")):
+            with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as folder:
+                base = Path(folder)
+                write_package(self.demo_package("http://127.0.0.1:8765"), base / "package")
+                with patch("run_security_tests.subprocess.run", side_effect=error):
+                    status, report = execute(base / "package", base / "report")
+                self.assertEqual(1, status)
+                self.assertEqual("incomplete", report["execution_status"])
+                self.assertIn(type(error).__name__, report["report_error"])
+                self.assertNotIn("secret", json.dumps(report))
+                self.assertNotIn("private-detail", json.dumps(report))
+
+    def test_exit_code_and_assertions_must_both_pass(self):
+        for cli_code, child in ((0, '<failure/>'), (1, '')):
+            with self.subTest(code=cli_code), tempfile.TemporaryDirectory() as folder:
+                base = Path(folder)
+                write_package(self.demo_package("http://127.0.0.1:8765"), base / "package")
+                def fake_cli(cmd, **kwargs):
+                    Path(cmd[-1]).write_text('<testsuite><testcase>' + child + '</testcase></testsuite>')
+                    return subprocess.CompletedProcess(cmd, cli_code)
+                with patch("run_security_tests.subprocess.run", side_effect=fake_cli):
+                    status, report = execute(base / "package", base / "report")
+                self.assertEqual(1, status)
+                self.assertEqual("failed", report["execution_status"])
+
+    def test_existing_output_and_scenario_mismatch_refuse_launch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            package = self.demo_package("http://127.0.0.1:8765")
+            write_package(package, base / "package")
+            with patch("run_security_tests.subprocess.run") as call:
+                with self.assertRaisesRegex(ExecutionError, "Output exists"):
+                    execute(base / "package", base)
+                manifest = package["coverage-manifest.json"]
+                manifest["generated_scenarios"] += 1
+                (base / "package/coverage-manifest.json").write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(ExecutionError, "scenario count"):
+                    execute(base / "package", base / "report")
+                call.assert_not_called()
+
+    def test_invalid_and_oversized_junit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "report.xml"
+            for content in ('<unexpected/>', '<testsuite>', '<testsuite>' + ' ' * 100 + '</testsuite>'):
+                path.write_text(content)
+                with patch("run_security_tests.MAX_JUNIT_BYTES", 80):
+                    with self.assertRaises(ExecutionError):
+                        summarize_junit(path)
+
+    def test_main_exit_codes_and_safe_diagnostics(self):
+        for code in (0, 1):
+            report = summary(self.package["coverage-manifest.json"], code,
+                             dict(total=1, passed=1, failed=0, errors=0, skipped=0),
+                             "Safe diagnostic" if code else None)
+            out, err = io.StringIO(), io.StringIO()
+            with patch("run_security_tests.execute", return_value=(code, report)), redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(code, main(["--package", "unused", "--output", "unused"]))
+            self.assertIn(f"CLI exit code: {code}", out.getvalue())
+            if code:
+                self.assertIn("Safe diagnostic", err.getvalue())
+        for error in (PermissionError("unwritable"), FileExistsError("race"), OSError("disk full"), ExecutionError("invalid")):
+            err = io.StringIO()
+            with patch("run_security_tests.execute", side_effect=error), redirect_stderr(err):
+                self.assertEqual(2, main(["--package", "unused", "--output", "unused"]))
+            self.assertIn("ERROR:", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
+    def test_invalid_target_rejected_before_launch(self):
+        for target in ("http://[", "http://", "file:///tmp/example"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as folder:
+                base = Path(folder)
+                write_package(self.demo_package(target), base / "package")
+                with patch("run_security_tests.subprocess.run") as call:
+                    with self.assertRaisesRegex(ExecutionError, "HTTP"):
+                        execute(base / "package", base / "report")
+                    call.assert_not_called()
+
+    def test_target_warning_does_not_print_environment_secrets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            write_package(self.demo_package("https://example.test"), base / "package")
+            err = io.StringIO()
+            with redirect_stderr(err), patch("run_security_tests.subprocess.run", side_effect=FileNotFoundError):
+                execute(base / "package", base / "report")
+            self.assertIn("authorized environment", err.getvalue())
+            self.assertNotIn("fake-owner", err.getvalue())
 
 
 if __name__=="__main__":

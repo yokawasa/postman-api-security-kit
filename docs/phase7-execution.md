@@ -57,3 +57,13 @@ No external API is used, no real credentials are involved, and no cloud-reportin
 ## Roadmap
 
 The reporting and CI foundation is in place; only AUTHZ-OBJ-001 has a rendering template. The other 53 catalog scenarios remain unimplemented for execution. Expand renderers and per-test traceability before claiming broader coverage. Test failure is evidence of the particular observed security invariant, not proof that every form of authorization weakness was detected.
+
+## Current validation boundaries
+
+The runner warns before execution to recheck the environment target and Collection requests. This is an operator check, not a target allowlist or an integrity guarantee: editing a generated package can change the destination. Run only trusted packages against explicitly authorized targets.
+
+Runtime environment requirements currently belong to the single BOLA template. Before adding templates, move their requirements into a versioned manifest contract and validate request counts and per-scenario assertion evidence. The current runner checks scenario counts but cannot prove that every expected assertion ran; even an all-pass report is limited to emitted assertions.
+
+JUnit input is capped at 10 MiB. Launch and timeout failures retain their diagnostic reason alongside report parsing errors. Console diagnostics show the CLI exit code and report error without printing raw CLI output. Filesystem errors return exit code 2.
+
+The demo workflow pins Postman CLI to 1.102.0. GitHub Actions still use major-version tags; immutable action revisions remain a supply-chain follow-up.
