@@ -9,6 +9,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator
 import yaml
@@ -35,12 +36,28 @@ def catalog(root: Path):
     return index, {item["id"]: parse_yaml(root / item["path"]) for item in index["tests"]}
 
 
+def valid_base_url(value):
+    """Accept absolute HTTP(S) endpoints without credential-bearing URL parts."""
+    if not isinstance(value, str) or any(c.isspace() or c in "{}\\" or ord(c) < 32 for c in value):
+        return False
+    try:
+        url = urlsplit(value)
+        return (url.scheme in ("http", "https") and bool(url.hostname)
+                and url.username is None and url.password is None
+                and not url.query and not url.fragment
+                and (url.port is None or 0 < url.port <= 65535))
+    except ValueError:
+        return False
+
+
 def scaffold(spec: dict, root: Path) -> dict:
     index, definitions = catalog(root)
     plan = infer(spec, index, root)
     try:
         base_url = spec.get("servers", [{}])[0].get("url", "https://example.invalid")
     except (IndexError, AttributeError, TypeError):
+        base_url = "https://example.invalid"
+    if not valid_base_url(base_url):
         base_url = "https://example.invalid"
     profile = {
         "schema_version": "0.1.0",
@@ -78,25 +95,51 @@ def scaffold(spec: dict, root: Path) -> dict:
             "review_state": "proposed",
             "reason": "Structural OpenAPI candidate only; verify authorization and resource relationships."
         })
+    # Actor and resource names can overlap; fixture aliases must not.
+    used = set()
+    for group in ("actors", "resources"):
+        for name, fixture in profile[group].items():
+            alias = fixture["fixture"]
+            while alias in used:
+                alias = f"{group}_{alias}"
+            fixture["fixture"] = alias
+            used.add(alias)
     return profile
 
 
 def validate_profile(profile: dict, spec: dict, root: Path) -> list[str]:
+    return _validate_profile(profile, spec, root)
+
+
+def _validate_profile(profile, spec, root, definitions=None):
     errors: list[str] = []
     for e in schema_validator(root).iter_errors(profile):
         errors.append(f"{'.'.join(map(str, e.path)) or '$'}: {e.message}")
     if errors:
         return errors
 
-    _, definitions = catalog(root)
+    if definitions is None:
+        _, definitions = catalog(root)
     known_operations = {(op["method"], op["path"]): op for op in operations(spec)}
     actors = profile["actors"]
     resources = profile["resources"]
+    if not valid_base_url(profile["target"]["base_url"]):
+        errors.append("target.base_url: absolute HTTP(S) URL without userinfo, query, fragment or templates required")
+    aliases = set()
+    for group in (actors, resources):
+        for fixture in group.values():
+            alias = fixture["fixture"]
+            if alias in aliases:
+                errors.append(f"duplicate fixture alias: {alias}")
+            aliases.add(alias)
+    operation_names = {f"{method} {path}" for method, path in known_operations}
     for name, resource in resources.items():
         if resource["owner_actor"] is not None and resource["owner_actor"] not in actors:
             errors.append(f"resources.{name}: unknown owner_actor")
     rules = set()
     for rule in profile["authorization"]:
+        if rule["operation"] not in operation_names:
+            errors.append(f"authorization: operation does not exist in OpenAPI: {rule['operation']}")
         if rule["actor"] not in actors or rule["resource"] not in resources:
             errors.append(f"authorization: unknown actor/resource {rule['actor']}/{rule['resource']}")
         signature = (rule["actor"], rule["resource"], rule["operation"])
@@ -125,7 +168,7 @@ def validate_profile(profile: dict, spec: dict, root: Path) -> list[str]:
         if op_key not in known_operations:
             errors.append(f"bindings.{ident}: operation does not exist in OpenAPI")
         elif definition["generation"]["openapi"] != "unavailable":
-            if not candidate_match(definition, known_operations[op_key]):
+            if not candidate_match(definition, known_operations[op_key]) and not binding.get("structural_override", False):
                 errors.append(f"bindings.{ident}: operation does not match structural candidate rules")
         if binding["actor"] not in actors or binding["actor"] != definition["attack"]["actor"]:
             errors.append(f"bindings.{ident}: unknown or inconsistent attack actor")
@@ -176,10 +219,10 @@ def validate_profile(profile: dict, spec: dict, root: Path) -> list[str]:
 
 
 def refine(spec: dict, profile: dict, root: Path) -> dict:
-    errors = validate_profile(profile, spec, root)
+    index, definitions = catalog(root)
+    errors = _validate_profile(profile, spec, root, definitions)
     if errors:
         raise ProfileError("; ".join(errors))
-    index, definitions = catalog(root)
     plan = infer(spec, index, root)
     bindings = {}
     for row in profile["bindings"]:
@@ -219,6 +262,8 @@ def refine(spec: dict, profile: dict, root: Path) -> dict:
                 "operation": b["operation"], "status": status,
                 "unmet_requirements": sorted(set(missing)),
                 "reason": b.get("reason", "Explicit profile binding"),
+                "structural_override": b.get("structural_override", False),
+                "structural_override_reason": b.get("structural_override_reason"),
             })
         # Keep structural and policy results distinct: ready only applies to a
         # specific confirmed binding, never to the whole test family.
@@ -238,8 +283,11 @@ def main(argv=None) -> int:
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--force", action="store_true", help="Allow init to replace an existing output file")
     args = parser.parse_args(argv)
     try:
+        if args.force and args.action != "init":
+            raise ProfileError("--force is only supported for init")
         spec = parse_yaml(args.spec)
         operations(spec)  # Fully validate consumed input before writing.
         if args.action == "init":
@@ -249,14 +297,22 @@ def main(argv=None) -> int:
             if args.profile is None:
                 raise ProfileError("--profile is required for validate and refine")
             profile = parse_yaml(args.profile)
-            errors = validate_profile(profile, spec, args.root)
-            if errors:
-                raise ProfileError("; ".join(errors))
-            result = {"valid": True} if args.action == "validate" else refine(spec, profile, args.root)
+            if args.action == "validate":
+                errors = validate_profile(profile, spec, args.root)
+                if errors:
+                    raise ProfileError("; ".join(errors))
+                result = {"valid": True}
+            else:
+                result = refine(spec, profile, args.root)
             serialized = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(serialized, encoding="utf-8")
+            mode = "x" if args.action == "init" and not args.force else "w"
+            try:
+                with args.output.open(mode, encoding="utf-8") as stream:
+                    stream.write(serialized)
+            except FileExistsError as exc:
+                raise ProfileError("Output already exists; use init --force to replace it") from exc
         else:
             sys.stdout.write(serialized)
         return 0

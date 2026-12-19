@@ -48,7 +48,8 @@
         "required": [
           "role",
           "tenant",
-          "fixture"
+          "fixture",
+          "fixture_status"
         ],
         "properties": {
           "role": {
@@ -303,6 +304,14 @@
           },
           "isolation_verified": {
             "type": "boolean"
+          },
+          "structural_override": {
+            "type": "boolean"
+          },
+          "structural_override_reason": {
+            "type": "string",
+            "minLength": 20,
+            "pattern": "\\S"
           }
         },
         "allOf": [
@@ -333,6 +342,23 @@
                 "oracle",
                 "allowed_statuses",
                 "isolation_verified"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "structural_override": {
+                  "const": true
+                }
+              },
+              "required": [
+                "structural_override"
+              ]
+            },
+            "then": {
+              "required": [
+                "structural_override_reason"
               ]
             }
           }
