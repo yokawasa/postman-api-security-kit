@@ -20,6 +20,43 @@ from plan_applicability import parse_yaml
 @unittest.skipUnless(os.environ.get("RUN_POSTMAN_SMOKE") == "1" and shutil.which("postman"),
                      "Set RUN_POSTMAN_SMOKE=1 with Postman CLI installed")
 class PostmanRuntimeTests(unittest.TestCase):
+    def test_prepared_demo_secure_passes_and_vulnerable_fails(self):
+        sys.path.insert(0, str(ROOT / "examples/demo"))
+        from server import create_server
+        from prepare import prepare
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "demo-package"
+            port = 0
+            original_files = None
+            for mode, exit_code in (("secure", 0), ("vulnerable", 1)):
+                with self.subTest(mode=mode):
+                    server = create_server(mode, port=port)
+                    port = server.server_port
+                    worker = threading.Thread(target=server.serve_forever, daemon=True)
+                    worker.start()
+                    try:
+                        if mode == "secure":
+                            prepare(port, output)
+                            original_files = {p.name: p.read_bytes() for p in output.iterdir()}
+                        result = subprocess.run([
+                            "postman", "collection", "run", str(output / "security.collection.json"),
+                            "-e", str(output / "security.environment.json"),
+                            "--no-report-events", "--ignore-redirects",
+                        ], capture_output=True, text=True, timeout=60, cwd=tmp)
+                        log = result.stdout + result.stderr
+                        self.assertEqual(exit_code, result.returncode, log)
+                        self.assertIn("Owner can read the fixture", log)
+                        self.assertIn("Expected authorization denial status", log)
+                        self.assertIn("Owner canary is not disclosed", log)
+                        if mode == "vulnerable":
+                            self.assertIn("expected [ 403, 404 ] to include 200", log)
+                        self.assertEqual(original_files, {p.name: p.read_bytes() for p in output.iterdir()})
+                    finally:
+                        server.shutdown()
+                        server.server_close()
+                        worker.join(timeout=5)
+
     def test_baseline_denial_and_runtime_guard(self):
         profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
         profile["target"].update(authorization_confirmed=True, isolated_environment=True)

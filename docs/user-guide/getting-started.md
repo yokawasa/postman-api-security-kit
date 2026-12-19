@@ -40,7 +40,7 @@ In **terminal B**, from the repository root:
 python examples/demo/prepare.py --port 8765 --output /tmp/postman-bola-secure
 ```
 
-This helper verifies the local demo's signature at `/health`, constructs a **demo-only** reviewed Security Profile from the synthetic fixtures, and invokes the **same production generator** used for real APIs. It creates:
+This helper checks the local demo's service identifier and mode at `/health`, constructs a **demo-only** reviewed Security Profile from the synthetic fixtures, and invokes the **same production generator** used for real APIs. It creates:
 
 ```text
 /tmp/postman-bola-secure/
@@ -59,7 +59,7 @@ postman collection run /tmp/postman-bola-secure/security.collection.json \
   --no-report-events --ignore-redirects
 ```
 
-Expected secure behavior: the owner baseline returns `200` with the canary, the non-owner request returns `403` without it, and both assertions pass.
+Expected secure behavior: the owner baseline returns `200` with the canary, the non-owner request returns `403` without it, and all three assertions pass (owner baseline, denial status, and canary absence).
 
 ## Step 4: Detect intentional BOLA
 
@@ -91,4 +91,4 @@ This checks the local API's 200/403/401 behavior, vulnerable 200 disclosure and 
 
 ## Safety
 
-This example intentionally includes a security vulnerability. The server binds only to `127.0.0.1`, uses no database or real credentials, and must not be deployed or exposed on a shared network. The helper refuses to configure any host other than the signed local demo.
+This example intentionally includes a security vulnerability. The server binds only to `127.0.0.1`, uses no database or real credentials, and must not be deployed or exposed on a shared network. The helper only connects directly to `127.0.0.1`, ignores proxy environment variables, rejects redirects, and checks the expected service identifier and mode. This static health payload is a sanity check, not authentication: another local process could imitate it. Only prepare against the demo process you started.

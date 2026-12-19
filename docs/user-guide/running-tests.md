@@ -21,7 +21,9 @@ postman collection run /tmp/my-security-tests/security.collection.json \
 
 The owner baseline must pass first, then non-owner access must return the reviewed `403` or `404`. A `401` is deliberately **not** accepted as a BOLA result because invalid credentials do not establish object-level authorization.
 
-For the signed **local-only demo**, use the populated environment prepared by [Getting Started](getting-started.md) and append `--no-report-events --ignore-redirects` to avoid reporting synthetic fixture traffic. The generator itself **never** sends requests.
+For the **local-only demo**, use the populated environment prepared by [Getting Started](getting-started.md) and append `--no-report-events --ignore-redirects` to avoid reporting synthetic fixture traffic. The generator itself **never** sends requests.
+
+For real targets, decide explicitly whether run reporting to Postman is appropriate. A signed-in CLI may include fixture or response data in reports. Add `--no-report-events` when reporting is not intended; only enable reporting with approval for the data and destination. Keep any local reports outside version control as well.
 
 If Postman CLI is installed, the repository also contains an opt-in runtime smoke test against a disposable loopback server:
 
@@ -29,4 +31,6 @@ If Postman CLI is installed, the repository also contains an opt-in runtime smok
 RUN_POSTMAN_SMOKE=1 python -m unittest discover -s tests -p test_postman_runtime.py -v
 ```
 
-The default CI unit-test suite skips this integration test unless explicitly enabled. The initial Phase 7 execution and report pipeline will build on these workflows.
+The smoke tests also prepare the actual demo package, verify that secure mode passes, and rerun the unchanged package against vulnerable mode to verify failure.
+
+The default CI unit-test suite skips these integration tests unless explicitly enabled. The initial Phase 7 execution and report pipeline will build on these workflows.

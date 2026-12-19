@@ -1,13 +1,16 @@
 """End-to-end local example API and generated test package preparation."""
 from contextlib import contextmanager
 from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, ProxyHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples/demo"))
@@ -34,10 +37,33 @@ def request(port, token):
     if token:
         req.add_header("Authorization", f"Bearer {token}")
     try:
-        with urlopen(req, timeout=3) as response:
+        with build_opener(ProxyHandler({})).open(req, timeout=3) as response:
             return response.status, response.read().decode()
     except HTTPError as exc:
         return exc.code, exc.read().decode()
+
+
+@contextmanager
+def health_stub(payload, redirect=None):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(302 if redirect else 200)
+            if redirect:
+                self.send_header("Location", redirect)
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode())
+
+        def log_message(self, *args):
+            pass
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        yield server.server_port
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=3)
 
 
 class DemoAPITests(unittest.TestCase):
@@ -76,12 +102,37 @@ class DemoAPITests(unittest.TestCase):
             with self.assertRaises(GenerationError):
                 prepare(port, dest)
 
-    def test_prepare_rejects_non_demo_server_and_invalid_port(self):
+    def test_prepare_rejects_invalid_port(self):
         for port in (-1, 0, 65536):
             with self.assertRaises(ValueError):
                 assert_demo(port)
         with demo("secure") as port:
             self.assertTrue(assert_demo(port).startswith("http://127.0.0.1:"))
+
+    def test_prepare_rejects_non_demo_server(self):
+        for payload in ({"service": "other", "mode": "secure"},
+                        {"service": "postman-api-security-kit-demo", "mode": "unexpected"},
+                        {}, [], None):
+            with self.subTest(payload=payload), health_stub(payload) as port, tempfile.TemporaryDirectory() as tmp:
+                dest = Path(tmp) / "package"
+                with self.assertRaisesRegex(ValueError, "not the local demo API"):
+                    prepare(port, dest)
+                self.assertFalse(dest.exists())
+
+    def test_health_check_does_not_follow_redirects(self):
+        with demo("secure") as destination:
+            with health_stub({}, redirect=f"http://127.0.0.1:{destination}/health") as port:
+                with self.assertRaises(ValueError):
+                    assert_demo(port)
+
+    def test_proxy_environment_does_not_affect_loopback(self):
+        proxy = "http://127.0.0.1:1"
+        values = {key: proxy for key in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy")}
+        values.update(NO_PROXY="", no_proxy="")
+        with patch.dict(os.environ, values), demo("secure") as port, tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(f"http://127.0.0.1:{port}", assert_demo(port))
+            self.assertEqual(200, request(port, OWNER_TOKEN)[0])
+            self.assertEqual(1, prepare(port, Path(tmp) / "package")["generated_scenarios"])
 
 
 if __name__ == "__main__":
