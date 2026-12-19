@@ -9,6 +9,7 @@ import sys
 
 import yaml
 from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
 
 TEST_ID = re.compile(r"^(?P<family>[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)-[0-9]{3,}$")
 
@@ -20,15 +21,15 @@ def validate(root: Path) -> list[str]:
         Draft202012Validator.check_schema(schema)
         taxonomy = yaml.safe_load((root / "catalog/taxonomy.yaml").read_text(encoding="utf-8"))
         families = {f["id"] for f in taxonomy["families"]}
-    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError, Exception) as exc:
+    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError, SchemaError) as exc:
         return [f"schema or taxonomy error: {exc}"]
     checker = Draft202012Validator(schema)
-    paths = sorted((root / "examples/catalog").glob("*.yaml"))
-    paths += sorted((root / "catalog/tests").rglob("*.yaml"))
+    paths = [("examples", p) for p in sorted((root / "examples/catalog").glob("*.yaml"))]
+    paths += [("catalog", p) for p in sorted((root / "catalog/tests").rglob("*.yaml"))]
     if not paths:
         return ["no catalog examples or tests found"]
     seen = set()
-    for path in paths:
+    for namespace, path in paths:
         try:
             entry = yaml.safe_load(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as exc:
@@ -37,15 +38,18 @@ def validate(root: Path) -> list[str]:
         if not isinstance(entry, dict):
             errors.append(f"{path}: expected YAML mapping")
             continue
-        for error in checker.iter_errors(entry):
+        schema_errors = list(checker.iter_errors(entry))
+        for error in schema_errors:
             pointer = ".".join(str(p) for p in error.path) or "$"
             errors.append(f"{path}: {pointer}: {error.message}")
+        if schema_errors:
+            continue
         ident, family = entry.get("id"), entry.get("family")
         if not isinstance(ident, str):
             continue
-        if ident in seen:
+        if (namespace, ident) in seen:
             errors.append(f"{path}: duplicate ID {ident}")
-        seen.add(ident)
+        seen.add((namespace, ident))
         match = TEST_ID.fullmatch(ident)
         if match and match.group("family") != family:
             errors.append(f"{path}: ID prefix does not match family {family}")
@@ -58,16 +62,6 @@ def validate(root: Path) -> list[str]:
         if isinstance(req, dict) and isinstance(attack, dict):
             if attack.get("actor") not in req.get("actors", []):
                 errors.append(f"{path}: attack actor not in required actors")
-        safety = entry.get("safety")
-        if isinstance(safety, dict):
-            if safety.get("mutates_state") and not safety.get("cleanup"):
-                errors.append(f"{path}: state-changing test requires cleanup")
-            if safety.get("risk") == "high" and safety.get("production_safe"):
-                errors.append(f"{path}: high-risk test cannot be production-safe")
-        expected = entry.get("expected")
-        if isinstance(expected, dict) and expected.get("decision") == "deny":
-            if not expected.get("forbidden_effects"):
-                errors.append(f"{path}: denial test requires forbidden_effects")
     return errors
 
 

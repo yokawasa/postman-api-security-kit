@@ -335,14 +335,17 @@
             "properties": {
               "allowed_statuses": {
                 "items": {
-                  "enum": [
-                    401,
-                    403,
-                    404
-                  ]
+                  "minimum": 400,
+                  "maximum": 499
                 }
+              },
+              "forbidden_effects": {
+                "minItems": 1
               }
-            }
+            },
+            "required": [
+              "forbidden_effects"
+            ]
           }
         }
       }
@@ -422,6 +425,105 @@
             "properties": {
               "production_safe": {
                 "const": false
+              },
+              "mutates_state": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "safety": {
+            "properties": {
+              "mutates_state": {
+                "const": true
+              }
+            },
+            "required": [
+              "mutates_state"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "safety": {
+            "required": [
+              "cleanup"
+            ],
+            "properties": {
+              "cleanup": {
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "safety": {
+            "properties": {
+              "risk": {
+                "const": "high"
+              }
+            },
+            "required": [
+              "risk"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "safety": {
+            "properties": {
+              "production_safe": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "attack": {
+            "properties": {
+              "steps": {
+                "contains": {
+                  "properties": {
+                    "action": {
+                      "enum": [
+                        "mutate",
+                        "cleanup"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "steps"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "safety": {
+            "properties": {
+              "mutates_state": {
+                "const": true
               }
             }
           }
