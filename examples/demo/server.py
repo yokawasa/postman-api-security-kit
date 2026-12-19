@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Disposable BOLA demonstration API. Bound exclusively to IPv4 loopback.
+
+Never deploy this server: vulnerable mode intentionally omits an object
+authorization check. All tokens and records are synthetic fixtures.
+"""
+from __future__ import annotations
+
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from urllib.parse import urlsplit
+
+DEMO_ORDER_ID = "order-1001"
+DEMO_CANARY = "DEMO-OWNER-CANARY-DO-NOT-SHARE"
+OWNER_TOKEN = "demo-owner-token"
+PEER_TOKEN = "demo-peer-token"
+
+
+class DemoHandler(BaseHTTPRequestHandler):
+    server_version = "LocalBolaDemo/1.0"
+
+    def do_GET(self):
+        parsed = urlsplit(self.path)
+        if parsed.query or parsed.fragment:
+            self.respond(404, {"error": "not found"})
+            return
+        if parsed.path == "/health":
+            self.respond(200, {"service": "postman-api-security-kit-demo",
+                               "mode": self.server.demo_mode})
+            return
+        if parsed.path != f"/orders/{DEMO_ORDER_ID}":
+            self.respond(404, {"error": "not found"})
+            return
+        authorization = self.headers.get("Authorization", "")
+        if authorization not in (f"Bearer {OWNER_TOKEN}", f"Bearer {PEER_TOKEN}"):
+            self.respond(401, {"error": "unauthenticated"})
+            return
+        if authorization == f"Bearer {PEER_TOKEN}" and self.server.demo_mode == "secure":
+            self.respond(403, {"error": "forbidden"})
+            return
+        self.respond(200, {
+            "id": DEMO_ORDER_ID,
+            "owner": "owner",
+            "description": "Synthetic order fixture",
+            "canary": DEMO_CANARY,
+        })
+
+    def respond(self, code: int, payload: dict):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_args):
+        return
+
+
+def create_server(mode: str, port: int = 8765) -> ThreadingHTTPServer:
+    if mode not in ("secure", "vulnerable"):
+        raise ValueError("Demo mode must be 'secure' or 'vulnerable'")
+    if not 0 <= port <= 65535:
+        raise ValueError("Invalid port")
+    # Never accept a user-supplied bind address. The demo stays on loopback.
+    server = ThreadingHTTPServer(("127.0.0.1", port), DemoHandler)
+    server.demo_mode = mode
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run a localhost-only BOLA demonstration API")
+    parser.add_argument("--mode", choices=("secure", "vulnerable"), default="secure")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    with create_server(args.mode, args.port) as server:
+        print(f"Local demo: http://127.0.0.1:{server.server_port} (mode={args.mode})", flush=True)
+        try:
+            server.serve_forever(poll_interval=0.1)
+        except KeyboardInterrupt:
+            print("Stopped local demo")
+
+
+if __name__ == "__main__":
+    main()

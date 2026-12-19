@@ -1,0 +1,36 @@
+# Running Security Tests
+
+For a real authorized test target, fill the generated Postman environment *outside version control* with an approved base URL, owner/non-owner tokens, a verified owner resource ID and a unique string present in the legitimate owner's response.
+
+Current variable names for the BOLA template:
+
+```text
+base_url
+actor_owner_token
+actor_non_owner_token
+fixture_owner_resource_id
+canary_owner_resource
+```
+
+Run with [Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection/):
+
+```bash
+postman collection run /tmp/my-security-tests/security.collection.json \
+  -e /tmp/my-security-tests/security.environment.json
+```
+
+The owner baseline must pass first, then non-owner access must return the reviewed `403` or `404`. A `401` is deliberately **not** accepted as a BOLA result because invalid credentials do not establish object-level authorization.
+
+For the **local-only demo**, use the populated environment prepared by [Getting Started](getting-started.md) and append `--no-report-events --ignore-redirects` to avoid reporting synthetic fixture traffic. The generator itself **never** sends requests.
+
+For real targets, decide explicitly whether run reporting to Postman is appropriate. A signed-in CLI may include fixture or response data in reports. Add `--no-report-events` when reporting is not intended; only enable reporting with approval for the data and destination. Keep any local reports outside version control as well.
+
+If Postman CLI is installed, the repository also contains an opt-in runtime smoke test against a disposable loopback server:
+
+```bash
+RUN_POSTMAN_SMOKE=1 python -m unittest discover -s tests -p test_postman_runtime.py -v
+```
+
+The smoke tests also prepare the actual demo package, verify that secure mode passes, and rerun the unchanged package against vulnerable mode to verify failure.
+
+The default CI unit-test suite skips these integration tests unless explicitly enabled. The initial Phase 7 execution and report pipeline will build on these workflows.

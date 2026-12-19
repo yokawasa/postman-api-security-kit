@@ -2,6 +2,11 @@
 
 An independent, experimental API security testing toolkit for Postman, focused on authorization and business logic vulnerabilities. This is not an official Postman product.
 
+## Start here
+
+- [User Guide](docs/user-guide/README.md)
+- [Hands-on BOLA demo (secure and intentionally vulnerable)](docs/user-guide/getting-started.md)
+
 ## Design documents
 
 - [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)

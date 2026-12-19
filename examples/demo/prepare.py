@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Build a disposable local-only Postman package using synthetic demo fixtures.
+
+This script is purposefully separate from the generic generator. It can only
+target a loopback service identified as the demo by a static health payload.
+This sanity check is not authentication; only use a demo process you started.
+"""
+from __future__ import annotations
+
+import argparse
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+from urllib.error import URLError
+from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from generate_postman import generate, write_package, GenerationError
+from plan_applicability import parse_yaml
+from server import DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def assert_demo(port: int) -> str:
+    if not 1 <= port <= 65535:
+        raise ValueError("Port must be between 1 and 65535")
+    base = f"http://127.0.0.1:{port}"
+    try:
+        # Loopback health checks must never use ambient proxies or redirects.
+        opener = build_opener(ProxyHandler({}), NoRedirect())
+        with opener.open(base + "/health", timeout=3) as response:
+            if response.status != 200:
+                raise ValueError("Demo health endpoint returned an unexpected status")
+            payload = json.loads(response.read(4096).decode("utf-8"))
+    except (OSError, URLError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError("Local demo server is not available: start server.py first") from exc
+    if not isinstance(payload, dict) or payload.get("service") != "postman-api-security-kit-demo" or payload.get("mode") not in ("secure", "vulnerable"):
+        raise ValueError("The process on this port is not the local demo API")
+    return base
+
+
+def prepare(port: int, output: Path) -> dict:
+    base = assert_demo(port)
+    profile = deepcopy(parse_yaml(ROOT / "examples/security-profile.example.yaml"))
+    profile["target"].update(
+        base_url=base, authorization_confirmed=True, isolated_environment=True,
+        notes="Approved exclusively for the operator-started synthetic loopback demonstration."
+    )
+    for group in ("actors", "resources"):
+        for fixture in profile[group].values():
+            fixture["fixture_status"] = "verified"
+    package = generate(parse_yaml(ROOT / "examples/openapi/orders.yaml"), profile, ROOT)
+    if package["coverage-manifest.json"]["generated_scenarios"] != 1:
+        raise ValueError("Expected exactly one demo BOLA scenario")
+    environment = deepcopy(package["security.environment.json"])
+    values = {
+        "base_url": base,
+        "actor_owner_token": OWNER_TOKEN,
+        "actor_non_owner_token": PEER_TOKEN,
+        "fixture_owner_resource_id": DEMO_ORDER_ID,
+        "canary_owner_resource": DEMO_CANARY,
+    }
+    for entry in environment["values"]:
+        entry["value"] = values[entry["key"]]
+    # Only synthetic demo credentials are stored, never real account tokens.
+    package["security.environment.json"] = environment
+    write_package(package, output)
+    return package["coverage-manifest.json"]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Prepare a local-only BOLA demonstration Collection")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        result = prepare(args.port, args.output)
+    except (ValueError, GenerationError, OSError, KeyError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(f"Prepared {result['generated_scenarios']} scenario(s), "
+          f"{result['generated_requests']} requests in {args.output}")
+    print("For the local demo only. Run via Postman CLI; do not reuse for another target.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
