@@ -55,7 +55,7 @@ Operations such as `GET /health` with `security: []` are not treated as protecte
 
 ## Adding security context
 
-A Security Profile supplies with explicit actors, ownership/tenant relationships, expected behavior, fixture setup and allowed target environments. Structural planning results are then refined into `applicable`, `not_applicable`, `blocked` or `ready` **with evidence**. Not until then should Phase 6 generate executable Postman tests.
+A Security Profile supplies explicit actors, ownership/tenant relationships, expected behavior, fixture setup and allowed target environments. Structural planning results are then refined into `applicable`, `not_applicable`, `blocked` or `ready` **with evidence**. Executable Postman tests can only be generated for supported cases after the necessary target-specific context and safety checks have been confirmed.
 
 ## Checks
 

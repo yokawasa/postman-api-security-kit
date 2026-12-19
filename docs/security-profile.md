@@ -46,7 +46,7 @@ structural_override: true
 structural_override_reason: "Reviewed uid as the resource identifier using the target API contract."
 ```
 
-This permits reviewed identifier conventions and OAuth2/OIDC token bindings without treating a missing structural match as proof of non-applicability. The override only bypasses `candidate_match`; catalog IDs, operation existence, actors/resources, decisions, ownership, authorization rules, workflows and readiness gates remain enforced. It does not confirm the binding or approve the target. Refinement preserves the original Phase 4 status and records the override and reason in the per-binding assessment for audit.
+This permits reviewed identifier conventions and OAuth2/OIDC token bindings without treating a missing structural match as proof of non-applicability. The override only bypasses `candidate_match`; catalog IDs, operation existence, actors/resources, decisions, ownership, authorization rules, workflows and readiness gates remain enforced. It does not confirm the binding or approve the target. Refinement preserves the original structural planning status and records the override and reason in the per-binding assessment for audit.
 
 ## Refinement semantics
 
@@ -58,7 +58,7 @@ Unbound tests remain in their previous structural/flow categories, and remain un
 
 ## Credentials and safe use
 
-Never commit access tokens, passwords, tenant secrets or live resource identifiers in a Security Profile. Use secret stores and environment variables at test execution time. This tool deliberately records only *fixture aliases*. Actual actor/token resolution, fixture setup/cleanup, operation-level status and policy assertions, and enforced authorization to the test target belong to Phase 6.
+Never commit access tokens, passwords, tenant secrets or live resource identifiers in a Security Profile. Use secret stores and environment variables at test execution time. This tool deliberately records only *fixture aliases*. Actual actor/token resolution, fixture setup/cleanup, operation-level status and policy assertions, and enforced authorization to the test target are handled by the test generator and runtime execution tooling.
 
 ## Validate
 

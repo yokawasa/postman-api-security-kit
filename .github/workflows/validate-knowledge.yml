@@ -17,6 +17,8 @@ on:
       - "docs/openapi-applicability.md"
       - "scripts/**"
       - "docs/postman-generator.md"
+      - "docs/**"
+      - "README.md"
       - "tests/**"
       - "requirements-dev.txt"
       - ".github/workflows/validate-knowledge.yml"
@@ -57,5 +59,7 @@ jobs:
           python -m json.tool /tmp/phase6-package/security.collection.json > /dev/null
           python -m json.tool /tmp/phase6-package/security.environment.json > /dev/null
           python -m json.tool /tmp/phase6-package/coverage-manifest.json > /dev/null
+      - name: Validate documentation links
+        run: python scripts/check_docs_links.py
       - name: Run validator tests
         run: python -m unittest discover -s tests -v

@@ -12,4 +12,4 @@ A `no_structural_match` planning status does not imply that a test is not applic
 
 ## Execution summary
 
-After running the generated Collection with `scripts/run_security_tests.py`, inspect `security-execution.json`. The summary distinguishes generated scenario counts from JUnit assertion counts; it deliberately leaves executed **scenario** coverage unknown because JUnit alone does not prove per-test-ID completion. See [Phase 7 reporting](../execution-reporting.md).
+After running the generated Collection with `scripts/run_security_tests.py`, inspect `security-execution.json`. The summary distinguishes generated scenario counts from JUnit assertion counts; it deliberately leaves executed **scenario** coverage unknown because JUnit alone does not prove per-test-ID completion. See [Execution and Reporting](../execution-reporting.md).

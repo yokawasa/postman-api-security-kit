@@ -4,7 +4,7 @@
 
 The generator creates a **Postman Collection v2.1**, an **empty runtime environment template**, and a **coverage manifest** from an OpenAPI 3.x specification, a Security Profile, and the versioned Security Test Catalog.
 
-The first executable template supports **AUTHZ-OBJ-001: Cross-user resource read** only, with a reviewed GET operation containing exactly one path resource identifier. All other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in Phase 5 is *not* automatically a supported Postman template.
+The first executable template supports **AUTHZ-OBJ-001: Cross-user resource read** only, with a reviewed GET operation containing exactly one path resource identifier. All other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in the Security Profile is *not* automatically a supported Postman template.
 
 The package is produced **offline**: this command never calls the API or reads credentials. Generation and actual execution are separate operations.
 

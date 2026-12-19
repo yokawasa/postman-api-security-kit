@@ -25,7 +25,7 @@ Every definition requires an **explicitly authorized, disposable test environmen
 
 OpenAPI may reveal paths and request shapes, but cannot establish user ownership or permissible workflow transitions. Consequently, the declarations retain Security Profile and business-flow prerequisites even when the OpenAPI surface suggests a matching endpoint. Target status codes are *illustrative* and should be overridden with the target's documented authorization contract before execution.
 
-Before a case is marked executable, a target-specific review must identify the actors and fixtures, document the permitted state transitions and limits, replace illustrative status lists with the target contract, and define independently observable forbidden effects. Missing policy or observation data must block generation for that case, rather than defaulting to a status-only assertion. This is a handoff requirement; Phase 3 does not implement a generator or enforce execution readiness.
+Before a case is marked executable, a target-specific review must identify the actors and fixtures, document the permitted state transitions and limits, replace illustrative status lists with the target contract, and define independently observable forbidden effects. Missing policy or observation data must block generation for that case, rather than defaulting to a status-only assertion. The catalog itself does not implement a generator or establish execution readiness.
 
 For example, `BIZ-ABUSE-001` uses `decision: invariant`: a 200/201 response may represent an idempotent reply, not another successful redemption. A target binding must specify the campaign limit, the participating accounts, the initial redemption count, and a bounded number of attempts. It must then verify that the final redemption count and credited benefits do not exceed that limit. A 2xx response with excess credit fails; a 4xx response with excess credit also fails. The generic status list is not a pass criterion or a runnable default.
 
@@ -49,4 +49,4 @@ python scripts/validate_test_mappings.py
 python -m unittest discover -s tests -v
 ```
 
-The validator checks inventory completeness, ID integrity, existence of all referenced controls and tests, consistency with Phase 1 family mappings, mandatory rationales, and the absence of unindexed YAML cases. It reports malformed registry and mapping structures as validation errors. It does not judge whether each case correctly models a particular real-world API. Review this before generating requests in subsequent phases.
+The validator checks inventory completeness, ID integrity, existence of all referenced controls and tests, consistency with family-level mappings, mandatory rationales, and the absence of unindexed YAML cases. It reports malformed registry and mapping structures as validation errors. It does not judge whether each case correctly models a particular real-world API. Review this before generating requests in subsequent phases.
