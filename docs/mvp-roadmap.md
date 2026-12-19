@@ -1,28 +1,28 @@
 # API Security Test Package - MVP Roadmap
 
-## 1. プロジェクト概要
+## 1. Project Overview
 
-### 1.1 目的
+### 1.1 Purpose
 
-OpenAPI Specification（OAS）を入力として、APIセキュリティの観点に基づいたテストを生成し、PostmanおよびCI/CDで継続的に実行できるパッケージを作成する。
+Build a package that takes an OpenAPI Specification (OAS) as input, generates tests based on API security principles, and runs them continuously in Postman and CI/CD.
 
-特に、一般的なWAFやSIEMでは検知しにくい、次のようなAPI固有のセキュリティ問題を重点的に扱う。
+The project focuses on API-specific security issues that general-purpose WAFs and SIEMs struggle to detect, such as:
 
-- オブジェクト単位の認可不備
-- プロパティ単位の認可不備
-- 機能単位の認可不備
-- テナント間のアクセス制御不備
-- 権限昇格
-- APIの業務ロジックに起因する不備
-- 業務フローや状態遷移の不備
+- Broken object-level authorization
+- Broken property-level authorization
+- Broken function-level authorization
+- Cross-tenant access control flaws
+- Privilege escalation
+- Flaws caused by API business logic
+- Flaws in business flows and state transitions
 
-MVPでは、単なる「OpenAPIからPostman Collectionを生成するツール」ではなく、**API Security Test Catalogを中核としたセキュリティテスト生成基盤**を構築する。
+The MVP is not merely a "tool that generates a Postman Collection from OpenAPI." It builds a **security test generation platform centered on an API Security Test Catalog**.
 
 ---
 
-## 2. MVPの基本コンセプト
+## 2. MVP Core Concept
 
-MVPは次の3層で構成する。
+The MVP consists of three layers.
 
 ```text
 1. Security Knowledge
@@ -35,20 +35,20 @@ MVPは次の3層で構成する。
    Postman + CLI + CI/CD + Report
 ```
 
-最も重要なのは1のSecurity Knowledgeであり、PostmanのテストコードやCI/CDは、その知識を実行可能な形に変換する実装層として位置付ける。
+The most important layer is Security Knowledge (layer 1). Postman test code and CI/CD are positioned as the implementation layers that turn that knowledge into something executable.
 
 ---
 
-## 3. MVPの対象範囲
+## 3. MVP Scope
 
-### 3.1 対象API
+### 3.1 Target APIs
 
-- REST API
-- OpenAPI 3.xで記述されたAPI
+- REST APIs
+- APIs described with OpenAPI 3.x
 
-### 3.2 重点対象
+### 3.2 Focus Areas
 
-OWASP API Security Top 10などの既存ガイドラインを基礎としつつ、MVPでは特に以下を重点対象とする。
+Building on existing guidelines such as the OWASP API Security Top 10, the MVP focuses in particular on the following.
 
 - BOLA: Broken Object Level Authorization
 - Broken Authentication
@@ -58,54 +58,54 @@ OWASP API Security Top 10などの既存ガイドラインを基礎としつつ�
 - Cross-Tenant Authorization
 - Privilege Escalation
 
-### 3.3 MVPで対象外とする領域
+### 3.3 Out of Scope for the MVP
 
-初期MVPでは、次の領域は主対象としない。
+The initial MVP does not primarily target the following areas.
 
-- OSやミドルウェアの脆弱性
-- コンテナイメージの脆弱性
-- ライブラリや依存関係のCVE
-- ネットワークレベルの脆弱性
-- WAF設定
-- TLS設定全般
-- インフラストラクチャ設定
+- OS and middleware vulnerabilities
+- Container image vulnerabilities
+- Library and dependency CVEs
+- Network-level vulnerabilities
+- WAF configuration
+- General TLS configuration
+- Infrastructure configuration
 
-既存の脆弱性スキャナやインフラセキュリティ製品が強い領域よりも、**APIの認可・データ所有権・役割・状態・業務ルールを理解しないと検出しにくい問題**を優先する。
+Rather than areas where existing vulnerability scanners and infrastructure security products are strong, the MVP prioritizes **issues that are hard to detect without understanding API authorization, data ownership, roles, state, and business rules**.
 
 ---
 
 # Phase 0: Project Definition
 
-## 目的
+## Goal
 
-プロジェクトが解決する問題と、MVPの境界を明確にする。
+Clarify the problem the project solves and the boundaries of the MVP.
 
-## 実施内容
+## Activities
 
-- プロジェクトの目的を定義する
-- 想定ユーザーを定義する
-- 対象APIを定義する
-- 対象セキュリティ領域を定義する
-- MVPの非対象領域を明確にする
-- 「網羅性」の意味を定義する
+- Define the project's purpose
+- Define the intended users
+- Define the target APIs
+- Define the target security areas
+- Clarify the areas out of scope for the MVP
+- Define what "coverage" means
 
-## 網羅性の定義
+## Definition of Coverage
 
-本プロジェクトでは「すべての攻撃を100%検出する」という意味ではなく、次を可視化できることを網羅性と定義する。
+In this project, "coverage" does not mean "detecting 100% of all attacks." It means being able to make the following visible.
 
 ```text
-定義済みSecurity Test Catalog
+Defined Security Test Catalog
         ↓
-APIに適用可能なテスト
+Tests applicable to the API
         ↓
-生成可能なテスト
+Tests that can be generated
         ↓
-実際に実行されたテスト
+Tests actually executed
         ↓
-成功 / 失敗 / 未実行
+Passed / Failed / Not executed
 ```
 
-## 成果物
+## Deliverables
 
 - `PROJECT.md`
 - MVP Scope
@@ -115,43 +115,43 @@ APIに適用可能なテスト
 
 # Phase 1: Security Taxonomy
 
-## 目的
+## Goal
 
-複数のAPIセキュリティ標準・ガイドラインを統合し、本プロジェクトで利用する分類体系を作成する。
+Integrate multiple API security standards and guidelines into a single classification system used by this project.
 
-## 基礎とする情報源
+## Source Material
 
-主に次を利用する。
+Primarily the following are used.
 
 - OWASP API Security Top 10
-- OWASP API Security Testing Framework（ASTF）
-- OWASP Web Security Testing Guide（WSTG）
-- OWASP Application Security Verification Standard（ASVS）
+- OWASP API Security Testing Framework (ASTF)
+- OWASP Web Security Testing Guide (WSTG)
+- OWASP Application Security Verification Standard (ASVS)
 - CWE
-- 必要に応じてOWASP Cheat Sheet Seriesなど
+- OWASP Cheat Sheet Series and others, as needed
 
-## 考え方
+## Approach
 
-各標準の役割を分けて扱う。
+Each standard is treated according to its distinct role.
 
 ```text
 OWASP API Security Top 10
-    何が危険か
+    What is dangerous
 
 OWASP ASVS
-    何を満たすべきか
+    What must be satisfied
 
 OWASP WSTG
-    どうテストするか
+    How to test it
 
 OWASP ASTF
-    どのように自動化できるか
+    How it can be automated
 
 CWE
-    脆弱性をどう分類するか
+    How to classify the weakness
 ```
 
-## 例
+## Example
 
 ```text
 OWASP API1: BOLA
@@ -163,7 +163,7 @@ CWE Authorization Weakness
 AUTHZ-BOLA Test Family
 ```
 
-## 成果物
+## Deliverables
 
 - `catalog/taxonomy.yaml`
 - `mappings/owasp-api-top10.yaml`
@@ -175,15 +175,15 @@ AUTHZ-BOLA Test Family
 
 # Phase 2: Security Test Catalog Schema
 
-## 目的
+## Goal
 
-API Security Test Catalogを、単なる文章ではなく機械が処理できるデータとして定義する。
+Define the API Security Test Catalog as machine-processable data rather than mere prose.
 
-## 基本方針
+## Basic Policy
 
-Security Test CatalogはMarkdownだけで管理せず、YAMLまたはJSON形式で構造化する。
+Do not manage the Security Test Catalog in Markdown alone. Structure it in YAML or JSON.
 
-## Catalog Entryの例
+## Example Catalog Entry
 
 ```yaml
 id: AUTHZ-BOLA-001
@@ -231,26 +231,26 @@ safety:
   production_safe: true
 ```
 
-## 必須で持たせたい属性
+## Required Attributes
 
 - Test ID
 - Test Name
 - Category
 - Attack Pattern
 - Security References
-- 対象HTTP Method
-- 必要なActor
-- 必要なResource
-- 事前条件
-- 攻撃手順
-- 期待結果
-- OpenAPIから自動生成可能か
-- Security Profileが必要か
-- Business Flow情報が必要か
-- 破壊的テストか
-- 本番環境で実行可能か
+- Target HTTP Method
+- Required Actors
+- Required Resources
+- Preconditions
+- Attack Steps
+- Expected Result
+- Whether it can be generated automatically from OpenAPI
+- Whether a Security Profile is required
+- Whether Business Flow information is required
+- Whether the test is destructive
+- Whether it can run in production
 
-## 成果物
+## Deliverables
 
 - `schema/catalog.schema.json`
 - Catalog Authoring Guide
@@ -260,28 +260,28 @@ safety:
 
 # Phase 3: Security Test Catalog v0.1
 
-## 目的
+## Goal
 
-AuthorizationとBusiness Logicを中心に、MVPで利用する最初のSecurity Test Catalogを作成する。
+Create the first Security Test Catalog for the MVP, centered on Authorization and Business Logic.
 
-## 初期目標
+## Initial Target
 
-約40〜60テストを作成する。
+Create roughly 40-60 tests.
 
-目安として次のように配分する。
+As a guideline, allocate them as follows.
 
-| Category | Test数の目安 |
+| Category | Target Number of Tests |
 |---|---:|
-| BOLA / Object Authorization | 10〜15 |
-| BOPLA / Property Authorization | 8〜10 |
-| BFLA / Function Authorization | 8〜10 |
-| Tenant Isolation | 5〜8 |
-| Authentication | 5〜8 |
-| Business Flow / Business Logic | 8〜10 |
+| BOLA / Object Authorization | 10-15 |
+| BOPLA / Property Authorization | 8-10 |
+| BFLA / Function Authorization | 8-10 |
+| Tenant Isolation | 5-8 |
+| Authentication | 5-8 |
+| Business Flow / Business Logic | 8-10 |
 
-## BOLAの分解例
+## Example Decomposition of BOLA
 
-BOLAを1つのテストとして扱わず、具体的な攻撃パターンに分解する。
+Do not treat BOLA as a single test. Decompose it into concrete attack patterns.
 
 ```text
 AUTHZ-BOLA-001  Cross-user GET
@@ -296,16 +296,16 @@ AUTHZ-BOLA-009  Body Object ID
 AUTHZ-BOLA-010  Related Resource Access
 ```
 
-## このPhaseで重視すること
+## Priorities in This Phase
 
-単純にテスト数を増やすのではなく、以下を確認する。
+Rather than simply increasing the number of tests, verify the following.
 
-- 1つのリスクを具体的なAttack Patternに分解できているか
-- 各テストが機械的に実行可能な形にできるか
-- OpenAPIから判断できる情報と、追加情報が必要な情報が分離されているか
-- 同じ意味のテストが重複していないか
+- Has each risk been decomposed into concrete Attack Patterns?
+- Can each test be expressed in a machine-executable form?
+- Is information determinable from OpenAPI separated from information that requires additional input?
+- Are there duplicate tests with the same meaning?
 
-## 成果物
+## Deliverables
 
 - `catalog/authorization/*.yaml`
 - `catalog/authentication/*.yaml`
@@ -317,31 +317,31 @@ AUTHZ-BOLA-010  Related Resource Access
 
 # Phase 4: OpenAPI Applicability & Inference Model
 
-## 目的
+## Goal
 
-各Security Testについて、OpenAPI Specificationからどこまで自動的に適用判断・テスト生成できるかを分類する。
+For each Security Test, classify how far applicability can be determined and tests generated automatically from the OpenAPI Specification.
 
-## 分類
+## Classification
 
-各テストを次の4段階に分類する。
+Classify each test into one of four levels.
 
 ### AUTOMATIC
 
-OpenAPIだけで十分な情報が得られる。
+OpenAPI alone provides sufficient information.
 
-例:
+Examples:
 
-- 認証なしアクセス
-- 必須Parameter欠落
-- 型違反
-- 不正なContent-Type
-- Unexpected Property
+- Unauthenticated access
+- Missing required parameters
+- Type violations
+- Invalid Content-Type
+- Unexpected properties
 
 ### INFERRED
 
-OpenAPIからテスト対象候補として推測できるが、完全には判断できない。
+The OpenAPI document lets us infer candidate test targets, but we cannot decide fully.
 
-例:
+Examples:
 
 ```http
 GET /users/{userId}
@@ -349,32 +349,32 @@ GET /orders/{orderId}
 DELETE /orders/{orderId}
 ```
 
-このようなAPIはBOLA対象候補と判断できるが、実際の所有権モデルはOpenAPIだけでは判断できない。
+These APIs can be identified as BOLA candidates, but the actual ownership model cannot be determined from OpenAPI alone.
 
 ### CONTEXT_REQUIRED
 
-認可ルールやユーザー関係の追加情報が必要。
+Additional information about authorization rules or user relationships is required.
 
-例:
+Examples:
 
-- リソースの所有者
+- Resource owner
 - Role
 - Tenant
-- Admin専用操作
-- 更新禁止プロパティ
+- Admin-only operations
+- Properties that must not be updated
 
 ### FLOW_REQUIRED
 
-業務フローや状態遷移情報が必要。
+Business flow or state transition information is required.
 
-例:
+Examples:
 
-- 支払済み注文の再支払
-- 承認前の出金
-- 完了済み処理の再実行
-- クーポンの再利用
+- Paying again for an already-paid order
+- Withdrawing funds before approval
+- Re-executing a completed process
+- Reusing a coupon
 
-## 成果物
+## Deliverables
 
 - `generation/applicability.yaml`
 - OpenAPI Inference Rules
@@ -384,17 +384,17 @@ DELETE /orders/{orderId}
 
 # Phase 5: Security Profile
 
-## 目的
+## Goal
 
-OpenAPIだけでは表現できない認可・所有権・テナント・業務ルールを定義する補助仕様を作成する。
+Create a supplementary specification that defines the authorization, ownership, tenant, and business rules that OpenAPI cannot express on its own.
 
-## 方針
+## Policy
 
-ユーザーに巨大な設定ファイルを書かせない。
+Do not make users write a huge configuration file.
 
-まずOpenAPIを解析してSecurity Profileの雛形を生成し、不足している情報だけユーザーに補完してもらう。
+First analyze the OpenAPI document to generate a Security Profile skeleton, then ask users to fill in only the missing information.
 
-## 例
+## Example
 
 ```yaml
 actors:
@@ -433,18 +433,18 @@ protected_properties:
     - isAdmin
 ```
 
-## Security Profileで表現する情報
+## Information Expressed in the Security Profile
 
-- Actor
-- Role
-- Tenant
+- Actors
+- Roles
+- Tenants
 - Resource Ownership
-- Function Permission
+- Function Permissions
 - Protected Properties
 - Allowed / Denied Operations
-- 必要に応じてState / Business Flow
+- State / Business Flow, as needed
 
-## 成果物
+## Deliverables
 
 - `schema/security-profile.schema.json`
 - `security-profile.example.yaml`
@@ -454,11 +454,11 @@ protected_properties:
 
 # Phase 6: Postman Security Test Generator
 
-## 目的
+## Goal
 
-Security Test Catalog、OpenAPI、Security Profileを元に、実行可能なPostman Security Testを生成する。
+Generate executable Postman Security Tests from the Security Test Catalog, OpenAPI, and the Security Profile.
 
-## 入力
+## Input
 
 ```text
 OpenAPI Specification
@@ -468,7 +468,7 @@ Security Profile
 Security Test Catalog
 ```
 
-## 出力
+## Output
 
 ```text
 Postman Collection
@@ -477,7 +477,7 @@ Test Data
 Coverage Manifest
 ```
 
-## BOLAテスト生成例
+## Example BOLA Test Generation
 
 ```text
 User A owns Order A
@@ -498,17 +498,17 @@ Expected
 200       → FAIL
 ```
 
-## Generatorが行う処理
+## What the Generator Does
 
-1. OpenAPIを解析する
-2. Security Test Catalogから適用可能なテストを選ぶ
-3. Security ProfileからActor / Resource / Permissionを取得する
-4. リクエストを生成する
-5. Postman Test Scriptを生成する
-6. テストケースとOWASP等のReferenceを紐付ける
-7. Coverage Manifestを生成する
+1. Parse the OpenAPI document
+2. Select applicable tests from the Security Test Catalog
+3. Obtain Actors / Resources / Permissions from the Security Profile
+4. Generate requests
+5. Generate Postman test scripts
+6. Link each test case to references such as OWASP
+7. Generate the Coverage Manifest
 
-## 成果物
+## Deliverables
 
 - Generator CLI
 - Postman Collection Generator
@@ -520,15 +520,15 @@ Expected
 
 # Phase 7: CI/CD & Security Coverage
 
-## 目的
+## Goal
 
-生成したSecurity TestをCI/CDパイプラインから実行し、テスト結果とSecurity Coverageを可視化する。
+Run the generated Security Tests from CI/CD pipelines, and make test results and Security Coverage visible.
 
-## 初期対象
+## Initial Target
 
-MVPではGitHub Actionsを最初のCI/CD実装とする。
+The MVP uses GitHub Actions as its first CI/CD implementation.
 
-## 実行イメージ
+## Usage Example
 
 ```bash
 api-security generate openapi.yaml \
@@ -538,29 +538,29 @@ api-security generate openapi.yaml \
 api-security test ./security-tests
 ```
 
-内部ではPostman CLIを利用してCollectionを実行する構成を想定する。
+Internally, the design assumes the Postman CLI is used to run the Collection.
 
-## Coverageの考え方
+## Approach to Coverage
 
-単純なPassed / Failedだけではなく、少なくとも次を分ける。
+Go beyond simple Passed / Failed and separate at least the following.
 
 ### Catalog Coverage
 
-定義済みCatalog全体のうち、対象APIに関連するテストの割合。
+The proportion of tests relevant to the target API, out of the entire defined Catalog.
 
 ### Applicability Coverage
 
-対象APIに適用可能と判断できたテストの割合。
+The proportion of tests judged applicable to the target API.
 
 ### Executable Coverage
 
-適用可能なテストのうち、必要な情報が揃い実行可能になった割合。
+The proportion of applicable tests for which the required information is available and which can actually be run.
 
 ### Execution Coverage
 
-実行可能なテストのうち、実際にCI/CDで実行された割合。
+The proportion of executable tests that were actually run in CI/CD.
 
-## Report例
+## Example Report
 
 ```text
 API Security Coverage
@@ -583,7 +583,7 @@ Replay          3 / 5
 Sequence        2 / 5
 ```
 
-## CI/CD成果物
+## CI/CD Deliverables
 
 - `.github/workflows/api-security-test.yml`
 - Test execution command
@@ -593,9 +593,9 @@ Sequence        2 / 5
 
 ---
 
-# MVP完成条件
+# MVP Completion Criteria
 
-以下が揃った段階をMVP完成とする。
+The MVP is considered complete when the following are in place.
 
 ## Input
 
@@ -604,36 +604,36 @@ Sequence        2 / 5
 
 ## Security Knowledge
 
-- 約40〜60件のSecurity Test Catalog
-- OWASP API Security Top 10 / ASTF / WSTG / ASVS / CWEとのMapping
+- A Security Test Catalog of roughly 40-60 tests
+- Mappings to OWASP API Security Top 10 / ASTF / WSTG / ASVS / CWE
 
 ## Generator
 
-- OpenAPI解析
-- Test Applicability判定
-- Postman Collection生成
-- Environment生成
-- Test Data生成
+- OpenAPI parsing
+- Test applicability determination
+- Postman Collection generation
+- Environment generation
+- Test Data generation
 
 ## Execution
 
-- Postman CLIによる実行
-- GitHub Actions対応
-- CI Exit Code対応
+- Execution via the Postman CLI
+- GitHub Actions support
+- CI Exit Code support
 
 ## Reporting
 
 - Passed / Failed
 - Test ID
-- 対象Endpoint
+- Target Endpoint
 - Security Category
-- OWASP等のReference
+- References such as OWASP
 - Security Coverage
-- 未実行テストとその理由
+- Tests not executed, and the reasons
 
 ---
 
-# MVPの成果物イメージ
+# MVP Deliverables Overview
 
 ```text
 api-security/
@@ -670,7 +670,7 @@ api-security/
 
 ---
 
-# MVPまでの開発順序
+# Development Order to MVP
 
 ```text
 Phase 0
@@ -702,42 +702,40 @@ MVP
 
 ---
 
-# MVP後の候補
+# Post-MVP Candidates
 
-MVP完成後は、実APIまたは意図的に脆弱なAPIを利用してCatalogとGeneratorを評価する。
+After the MVP is complete, evaluate the Catalog and Generator against real APIs or intentionally vulnerable APIs.
 
-評価では次を記録する。
+Record the following in the evaluation.
 
 - True Positive
 - False Positive
 - False Negative
 - Not Testable
 
-その結果を元にCatalogを100〜200件規模へ拡張する。
+Use the results to expand the Catalog to 100-200 tests.
 
-将来的な拡張候補としては以下が考えられる。
+Possible future extensions include:
 
 - GitLab CI
 - Azure Pipelines
 - Jenkins
-- Business Flow定義
+- Business Flow definitions
 - GraphQL
 - gRPC
-- Async API
-- AI Agent / MCP関連API
-- SARIF等の標準レポート形式
-- Security Test Catalogの独立OSS化
+- AsyncAPI
+- AI Agent / MCP-related APIs
+- Standard report formats such as SARIF
+- Spinning the Security Test Catalog out as an independent OSS project
 
 ---
 
-# プロジェクトの中心的な考え方
+# Core Idea of the Project
 
-このプロジェクトの価値は、単に大量のセキュリティテストを生成することではない。
+The value of this project is not simply generating a large number of security tests.
 
-最も重要なのは、
+What matters most is
 
-> **どのAPIセキュリティリスクを、どのAttack Patternで検証し、どこまで実行できているのかを説明可能にすること**
+> **being able to explain which API security risks are verified with which Attack Patterns, and how far those tests have actually been executed.**
 
-である。
-
-そのため、MVPではPostman Test Generatorそのものよりも、**Security Test CatalogとSecurity Profileの設計品質を優先する。**
+For that reason, the MVP prioritizes **the design quality of the Security Test Catalog and the Security Profile** over the Postman Test Generator itself.
