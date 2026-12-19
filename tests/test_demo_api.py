@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples/demo"))
 from server import create_server, DEMO_CANARY, OWNER_TOKEN, PEER_TOKEN
 from prepare import assert_demo, prepare
+from generate_postman import GenerationError
 
 
 @contextmanager
