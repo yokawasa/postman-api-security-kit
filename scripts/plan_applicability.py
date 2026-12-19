@@ -15,12 +15,24 @@ import sys
 import yaml
 
 HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
-ID_NAMES = re.compile(r"(?:^id$|(?:^|_)(?:id|uuid|key)$|(?:Id|ID|Uuid|UUID)$)", re.I)
+ID_NAMES = re.compile(r"(?:^(?:id|ID|uuid|UUID)$|[_-](?:id|ID|uuid|UUID)$|[a-z0-9](?:Id|ID|Uuid|UUID)$)")
 BEARER_REQUIRED = {"AUTHN-TOKEN"}
 
 
 class PlanningError(ValueError):
     """Invalid or unsupported OpenAPI input; never silently under-plan."""
+
+
+def mapping(value, context):
+    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
+        raise PlanningError(f"{context} must be an object with string keys")
+    return value
+
+
+def array(value, context):
+    if not isinstance(value, list):
+        raise PlanningError(f"{context} must be an array")
+    return value
 
 
 def parse_yaml(path: Path):
@@ -49,6 +61,8 @@ def resolve(value, document, seen=None):
     if not isinstance(value, dict) or "$ref" not in value:
         return value
     ref = value["$ref"]
+    if not isinstance(ref, str):
+        raise PlanningError("$ref must be a string")
     seen = set() if seen is None else set(seen)
     if ref in seen:
         raise PlanningError(f"Cyclic $ref: {ref}")
@@ -58,52 +72,62 @@ def resolve(value, document, seen=None):
 
 def schema_property_names(schema, document, seen=None):
     """Read only structural property names; a recursive schema is bounded."""
-    if not isinstance(schema, dict):
+    if isinstance(schema, bool) and str(document.get("openapi", "")).startswith("3.1."):
         return set()
+    schema = mapping(schema, "Schema")
     if "$ref" in schema:
         ref = schema["$ref"]
+        if not isinstance(ref, str):
+            raise PlanningError("Schema $ref must be a string")
         seen = set() if seen is None else set(seen)
         if ref in seen:
             return set()
         seen.add(ref)
         return schema_property_names(local_ref(ref, document), document, seen)
-    result = set(schema.get("properties", {}))
+    result = set(mapping(schema.get("properties", {}), "Schema properties"))
     for group in ("allOf", "oneOf", "anyOf"):
-        for item in schema.get(group, []):
+        for item in array(schema.get(group, []), f"Schema {group}"):
             result.update(schema_property_names(item, document, seen))
     return result
 
 
 def body_fields(operation, document):
-    body = operation.get("requestBody")
-    if body is None:
+    if "requestBody" not in operation:
         return set()
-    body = resolve(body, document)
+    body = mapping(resolve(operation["requestBody"], document), "Request body")
     names = set()
-    for media in body.get("content", {}).values():
+    for media in mapping(body.get("content", {}), "Request body content").values():
+        media = mapping(media, "Media type")
         names.update(schema_property_names(media.get("schema", {}), document))
     return names
 
 
 def bearer_scheme(document, requirement):
-    schemes = document.get("components", {}).get("securitySchemes", {})
-    for name in requirement:
+    schemes = mapping(mapping(document.get("components", {}), "Components").get("securitySchemes", {}), "Security schemes")
+    bearer = False
+    for name, scopes in mapping(requirement, "Security requirement").items():
+        if not all(isinstance(scope, str) for scope in array(scopes, f"Security scopes for {name}")):
+            raise PlanningError(f"Security scopes for {name} must be strings")
         scheme = schemes.get(name)
         if scheme is None:
             raise PlanningError(f"Unknown security scheme: {name}")
-        scheme = resolve(scheme, document)
-        if scheme.get("type") == "http" and scheme.get("scheme", "").lower() == "bearer":
-            return True
-    return False
+        scheme = mapping(resolve(scheme, document), f"Security scheme {name}")
+        scheme_name = scheme.get("scheme", "")
+        if not isinstance(scheme_name, str):
+            raise PlanningError(f"Security scheme {name}: scheme must be a string")
+        if scheme.get("type") == "http" and scheme_name.lower() == "bearer":
+            bearer = True
+    return bearer
 
 
 def operations(document):
+    document = mapping(document, "OpenAPI document")
     version = document.get("openapi", "")
     if not isinstance(version, str) or not re.fullmatch(r"3\.(?:0|1)\.\d+(?:[-+][A-Za-z0-9.-]+)?", version):
         raise PlanningError("Only OpenAPI 3.0.x and 3.1.x are supported")
-    paths = document.get("paths")
-    if not isinstance(paths, dict):
-        raise PlanningError("OpenAPI paths must be a mapping")
+    paths = mapping(document.get("paths"), "OpenAPI paths")
+    components = mapping(document.get("components", {}), "Components")
+    mapping(components.get("securitySchemes", {}), "Security schemes")
     root_security = document.get("security", [])
     if not isinstance(root_security, list):
         raise PlanningError("OpenAPI root security must be an array")
@@ -111,8 +135,8 @@ def operations(document):
     for path, item in sorted(paths.items()):
         if not isinstance(item, dict):
             raise PlanningError(f"Path {path} is not an object")
-        item = resolve(item, document)
-        common = item.get("parameters", [])
+        item = mapping(resolve(item, document), f"Path {path}")
+        common = array(item.get("parameters", []), f"Path {path} parameters")
         for method in HTTP_METHODS:
             if method not in item:
                 continue
@@ -120,11 +144,14 @@ def operations(document):
             if not isinstance(op, dict):
                 raise PlanningError(f"Operation {method.upper()} {path} is not an object")
             params = {}
-            for parameter in [*common, *op.get("parameters", [])]:
+            for parameter in [*common, *array(op.get("parameters", []), f"Operation {method} {path} parameters")]:
                 param = resolve(parameter, document)
                 if not isinstance(param, dict):
                     raise PlanningError(f"Invalid parameter at {method.upper()} {path}")
-                params[(param.get("name"), param.get("in"))] = param
+                name, location = param.get("name"), param.get("in")
+                if not isinstance(name, str) or not name or location not in ("path", "query", "header", "cookie"):
+                    raise PlanningError(f"Invalid parameter name or location at {method.upper()} {path}")
+                params[(name, location)] = param
             places = {}
             for param in params.values():
                 loc = param.get("in")
@@ -139,7 +166,8 @@ def operations(document):
                 raise PlanningError(f"Security must be a list for {method.upper()} {path}")
             protected = bool(requirement) and all(bool(obj) for obj in requirement)
             # Empty requirement object represents an anonymous alternative.
-            bearer = any(bearer_scheme(document, obj) for obj in requirement if obj)
+            # Validate every alternative, even after finding a bearer scheme.
+            bearer = any([bearer_scheme(document, obj) for obj in requirement])
             results.append({
                 "method": method.upper(), "path": path, "operation_id": op.get("operationId"),
                 "security_declared": protected, "bearer_declared": bearer,
@@ -153,6 +181,10 @@ def candidate_match(test, op):
     target = test["target"]
     if op["method"] not in target.get("methods", []):
         return False
+    if test["family"] in BEARER_REQUIRED and not op["bearer_declared"]:
+        return False
+    if test["family"].startswith("AUTHN-") and not op["security_declared"]:
+        return False
     loc = target["identifier_location"]
     if loc == "none":
         return True
@@ -161,10 +193,6 @@ def candidate_match(test, op):
     if loc not in op["identifier_evidence"]:
         return False
     # The name/id shape is only structural evidence, never ownership proof.
-    if test["family"] in BEARER_REQUIRED and not op["bearer_declared"]:
-        return False
-    if test["family"].startswith("AUTHN-") and not op["security_declared"]:
-        return False
     return True
 
 
