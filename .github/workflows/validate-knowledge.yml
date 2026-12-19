@@ -3,11 +3,14 @@ on:
   pull_request:
     paths:
       - "catalog/**"
+      - "generation/**"
+      - "examples/openapi/**"
       - "frameworks/**"
       - "mappings/**"
       - "schema/**"
       - "examples/catalog/**"
       - "docs/catalog-authoring-guide.md"
+      - "docs/openapi-applicability.md"
       - "scripts/**"
       - "tests/**"
       - "requirements-dev.txt"
@@ -33,5 +36,9 @@ jobs:
         run: python scripts/validate_catalog.py
       - name: Validate catalog index and test mappings
         run: python scripts/validate_test_mappings.py
+      - name: Smoke-test applicability CLI
+        run: |
+          python scripts/plan_applicability.py --spec examples/openapi/orders.yaml --output /tmp/applicability.json
+          python -m json.tool /tmp/applicability.json > /dev/null
       - name: Run validator tests
         run: python -m unittest discover -s tests -v

@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: Example API for structural inference only
+  version: 1.0.0
+servers:
+  - url: https://example.invalid
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    UpdateOrder:
+      type: object
+      properties:
+        ownerId:
+          type: string
+        name:
+          type: string
+security:
+  - bearerAuth: []
+paths:
+  /orders/{orderId}:
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getOrder
+      responses:
+        "200":
+          description: Example
+    patch:
+      operationId: updateOrder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrder"
+      responses:
+        "200":
+          description: Example
+  /orders:
+    get:
+      operationId: listOrders
+      responses:
+        "200":
+          description: Example
+    post:
+      operationId: createOrder
+      responses:
+        "201":
+          description: Example
+  /health:
+    get:
+      security: []
+      responses:
+        "200":
+          description: Example
