@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Generate an offline Postman Collection from explicitly reviewed BOLA bindings.
+
+Only AUTHZ-OBJ-001 (GET, single path identifier) is implemented in this phase.
+No HTTP requests are sent; unsupported and blocked tests are reported separately.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+
+from plan_applicability import PlanningError, parse_yaml
+from security_profile import ProfileError, catalog, refine, valid_base_url
+
+SUPPORTED_IDS = frozenset({"AUTHZ-OBJ-001"})
+COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+PLACEHOLDER = re.compile(r"\\{([^{}]+)\\}")
+SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+class GenerationError(ValueError):
+    """A profile or binding is not safe or sufficiently explicit to render."""
+
+
+def require_supported_binding(binding: dict, definition: dict, profile: dict) -> tuple[str, str, str]:
+    """Return (actor token variable, object ID variable, canary variable)."""
+    ident = definition["id"]
+    method, path = binding["operation"]["method"], binding["operation"]["path"]
+    if ident not in SUPPORTED_IDS:
+        raise GenerationError(f"{ident}: template not implemented")
+    if method != "GET" or definition["target"]["operation"] != "read_one":
+        raise GenerationError(f"{ident}: only GET read_one operations are supported")
+    if not path.startswith("/") or "?" in path or "#" in path:
+        raise GenerationError(f"{ident}: request path must be a plain OpenAPI path")
+    placeholders = PLACEHOLDER.findall(path)
+    if len(placeholders) != 1 or not all("{" + part + "}" in path for part in placeholders):
+        raise GenerationError(f"{ident}: exactly one OpenAPI path identifier is required")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", placeholders[0]):
+        raise GenerationError(f"{ident}: unsafe OpenAPI identifier name")
+    if len(binding["resources"]) != 1:
+        raise GenerationError(f"{ident}: exactly one bound owner resource is required")
+    resource = profile["resources"][binding["resources"][0]]
+    actor = profile["actors"][binding["actor"]]
+    if not resource["owner_actor"] or resource["owner_actor"] == binding["actor"]:
+        raise GenerationError(f"{ident}: actor must differ from owner")
+    for alias in (actor["fixture"], resource["fixture"]):
+        if not SAFE_FIXTURE.fullmatch(alias):
+            raise GenerationError(f"{ident}: unsafe fixture alias")
+    if binding["decision"] != "deny":
+        raise GenerationError(f"{ident}: denial binding required")
+    if not binding.get("allowed_statuses") or not all(
+        status in (401, 403, 404) for status in binding["allowed_statuses"]
+    ):
+        raise GenerationError(f"{ident}: require target-reviewed 401/403/404 denial statuses")
+    token_var = f"actor_{actor['fixture']}_token"
+    object_var = f"fixture_{resource['fixture']}_id"
+    canary_var = f"canary_{resource['fixture']}"
+    return token_var, object_var, canary_var
+
+
+def make_item(binding: dict, definition: dict, profile: dict) -> tuple[dict, list[dict]]:
+    token_var, object_var, canary_var = require_supported_binding(binding, definition, profile)
+    path = binding["operation"]["path"]
+    placeholder = PLACEHOLDER.findall(path)[0]
+    relative = path.replace("{" + placeholder + "}", "{{" + object_var + "}}")
+    # Do not render any arbitrary profile content inside the JavaScript.
+    allowed = json.dumps(binding["allowed_statuses"])
+    required_variables = ["base_url", token_var, object_var, canary_var]
+    pre_request = [
+        "const required = " + json.dumps(required_variables) + ";",
+        "for (const key of required) {",
+        "  const value = pm.environment.get(key);",
+        "  if (typeof value !== 'string' || !value.trim()) {",
+        "    throw new Error('Required runtime variable is missing: ' + key);",
+        "  }",
+        "}",
+    ]
+    test_script = [
+        "const accepted = " + allowed + ";",
+        "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
+        "pm.test('Expected authorization denial status', function () {",
+        "  pm.expect(accepted).to.include(pm.response.code);",
+        "});",
+        "pm.test('Owner canary is not disclosed in response body', function () {",
+        "  pm.expect(canary, 'Missing owner canary').to.be.a('string').and.not.empty;",
+        "  pm.expect(pm.response.text()).not.to.include(canary);",
+        "});",
+    ]
+    item = {
+        "name": definition["id"] + " — " + definition["title"],
+        "request": {
+            "method": "GET",
+            "url": "{{base_url}}" + relative,
+            "auth": {
+                "type": "bearer",
+                "bearer": [{"key": "token", "value": "{{" + token_var + "}}", "type": "string"}],
+            },
+            "description": (
+                "Explicitly reviewed cross-user BOLA test. "
+                "Configure the runtime token, owner object ID and an owner-specific "
+                "canary string known to appear in a successful owner response. "
+                "A passing assertion does not establish complete authorization coverage."
+            ),
+        },
+        "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": pre_request}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": test_script}},
+        ],
+    }
+    variables = [
+        {"key": "base_url", "value": "", "type": "default", "enabled": True},
+        {"key": token_var, "value": "", "type": "secret", "enabled": True},
+        {"key": object_var, "value": "", "type": "default", "enabled": True},
+        {"key": canary_var, "value": "", "type": "secret", "enabled": True},
+    ]
+    return item, variables
+
+
+def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
+    if not valid_base_url(profile.get("target", {}).get("base_url")):
+        raise GenerationError("Invalid target base URL")
+    index, definitions = catalog(root)
+    plan = refine(spec, profile, root)
+    bindings = {(binding["test_id"], binding["operation"]["method"], binding["operation"]["path"]): binding
+                for binding in profile["bindings"]}
+    emitted = []
+    variables: dict[str, dict] = {}
+    outcomes = []
+    for row in plan["results"]:
+        assessments = row["profile_assessments"]
+        if not assessments:
+            outcomes.append({"test_id": row["test_id"], "status": "unbound",
+                             "reason": "No explicit Security Profile binding",
+                             "structural_status": row["status"]})
+            continue
+        for assessment in assessments:
+            op = assessment["operation"]
+            label = {"test_id": row["test_id"], "operation": op}
+            if assessment["status"] != "ready":
+                outcomes.append({**label, "status": assessment["status"],
+                                 "reason": assessment["reason"],
+                                 "unmet_requirements": assessment["unmet_requirements"]})
+                continue
+            binding = bindings[(row["test_id"], op["method"], op["path"])]
+            definition = definitions[row["test_id"]]
+            try:
+                item, required_variables = make_item(binding, definition, profile)
+            except GenerationError as exc:
+                outcomes.append({**label, "status": "unsupported", "reason": str(exc)})
+                continue
+            emitted.append(item)
+            for entry in required_variables:
+                variables.setdefault(entry["key"], entry)
+            outcomes.append({**label, "status": "generated",
+                             "reason": "Safe GET denial template rendered; runtime values remain unset"})
+    collection = {
+        "info": {"name": "API Security — generated authorization tests",
+                 "description": "Generated from reviewed profile bindings; do not use without target authorization.",
+                 "schema": COLLECTION_SCHEMA},
+        "item": emitted,
+    }
+    environment = {"name": "API Security — runtime values (fill locally)",
+                   "values": [variables[k] for k in sorted(variables)]}
+    manifest = {
+        "format_version": "0.1.0",
+        "catalog_version": index["catalog_version"],
+        "profile_version": profile["schema_version"],
+        "total_catalog_tests": len(plan["results"]),
+        "generated_requests": len(emitted),
+        "supported_test_ids": sorted(SUPPORTED_IDS),
+        "outcomes": outcomes,
+        "notice": ("Generated does not mean executed, passed or safe for production. "
+                   "All environment values are deliberately blank. "
+                   "Postman assertions check denial status and absence of an explicit canary only."),
+    }
+    return {"security.collection.json": collection,
+            "security.environment.json": environment,
+            "coverage-manifest.json": manifest}
+
+
+def write_package(files: dict[str, dict], output: Path) -> None:
+    if output.exists():
+        raise GenerationError(f"Output already exists: {output}; choose a new path")
+    parent = output.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".api-security-", dir=parent))
+    try:
+        for name, data in files.items():
+            (staging / name).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                                         encoding="utf-8")
+        staging.rename(output)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Offline Postman security test package generator")
+    parser.add_argument("--spec", required=True, type=Path)
+    parser.add_argument("--profile", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    args = parser.parse_args(argv)
+    try:
+        spec = parse_yaml(args.spec)
+        profile = parse_yaml(args.profile)
+        data = generate(spec, profile, args.root)
+        write_package(data, args.output)
+        summary = data["coverage-manifest.json"]
+        print(f"Generated {summary['generated_requests']} request(s) from "
+              f"{summary['total_catalog_tests']} catalog tests at {args.output}")
+        return 0
+    except (ProfileError, PlanningError, GenerationError, OSError, ValueError, KeyError, TypeError) as exc:
+        print("ERROR: " + str(exc), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

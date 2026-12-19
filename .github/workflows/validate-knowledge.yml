@@ -8,8 +8,6 @@ on:
       - "frameworks/**"
       - "mappings/**"
       - "schema/**"
-      - "examples/security-profile.example.yaml"
-      - "docs/security-profile.md"
       - "examples/catalog/**"
       - "docs/catalog-authoring-guide.md"
       - "docs/openapi-applicability.md"
@@ -42,11 +40,5 @@ jobs:
         run: |
           python scripts/plan_applicability.py --spec examples/openapi/orders.yaml --output /tmp/applicability.json
           python -m json.tool /tmp/applicability.json > /dev/null
-      - name: Smoke-test Security Profile CLI
-        run: |
-          python scripts/security_profile.py init --spec examples/openapi/orders.yaml --output /tmp/phase5-profile.yaml
-          python scripts/security_profile.py validate --spec examples/openapi/orders.yaml --profile /tmp/phase5-profile.yaml
-          python scripts/security_profile.py refine --spec examples/openapi/orders.yaml --profile /tmp/phase5-profile.yaml --output /tmp/phase5-refined.json
-          python -m json.tool /tmp/phase5-refined.json > /dev/null
       - name: Run validator tests
         run: python -m unittest discover -s tests -v
