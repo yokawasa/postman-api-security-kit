@@ -29,5 +29,6 @@ mappings:
     control_id: "CWE-841"
     family_ids:
       - "BIZ-FLOW"
+      - "BIZ-REPLAY"
     relationship: "related"
     review_state: "initial-curation"

@@ -13,6 +13,33 @@ def read_yaml(path, errors):
         errors.append(f"{path}: cannot load YAML: {exc}")
         return None
 
+def rows(doc, field, context, errors):
+    value = doc.get(field)
+    if not isinstance(value, list):
+        errors.append(f"{context}: {field} must be a list")
+        return []
+    result = []
+    for row in value:
+        if not isinstance(row, dict):
+            errors.append(f"{context}: {field} entry must be an object")
+        else:
+            result.append(row)
+    return result
+
+
+def strings(value):
+    return (isinstance(value, list) and bool(value)
+            and all(isinstance(item, str) and item.strip() for item in value)
+            and len(value) == len(set(value)))
+
+
+def framework_key(doc, context, errors):
+    key = (doc.get("framework"), doc.get("version"))
+    if not all(isinstance(item, str) and item.strip() for item in key):
+        errors.append(f"{context}: framework and version must be nonempty strings")
+        return None
+    return key
+
 def validate(root: Path) -> list[str]:
     errors = []
     index = read_yaml(root / "catalog/catalog.yaml", errors)
@@ -23,7 +50,7 @@ def validate(root: Path) -> list[str]:
         errors.append("catalog: invalid schema or catalog version")
     listed = {}
     seen_paths = set()
-    for row in index.get("tests", []):
+    for row in rows(index, "tests", "catalog", errors):
         if not isinstance(row, dict):
             errors.append("catalog: invalid test index entry")
             continue
@@ -45,10 +72,62 @@ def validate(root: Path) -> list[str]:
     if actual != seen_paths:
         errors.append(f"catalog: missing/unindexed files {sorted(actual ^ seen_paths)}")
     controls = {}
-    for f in registry.get("frameworks", []):
-        doc = read_yaml(root / f["controls_file"], errors)
-        if isinstance(doc, dict):
-            controls[(f["id"],f["version"])] = {row["id"] for row in doc.get("controls", [])}
+    for f in rows(registry, "frameworks", "registry", errors):
+        fid, version, filename = f.get("id"), f.get("version"), f.get("controls_file")
+        if not all(isinstance(value, str) and value.strip() for value in (fid, version, filename)):
+            errors.append("registry: id, version and controls_file must be nonempty strings")
+            continue
+        key = (fid, version)
+        if key in controls:
+            errors.append(f"registry: duplicate framework/version {key}")
+            continue
+        controls[key] = set()
+        doc = read_yaml(root / filename, errors)
+        if not isinstance(doc, dict):
+            errors.append(f"{filename}: controls document must be an object")
+            continue
+        if framework_key(doc, filename, errors) != key:
+            errors.append(f"{filename}: framework/version mismatch")
+        for row in rows(doc, "controls", filename, errors):
+            cid = row.get("id")
+            if not isinstance(cid, str) or not cid.strip():
+                errors.append(f"{filename}: control ID must be a nonempty string")
+                continue
+            if cid in controls[key]:
+                errors.append(f"{filename}: duplicate control {cid}")
+            controls[key].add(cid)
+
+    family_links = {}
+    for path in sorted((root / "mappings").glob("*.yaml")):
+        doc = read_yaml(path, errors)
+        if not isinstance(doc, dict):
+            errors.append(f"{path}: family mapping must be an object")
+            continue
+        key = framework_key(doc, path, errors)
+        if key is None:
+            continue
+        if key in family_links:
+            errors.append(f"{path}: duplicate family framework/version {key}")
+            continue
+        family_links[key] = {}
+        if key not in controls:
+            errors.append(f"{path}: unknown framework/version {key}")
+            continue
+        if doc.get("schema_version") != "0.1.0" or doc.get("level") != "family":
+            errors.append(f"{path}: invalid family mapping metadata")
+        for row in rows(doc, "mappings", path, errors):
+            cid, families = row.get("control_id"), row.get("family_ids")
+            if not isinstance(cid, str) or cid not in controls[key]:
+                errors.append(f"{path}: unknown control {cid}")
+                continue
+            if cid in family_links[key]:
+                errors.append(f"{path}: duplicate family control {cid}")
+            if not strings(families):
+                errors.append(f"{path}: invalid family references for {cid}")
+                continue
+            if row.get("relationship") != "related":
+                errors.append(f"{path}: family relationship must be related")
+            family_links[key][cid] = set(families)
     mapped = set()
     paths = list((root / "mappings/tests").glob("*.yaml"))
     if not paths:
@@ -59,7 +138,9 @@ def validate(root: Path) -> list[str]:
         if not isinstance(doc, dict):
             errors.append(f"{path}: mapping must be an object")
             continue
-        key = (doc.get("framework"),doc.get("version"))
+        key = framework_key(doc, path, errors)
+        if key is None:
+            continue
         if key in mapped_keys:
             errors.append(f"{path}: duplicate framework/version file {key}")
         mapped_keys.add(key)
@@ -69,20 +150,29 @@ def validate(root: Path) -> list[str]:
         if doc.get("schema_version") != "0.1.0" or doc.get("level") != "test" or doc.get("review_state") != "provisional":
             errors.append(f"{path}: invalid mapping metadata")
         used_controls = set()
-        for m in doc.get("mappings", []):
+        for m in rows(doc, "mappings", path, errors):
             cid = m.get("control_id")
+            if not isinstance(cid, str) or not cid.strip():
+                errors.append(f"{path}: control ID must be a nonempty string")
+                continue
             if cid in used_controls or cid not in controls[key]:
                 errors.append(f"{path}: duplicate or unknown control {cid}")
             used_controls.add(cid)
             tids = m.get("test_ids")
-            if not isinstance(tids,list) or not tids or len(tids) != len(set(tids)):
-                errors.append(f"{path}: empty or duplicate test references for {cid}")
+            if not strings(tids):
+                errors.append(f"{path}: invalid, empty or duplicate test references for {cid}")
                 continue
-            if m.get("relationship") != "partial" or len(str(m.get("rationale","")).strip()) < 20:
+            rationale = m.get("rationale")
+            if m.get("relationship") != "partial" or not isinstance(rationale, str) or len(rationale.strip()) < 20:
                 errors.append(f"{path}: each proposed link requires partial scope and rationale")
             for ident in tids:
                 if ident not in listed:
                     errors.append(f"{path}: unknown test ID {ident}")
+                    continue
+                family = listed[ident]["family"]
+                if family not in family_links.get(key, {}).get(cid, set()):
+                    errors.append(f"{path}: test {ident} family {family} is not mapped to {cid} in Phase 1")
+                    continue
                 mapped.add(ident)
     if not listed:
         errors.append("catalog: no published tests")

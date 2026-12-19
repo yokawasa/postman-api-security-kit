@@ -61,16 +61,6 @@ mappings:
   -
     control_id: "ASTF-API6-2023"
     test_ids:
-      - "BIZ-FLOW-001"
-      - "BIZ-FLOW-002"
-      - "BIZ-FLOW-003"
-      - "BIZ-FLOW-004"
-      - "BIZ-FLOW-005"
-      - "BIZ-FLOW-006"
-      - "BIZ-REPLAY-001"
-      - "BIZ-REPLAY-002"
-      - "BIZ-REPLAY-003"
-      - "BIZ-REPLAY-004"
       - "BIZ-ABUSE-001"
       - "BIZ-ABUSE-002"
       - "BIZ-ABUSE-003"

@@ -43,13 +43,8 @@ mappings:
       - "AUTHZ-PROP-006"
       - "AUTHZ-PROP-007"
       - "AUTHZ-PROP-008"
-      - "AUTHZ-TENANT-001"
-      - "AUTHZ-TENANT-002"
-      - "AUTHZ-TENANT-003"
-      - "AUTHZ-TENANT-004"
-      - "AUTHZ-TENANT-005"
     relationship: "partial"
-    rationale: "Incorrect authorization decisions on properties and tenant isolation."
+    rationale: "Incorrect authorization decisions on protected properties; tenant tests are mapped separately to ASVS V8.4.1."
   -
     control_id: "CWE-841"
     test_ids:

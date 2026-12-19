@@ -55,14 +55,3 @@ mappings:
       - "AUTHZ-TENANT-005"
     relationship: "partial"
     rationale: "Tenant boundary tests exercise selected multi-tenant access restrictions."
-  -
-    control_id: "V8.2.4"
-    test_ids:
-      - "BIZ-FLOW-001"
-      - "BIZ-FLOW-002"
-      - "BIZ-FLOW-003"
-      - "BIZ-FLOW-004"
-      - "BIZ-FLOW-005"
-      - "BIZ-FLOW-006"
-    relationship: "partial"
-    rationale: "Context-specific workflow rules; relevance depends on the target policy."
