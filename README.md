@@ -11,3 +11,5 @@ An independent, experimental API security testing toolkit for Postman, focused o
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+This is an independent, experimental open-source project for API security testing with Postman. It is not an official Postman product and is not officially supported by Postman.
