@@ -43,7 +43,7 @@ class PostmanGeneratorTests(unittest.TestCase):
     def test_ready_bola_has_owner_baseline_and_negative_request(self):
         package = generate(self.spec, self.ready_profile(), ROOT)
         manifest = package["coverage-manifest.json"]
-        self.assertEqual(1, manifest["generated_scenarios"])
+        self.assertEqual(1, manifest["generated_scenarios"], manifest["outcomes"])
         self.assertEqual(2, manifest["generated_requests"])
         self.assertEqual(54, manifest["total_catalog_tests"])
         scenario = package["security.collection.json"]["item"][0]
