@@ -33,4 +33,8 @@ RUN_POSTMAN_SMOKE=1 python -m unittest discover -s tests -p test_postman_runtime
 
 The smoke tests also prepare the actual demo package, verify that secure mode passes, and rerun the unchanged package against vulnerable mode to verify failure.
 
-The default CI unit-test suite skips these integration tests unless explicitly enabled. The initial Phase 7 execution and report pipeline will build on these workflows.
+The default CI unit-test suite skips these integration tests unless explicitly enabled. The Phase 7 demo CI workflow separately runs the execution wrapper against secure and vulnerable modes.
+
+## Automated execution reports
+
+Use `python scripts/run_security_tests.py --package /tmp/my-security-tests --output /tmp/my-security-results` to run Postman CLI and create a sanitized JSON summary plus a JUnit XML file. See [Phase 7 execution](../phase7-execution.md). Do not upload JUnit reports from real APIs to a public artifact store without checking their contents.

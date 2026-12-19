@@ -7,6 +7,11 @@ An independent, experimental API security testing toolkit for Postman, focused o
 - [User Guide](docs/user-guide/README.md)
 - [Hands-on BOLA demo (secure and intentionally vulnerable)](docs/user-guide/getting-started.md)
 
+## Phase 7 execution and CI
+
+- [Postman CLI execution and reporting](docs/phase7-execution.md)
+- [BOLA demo GitHub Actions](.github/workflows/bola-demo.yml)
+
 ## Design documents
 
 - [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)
