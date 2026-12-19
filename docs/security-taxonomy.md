@@ -1,4 +1,4 @@
-# Phase 1 — Security taxonomy and framework registry
+# Security Taxonomy and Framework Registry
 
 Status: implemented as initial curation (not yet a security test catalog).
 
@@ -62,7 +62,7 @@ Create a versioned entry in `frameworks/registry.yaml`, an identifier file under
 
 ## Deferred to Phases 2–3
 
-Phase 2 defines **test-case-level schemas**, stable test IDs and evidence-bearing **test-to-control** mappings. Phase 3 creates ~40–60 actual attack cases. Only then can the system calculate executable/applicable coverage. Phase 1's family relationships must never be counted as completed coverage.
+Test definitions live under `catalog/tests/`, with stable test IDs and separate **test-to-control** mappings. The existing declarative catalog is not itself execution evidence. Family-level relationships must never be counted as completed security coverage.
 
 ## Licensing
 

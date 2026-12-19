@@ -1,0 +1,38 @@
+# Documentation
+
+Start with the [User Guide](user-guide/README.md) if you want to test an API. For technical details, use the topic-specific references below. The [development roadmap](roadmap.md) is retained for planning and historical context; the guides are organized by task rather than implementation milestone.
+
+## Start using the project
+
+- [Getting Started: detect BOLA locally](user-guide/getting-started.md)
+- [Install requirements](user-guide/installation.md)
+- [Configure a Security Profile](user-guide/security-profile.md)
+- [Generate Postman tests](user-guide/generating-tests.md)
+- [Run tests locally and in CI](user-guide/running-tests.md)
+- [Understand results and coverage](user-guide/interpreting-results.md)
+- [Troubleshooting](user-guide/troubleshooting.md)
+
+## How it works
+
+- [Architecture](architecture.md) and [editable architecture diagram](architecture.mmd)
+- [Security Taxonomy and Framework Registry](security-taxonomy.md)
+- [Security Test Catalog](security-test-catalog.md)
+- [Catalog Authoring Guide](catalog-authoring-guide.md)
+- [OpenAPI Applicability and Inference](openapi-applicability.md)
+- [Security Profile format and validation](security-profile.md)
+- [Postman Collection Generator](postman-generator.md)
+- [Postman CLI Execution and Reporting](execution-reporting.md)
+
+## Machine-readable reference
+
+- [Catalog entry JSON Schema](../schema/catalog.schema.json)
+- [Security Profile JSON Schema](../schema/security-profile.schema.json)
+- [Published test catalog index](../catalog/catalog.yaml)
+- [Applicability inference rules](../generation/applicability.yaml)
+- [Provisional framework-to-test mappings](../mappings/tests/)
+
+## Development history
+
+- [Roadmap and implementation milestones](roadmap.md)
+
+**Current implementation limit:** only `AUTHZ-OBJ-001` has a Postman execution template. The other catalog scenarios are definitions and do not represent executed test coverage.

@@ -1,6 +1,6 @@
-# Phase 7 — Postman CLI Execution and Reporting
+# Postman CLI Execution and Reporting
 
-Phase 7 runs an **already generated** Postman v2.1 Collection with the real Postman CLI, and keeps execution evidence separate from the Phase 6 generation manifest.
+The execution runner runs an **already generated** Postman v2.1 Collection with the real Postman CLI, and keeps execution evidence separate from the generated coverage manifest.
 
 ## Execute an authorized package
 

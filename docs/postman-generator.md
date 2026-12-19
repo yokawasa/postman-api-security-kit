@@ -1,4 +1,4 @@
-# Phase 6 — Postman Security Test Generator
+# Postman Security Test Generator
 
 ## Implemented scope
 
@@ -58,7 +58,7 @@ postman collection run /tmp/api-security-generated/security.collection.json \
   -e /tmp/api-security-generated/security.environment.json
 ```
 
-The generated environment is intentionally empty and this command will fail until required values are supplied. The generator itself does not invoke Postman CLI. CI/CD execution and reporting are extended in Phase 7.
+The generated environment is intentionally empty and this command will fail until required values are supplied. The generator itself does not invoke Postman CLI. CI/CD execution and reporting are described in [Execution and Reporting](./execution-reporting.md).
 
 ## Coverage manifest
 
