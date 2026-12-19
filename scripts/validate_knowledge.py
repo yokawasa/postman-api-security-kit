@@ -59,7 +59,7 @@ def validate(root: Path) -> list[str]:
         key = (fid, version)
         if key in frameworks:
             errors.append(f"duplicate framework: {key}")
-        frameworks[key] = item
+        frameworks[key] = {"controls": None, "metadata": item}
         if not isinstance(version, str) or not version:
             errors.append(f"{fid}: version required")
         if not str(item.get("source_url", "")).startswith("https://"):
@@ -96,6 +96,10 @@ def validate(root: Path) -> list[str]:
             errors.append(f"{path}: invalid mapping schema/level")
         seen_files.add(key)
         controls = frameworks[key]["controls"]
+        if controls is None:
+            # The controls load error is already recorded; avoid cascading
+            # unknown-control errors while still checking mapping metadata.
+            continue
         seen_controls = set()
         for link in doc.get("mappings", []):
             control = link.get("control_id")

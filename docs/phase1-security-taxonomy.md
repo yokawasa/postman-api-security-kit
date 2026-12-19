@@ -20,6 +20,22 @@ Status: implemented as initial curation (not yet a security test catalog).
 
 The WSTG `latest` site is **not an immutable release**. Reports and future mappings must carry the recorded snapshot name and should eventually pin to an upstream commit. The other versions are named releases; identifiers registered here are curated subsets unless stated otherwise.
 
+### Source verification (2026-12-19, PR #2 review)
+
+All 46 registered identifiers were checked against the primary sources below. No identifiers required removal. This is a manual provenance check, not an assertion of executable coverage. CI checks internal consistency only; it does not contact upstream sources or verify their identifiers.
+
+| Source | Checked identifiers | Primary evidence |
+| --- | --- | --- |
+| API Top 10 2023 | `API1:2023` through `API10:2023` (10) | [Official 2023 list](https://api-security.owasp.org/editions/2023/en/0x11-t10/) |
+| ASVS 5.0.0 | `V8.2.1`–`V8.2.4`, `V8.3.1`, `V8.3.3`, `V8.4.1`, `V4.1.1` (8) | [V8 at v5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md), [V4 at v5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x13-V4-API-and-Web-Service.md) |
+| WSTG dated latest snapshot | `WSTG-APIT-01`–`07`, `WSTG-APIT-09` (8) | The individual pages linked below display these IDs; [chapter 16](https://wstg.owasp.org/latest/16-API_Testing/) exists in `latest` |
+| ASTF 2.0.2 | `ASTF-API1-2023`–`ASTF-API10-2023`, plus `ASTF-GRAPHQL-2023`, `ASTF-GRPC-2023`, `ASTF-MTLS-2023`, `ASTF-LLM-2023`, `ASTF-INJECTION-2023`, `ASTF-REDOS-2023` (16) | [Official README test-case table at the v2.0.2 commit](https://github.com/OWASP/www-project-api-security-testing-framework/blob/108401a95399865744310778649330ff21e6f302/README.md#test-cases) |
+| CWE 5.1 | `CWE-639`, `CWE-862`, `CWE-863`, `CWE-841` (4) | [Version index](https://cwe.mitre.org/data/index.html); individual [639](https://cwe.mitre.org/data/definitions/639.html), [862](https://cwe.mitre.org/data/definitions/862.html), [863](https://cwe.mitre.org/data/definitions/863.html), [841](https://cwe.mitre.org/data/definitions/841.html) pages identified version 5.1 on the verification date |
+
+WSTG pages checked: [01](https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/), [02](https://wstg.owasp.org/latest/16-API_Testing/02-Broken_Object_Level_Authorization/), [03](https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure/), [04](https://wstg.owasp.org/latest/16-API_Testing/04-Broken_Function_Level_Authorization/), [05](https://wstg.owasp.org/latest/16-API_Testing/05-Authentication_Mechanisms/), [06](https://wstg.owasp.org/latest/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/), [07](https://wstg.owasp.org/latest/16-API_Testing/07-Mass_Assignment/), [09](https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/). The older stable edition's chapter numbering and GraphQL ID must not be used to interpret this `latest` snapshot.
+
+ASVS `title` values are project-authored summaries of the corresponding requirements, not verbatim official titles. Their meaning was checked against the tagged requirements above. ASTF's registry URL now points to the exact v2.0.2 commit instead of its moving project homepage. WSTG and CWE live URLs can change after this check; recheck them when introducing a new snapshot or version.
+
 ## Example mapping (family level only)
 
 `owasp-api:2023 / API1:2023` → `AUTHZ-OBJ`, `AUTHZ-TENANT`.
