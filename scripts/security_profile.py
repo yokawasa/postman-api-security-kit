@@ -135,6 +135,30 @@ def validate_profile(profile: dict, spec: dict, root: Path) -> list[str]:
             errors.append(f"bindings.{ident}: required resources are absent from binding")
         if any(r not in resources for r in binding["resources"]):
             errors.append(f"bindings.{ident}: unknown resource")
+        if binding["review_state"] == "confirmed":
+            if binding["decision"] == "deny" and any(
+                status < 400 or status >= 500 for status in binding.get("allowed_statuses", [])
+            ):
+                errors.append(f"bindings.{ident}: denial must use documented 4xx responses")
+            if definition["family"] in ("AUTHZ-OBJ", "AUTHZ-TENANT"):
+                for resource_name in binding["resources"]:
+                    if resource_name not in resources:
+                        continue
+                    resource = resources[resource_name]
+                    owner = resource["owner_actor"]
+                    if owner is None or owner not in actors:
+                        errors.append(f"bindings.{ident}: resource owner must be declared for object authorization")
+                    elif owner == binding["actor"]:
+                        errors.append(f"bindings.{ident}: actor cannot be the protected resource owner")
+                    elif definition["family"] == "AUTHZ-TENANT":
+                        tenant = actors[binding["actor"]]["tenant"]
+                        if not tenant or not resource["tenant"] or tenant == resource["tenant"]:
+                            errors.append(f"bindings.{ident}: cross-tenant actors and resources require distinct known tenants")
+                    elif definition["family"] == "AUTHZ-OBJ":
+                        if actors[owner]["tenant"] and resource["tenant"] and (
+                            actors[owner]["tenant"] != resource["tenant"]
+                        ):
+                            errors.append(f"bindings.{ident}: declared resource tenant conflicts with owner tenant")
         if binding["decision"] != definition["expected"]["decision"]:
             errors.append(f"bindings.{ident}: decision conflicts with catalog scenario")
         if definition["requires"]["business_flow"] and binding["review_state"] == "confirmed":
