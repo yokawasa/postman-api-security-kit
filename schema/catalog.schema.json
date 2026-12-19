@@ -1,0 +1,432 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Security Test Catalog Entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "summary",
+    "family",
+    "target",
+    "requires",
+    "preconditions",
+    "attack",
+    "expected",
+    "generation",
+    "safety"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+-[0-9]{3,}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 8
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 20
+    },
+    "family": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$"
+    },
+    "tags": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_style",
+        "operation",
+        "identifier_location"
+      ],
+      "properties": {
+        "api_style": {
+          "const": "rest"
+        },
+        "operation": {
+          "enum": [
+            "read_one",
+            "read_many",
+            "create",
+            "update",
+            "delete",
+            "invoke",
+            "workflow_step"
+          ]
+        },
+        "methods": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "GET",
+              "HEAD",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "OPTIONS"
+            ]
+          }
+        },
+        "identifier_location": {
+          "enum": [
+            "path",
+            "query",
+            "body",
+            "header",
+            "none",
+            "multiple"
+          ]
+        },
+        "resource_hint": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actors",
+        "resources",
+        "security_profile",
+        "business_flow"
+      ],
+      "properties": {
+        "actors": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "resources": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "fixtures": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "security_profile": {
+          "type": "boolean"
+        },
+        "business_flow": {
+          "type": "boolean"
+        }
+      }
+    },
+    "preconditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 8
+      }
+    },
+    "attack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actor",
+        "steps"
+      ],
+      "properties": {
+        "actor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "description"
+            ],
+            "properties": {
+              "action": {
+                "enum": [
+                  "setup",
+                  "request",
+                  "mutate",
+                  "repeat",
+                  "observe",
+                  "cleanup"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 10
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "oracle",
+        "allowed_statuses"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "allow",
+            "deny",
+            "invariant"
+          ]
+        },
+        "oracle": {
+          "type": "string",
+          "minLength": 20
+        },
+        "allowed_statuses": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          }
+        },
+        "forbidden_effects": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 8
+          }
+        },
+        "verify_side_effects": {
+          "type": "boolean"
+        }
+      }
+    },
+    "generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "openapi",
+        "security_profile",
+        "business_flow"
+      ],
+      "properties": {
+        "openapi": {
+          "enum": [
+            "automatic",
+            "candidate",
+            "unavailable"
+          ]
+        },
+        "security_profile": {
+          "enum": [
+            "required",
+            "optional",
+            "not_required"
+          ]
+        },
+        "business_flow": {
+          "enum": [
+            "required",
+            "optional",
+            "not_required"
+          ]
+        }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "risk",
+        "mutates_state",
+        "destructive",
+        "production_safe",
+        "explicit_authorization_required"
+      ],
+      "properties": {
+        "risk": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "mutates_state": {
+          "type": "boolean"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "production_safe": {
+          "type": "boolean"
+        },
+        "explicit_authorization_required": {
+          "const": true
+        },
+        "cleanup": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "expected": {
+            "properties": {
+              "decision": {
+                "const": "deny"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "expected": {
+            "properties": {
+              "allowed_statuses": {
+                "items": {
+                  "enum": [
+                    401,
+                    403,
+                    404
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "requires": {
+            "properties": {
+              "security_profile": {
+                "const": true
+              }
+            },
+            "required": [
+              "security_profile"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "generation": {
+            "properties": {
+              "security_profile": {
+                "const": "required"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "requires": {
+            "properties": {
+              "business_flow": {
+                "const": true
+              }
+            },
+            "required": [
+              "business_flow"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "generation": {
+            "properties": {
+              "business_flow": {
+                "const": "required"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "safety": {
+            "properties": {
+              "destructive": {
+                "const": true
+              }
+            },
+            "required": [
+              "destructive"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "safety": {
+            "properties": {
+              "production_safe": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
