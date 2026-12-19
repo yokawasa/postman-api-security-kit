@@ -1,4 +1,4 @@
-# Phase 5 — Security Profile
+# Security Profile
 
 ## Purpose
 
@@ -19,7 +19,7 @@ An example with manually supplied context is in [security-profile.example.yaml](
 
 `init --output` creates a new file exclusively and refuses to overwrite an existing profile. Use `init --force --output ...` only when intentionally replacing it with an unapproved scaffold; existing reviews and fixture declarations are not merged. `--force` is only accepted for `init`.
 
-The scaffold examines Phase 4 candidates, adds named actor/resource fixture **aliases** and proposed test-to-operation bindings, but deliberately leaves credentials, ownership and authorization rules unset. It never infers a tenant or a policy from path names. It does not invent bindings for business scenarios whose `generation.openapi` value is `unavailable` (e.g. payment approval order).
+The scaffold examines structural applicability candidates, adds named actor/resource fixture **aliases** and proposed test-to-operation bindings, but deliberately leaves credentials, ownership and authorization rules unset. It never infers a tenant or a policy from path names. It does not invent bindings for business scenarios whose `generation.openapi` value is `unavailable` (e.g. payment approval order).
 
 ## Security Profile model
 
@@ -39,26 +39,26 @@ Every authorization rule must name an operation present in OpenAPI using exact `
 
 ### Explicit structural overrides
 
-Phase 4 heuristics still control scaffold proposals. A human may bind an existing OpenAPI operation that the heuristics missed by adding `structural_override: true` and a non-blank `structural_override_reason` of at least 20 characters. For example:
+OpenAPI inference heuristics still control scaffold proposals. A human may bind an existing OpenAPI operation that the heuristics missed by adding `structural_override: true` and a non-blank `structural_override_reason` of at least 20 characters. For example:
 
 ```yaml
 structural_override: true
 structural_override_reason: "Reviewed uid as the resource identifier using the target API contract."
 ```
 
-This permits reviewed identifier conventions and OAuth2/OIDC token bindings without treating a missing structural match as proof of non-applicability. The override only bypasses `candidate_match`; catalog IDs, operation existence, actors/resources, decisions, ownership, authorization rules, workflows and readiness gates remain enforced. It does not confirm the binding or approve the target. Refinement preserves the original Phase 4 status and records the override and reason in the per-binding assessment for audit.
+This permits reviewed identifier conventions and OAuth2/OIDC token bindings without treating a missing structural match as proof of non-applicability. The override only bypasses `candidate_match`; catalog IDs, operation existence, actors/resources, decisions, ownership, authorization rules, workflows and readiness gates remain enforced. It does not confirm the binding or approve the target. Refinement preserves the original structural planning status and records the override and reason in the per-binding assessment for audit.
 
 ## Refinement semantics
 
-Refinement **retains the full Phase 4 report for every catalog test** and adds `profile_assessments` for manually bound operations. Each assessment is `blocked`, `ready` or `not_applicable`.
+Refinement **retains the full structural planning report for every catalog test** and adds `profile_assessments` for manually bound operations. Each assessment is `blocked`, `ready` or `not_applicable`.
 
 `ready` means that the explicit binding is confirmed, all relevant fixture aliases have been operator-verified, the target and isolated-environment gates are enabled, and any required workflow/isolation metadata is reviewed. It does **not** mean a Postman Collection exists, an API request ran, or a security assertion passed. All missing prerequisites are reported per binding.
 
-Unbound tests remain in their previous Phase 4 structural/flow categories, and remain unknown rather than being considered safe. `not_applicable` is an explicit human decision requiring a rationale.
+Unbound tests remain in their previous structural/flow categories, and remain unknown rather than being considered safe. `not_applicable` is an explicit human decision requiring a rationale.
 
 ## Credentials and safe use
 
-Never commit access tokens, passwords, tenant secrets or live resource identifiers in a Security Profile. Use secret stores and environment variables at test execution time. This tool deliberately records only *fixture aliases*. Actual actor/token resolution, fixture setup/cleanup, operation-level status and policy assertions, and enforced authorization to the test target belong to Phase 6.
+Never commit access tokens, passwords, tenant secrets or live resource identifiers in a Security Profile. Use secret stores and environment variables at test execution time. This tool deliberately records only *fixture aliases*. Actual actor/token resolution, fixture setup/cleanup, operation-level status and policy assertions, and enforced authorization to the test target are handled by the test generator and runtime execution tooling.
 
 ## Validate
 

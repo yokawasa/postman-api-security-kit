@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A catalog entry describes one independently testable API security property. Definitions are **framework-neutral** (not tied to OWASP), **runner-neutral** (not tied to Postman), and declarative YAML. Phase 2 establishes the format, validator and sample; Phase 3 introduces the production test catalog.
+A catalog entry describes one independently testable API security property. Definitions are **framework-neutral** (not tied to OWASP), **runner-neutral** (not tied to Postman), and declarative YAML. The schema defines the entry format and the published catalog contains the production test definitions.
 
 The [JSON Schema](../schema/catalog.schema.json) and [illustrative example](../examples/catalog/AUTHZ-OBJ-001.yaml) are the authoritative starting points. The example is not an executable attack and must not be reported as coverage.
 
@@ -38,7 +38,7 @@ The JSON Schema enforces these safety rules: `mutate` or `cleanup` steps require
 
 ## Reference mappings
 
-Keep standards references in independent versioned mapping files. The Phase 1 mappings link framework controls to **families**, not tests. Phase 3 must introduce test-to-control evidence mappings that may express partial support without claiming that a successful test demonstrates compliance. Changes to a framework cannot require renaming test IDs.
+Keep standards references in independent versioned mapping files. The family-level mappings link framework controls to **families**, not tests. Separate test-to-control mappings express provisional, partial associations without claiming that a successful test demonstrates compliance. Changes to a framework cannot require renaming test IDs.
 
 ## Validation
 
@@ -53,4 +53,4 @@ The JSON Schema checks entry structure, safety consistency and denial-specific a
 
 ## Future additions
 
-Phase 3 will populate `catalog/tests/` with real attack definitions and evidence mappings; Phase 4 adds target applicability and planning. Version changes require explicit migration rules and tests.
+Published definitions live under `catalog/tests/`; applicability and inference are handled separately. Version changes require explicit migration rules and tests.

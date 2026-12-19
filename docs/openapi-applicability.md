@@ -1,4 +1,4 @@
-# Phase 4 — OpenAPI Applicability and Inference
+# OpenAPI Applicability and Inference
 
 ## Goal
 
@@ -53,9 +53,9 @@ On the example OpenAPI, `GET /orders/{orderId}` is a structural candidate for `A
 
 Operations such as `GET /health` with `security: []` are not treated as protected resources just because a root bearer scheme exists.
 
-## Phase 5 handoff
+## Adding security context
 
-Phase 5 should add a Security Profile with explicit actors, ownership/tenant relationships, expected behavior, fixture setup and allowed target environments. Phase 4 results are then refined into `applicable`, `not_applicable`, `blocked` or `ready` **with evidence**. Not until then should Phase 6 generate executable Postman tests.
+A Security Profile supplies explicit actors, ownership/tenant relationships, expected behavior, fixture setup and allowed target environments. Structural planning results are then refined into `applicable`, `not_applicable`, `blocked` or `ready` **with evidence**. Executable Postman tests can only be generated for supported cases after the necessary target-specific context and safety checks have been confirmed.
 
 ## Checks
 

@@ -1,64 +1,52 @@
 # postman-api-security-kit
 
-An independent, experimental API security testing toolkit for Postman, focused on authorization and business logic vulnerabilities. This is not an official Postman product.
+An independent open-source API security testing toolkit using Postman, focused on authorization and business-logic vulnerabilities. **Not an official Postman product.**
 
-## Start here
+The project combines an OpenAPI specification, a framework-neutral security test catalog, and an explicit Security Profile to generate and run targeted tests. Currently, one cross-user BOLA scenario has an executable Postman template. The remaining catalog cases are declarative definitions, **not** runnable tests.
 
-- [User Guide](docs/user-guide/README.md)
-- [Hands-on BOLA demo (secure and intentionally vulnerable)](docs/user-guide/getting-started.md)
+## Get started
 
-## Phase 7 execution and CI
+**[Getting Started — detect a BOLA vulnerability with the local demo](docs/user-guide/getting-started.md)**
 
-- [Postman CLI execution and reporting](docs/phase7-execution.md)
-- [BOLA demo GitHub Actions](.github/workflows/bola-demo.yml)
-
-## Design documents
-
-- [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)
-- [Phase 6 Postman Security Test Generator](docs/postman-generator.md)
-- [Phase 5 Security Profile](docs/security-profile.md)
-- [Phase 4 OpenAPI Applicability and Inference](docs/openapi-applicability.md)
-- [Phase 3 Security Test Catalog (54 cases)](docs/security-test-catalog.md)
-- [Phase 2 Catalog Authoring Guide](docs/catalog-authoring-guide.md)
-- [Catalog JSON Schema](schema/catalog.schema.json)
-- [Roadmap](docs/roadmap.md)
-- [Extensible security testing architecture](docs/architecture.md) — includes a GitHub-rendered Mermaid diagram.
-- [Editable architecture diagram (Mermaid source)](docs/architecture.mmd)
-
-## Validate security knowledge
+This hands-on exercise uses an intentionally vulnerable, loopback-only sample API. It demonstrates an authorized owner read, a denied peer read in secure mode, and a failing security test when object authorization is disabled.
 
 ```bash
 python -m pip install -r requirements-dev.txt
+python examples/demo/server.py --mode secure --port 8765
+```
+
+In a second terminal, generate a synthetic demo package and run it with an installed Postman CLI:
+
+```bash
+python examples/demo/prepare.py --port 8765 --output /tmp/postman-bola-secure
+postman collection run /tmp/postman-bola-secure/security.collection.json \
+  -e /tmp/postman-bola-secure/security.environment.json \
+  --no-report-events --ignore-redirects
+```
+
+For the complete walkthrough, including the deliberately vulnerable mode and expected failed test, follow [Getting Started](docs/user-guide/getting-started.md).
+
+## Documentation
+
+- **[Documentation index](docs/README.md)** — all guides and technical references
+- [User Guide](docs/user-guide/README.md) — setup, configuration, generation, execution, troubleshooting
+- [Security Test Catalog](docs/security-test-catalog.md) — what is defined and currently supported
+- [Security Profile](docs/security-profile.md) — ownership, access policy and fixture rules
+- [OpenAPI Applicability](docs/openapi-applicability.md) — structural matching and limitations
+- [Postman Generator](docs/postman-generator.md) — generated Collection and environment
+- [Execution and Reporting](docs/execution-reporting.md) — CLI execution, CI and coverage semantics
+- [Architecture](docs/architecture.md) — system components and boundaries
+- [Development Roadmap](docs/roadmap.md) — implementation history and future work
+
+## Development checks
+
+```bash
 python scripts/validate_knowledge.py
 python scripts/validate_catalog.py
 python scripts/validate_test_mappings.py
 python -m unittest discover -s tests -v
 ```
 
-## Offline applicability planning
+## License and support
 
-```bash
-python scripts/plan_applicability.py --spec examples/openapi/orders.yaml --output /tmp/applicability.json
-```
-
-Reports are structural hints only; they do not execute requests or demonstrate security coverage.
-
-## Offline Security Profile workflow
-
-```bash
-python scripts/security_profile.py init --spec examples/openapi/orders.yaml --output /tmp/security-profile.yaml
-python scripts/security_profile.py validate --spec examples/openapi/orders.yaml --profile /tmp/security-profile.yaml
-python scripts/security_profile.py refine --spec examples/openapi/orders.yaml --profile /tmp/security-profile.yaml --output /tmp/refined-plan.json
-```
-
-A generated profile contains **proposals**, not verified access permissions. No API requests are sent.
-
-## Generated BOLA test scope
-
-The [Postman generator](docs/postman-generator.md) supports one cross-user read scenario. A passing run establishes an owner baseline, a reviewed 403/404 denial, and that the configured canary was not found in the non-owner response body. It does **not** establish that no other data leaked. A 401 response fails because invalid authentication does not exercise object-level authorization.
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
-
-This is an independent, experimental open-source project for API security testing with Postman. It is not an official Postman product and is not officially supported by Postman.
+Apache License 2.0. See [LICENSE](LICENSE). This is an independent community project, not an official or officially supported Postman product. Only test APIs you are explicitly authorized to assess.

@@ -189,4 +189,4 @@ Repository source code may be distributed under Apache-2.0 as defined in the roo
 
 ## 9. Planned next steps
 
-Align [roadmap](./roadmap.md) Phase 1 with a versioned framework registry, Phase 2 with stable catalog IDs and mapping schemas, Phase 3 with a first authorization-focused catalog, and later phases with applicability, safe generation and framework-specific reporting. Design and validate a small end-to-end example before growing the catalog to dozens of tests.
+For current usage, start with the [documentation index](./README.md) and [Getting Started](./user-guide/getting-started.md). The [roadmap](./roadmap.md) retains the historical implementation milestones and future extensions; it is not the user documentation structure.
