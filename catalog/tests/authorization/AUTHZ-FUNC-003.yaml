@@ -1,0 +1,58 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-FUNC-003"
+title: "Role-restricted approval action"
+summary: "Evaluate role-restricted approval action against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-FUNC"
+tags:
+  - "authorization"
+  - "function-level"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "invoke"
+  identifier_location: "path"
+  resource_hint: "pending request"
+requires:
+  actors:
+    - "member"
+  resources:
+    - "pending_request"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_pending_request"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated pending_request fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "member"
+  steps:
+    -
+      action: "mutate"
+      description: "Invoke an approval action reserved for a privileged role."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "No approval state transition may occur for the unprivileged actor."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "A request is approved by an unauthorized user."
+  verify_side_effects: true
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated pending_request fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

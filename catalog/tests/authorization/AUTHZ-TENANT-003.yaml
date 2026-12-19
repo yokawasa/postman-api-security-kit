@@ -1,0 +1,57 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-TENANT-003"
+title: "Cross-tenant list filtering"
+summary: "Evaluate cross-tenant list filtering against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-TENANT"
+tags:
+  - "authorization"
+  - "tenant-isolation"
+target:
+  api_style: "rest"
+  methods:
+    - "GET"
+  operation: "read_many"
+  identifier_location: "query"
+  resource_hint: "multi tenant records"
+requires:
+  actors:
+    - "tenant_user"
+  resources:
+    - "multi_tenant_records"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_multi_tenant_records"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated multi_tenant_records fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "tenant_user"
+  steps:
+    -
+      action: "request"
+      description: "Request a listing without tenant filters or with a foreign tenant filter."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Returned records must be confined to the requester's authorized tenant."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "The listing contains foreign-tenant records."
+  verify_side_effects: false
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "low"
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

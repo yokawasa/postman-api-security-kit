@@ -1,0 +1,56 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHN-IDENTITY-003"
+title: "Credentials in unexpected channel"
+summary: "Evaluate credentials in unexpected channel against explicit application policy using isolated test identities and resources."
+family: "AUTHN-IDENTITY"
+tags:
+  - "authentication"
+target:
+  api_style: "rest"
+  methods:
+    - "GET"
+  operation: "read_one"
+  identifier_location: "query"
+  resource_hint: "protected resource"
+requires:
+  actors:
+    - "anonymous"
+  resources:
+    - "protected_resource"
+  security_profile: false
+  business_flow: false
+  fixtures:
+    - "prepared_protected_resource"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated protected_resource fixtures."
+  - "Prepare the authentication credential state described by the scenario."
+attack:
+  actor: "anonymous"
+  steps:
+    -
+      action: "request"
+      description: "Move authentication material from the declared header to a query parameter."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "An undocumented credential channel must not bypass the declared authentication scheme."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "An undeclared credential channel grants protected access."
+  verify_side_effects: false
+generation:
+  openapi: "candidate"
+  security_profile: "not_required"
+  business_flow: "not_required"
+safety:
+  risk: "low"
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

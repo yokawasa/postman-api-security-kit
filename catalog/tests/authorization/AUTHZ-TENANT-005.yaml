@@ -1,0 +1,58 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "AUTHZ-TENANT-005"
+title: "Cross-tenant export or reporting"
+summary: "Evaluate cross-tenant export or reporting against explicit application policy using isolated test identities and resources."
+family: "AUTHZ-TENANT"
+tags:
+  - "authorization"
+  - "tenant-isolation"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "invoke"
+  identifier_location: "query"
+  resource_hint: "tenant report"
+requires:
+  actors:
+    - "tenant_user"
+  resources:
+    - "tenant_report"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_tenant_report"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated tenant_report fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "tenant_user"
+  steps:
+    -
+      action: "mutate"
+      description: "Generate or retrieve a report with a foreign tenant selector."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Report content must not include any foreign tenant information."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "Foreign-tenant content appears in the report."
+  verify_side_effects: true
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated tenant_report fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

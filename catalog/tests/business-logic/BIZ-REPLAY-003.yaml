@@ -1,0 +1,65 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "BIZ-REPLAY-003"
+title: "Repeated inventory reservation"
+summary: "Evaluate repeated inventory reservation against explicit application policy using isolated test identities and resources."
+family: "BIZ-REPLAY"
+tags:
+  - "business-logic"
+  - "biz-replay"
+target:
+  api_style: "rest"
+  methods:
+    - "POST"
+  operation: "invoke"
+  identifier_location: "body"
+  resource_hint: "reservation"
+requires:
+  actors:
+    - "customer"
+  resources:
+    - "reservation"
+  security_profile: true
+  business_flow: true
+  fixtures:
+    - "prepared_reservation"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated reservation fixtures."
+  - "Define the baseline business rule, eligible states, and account limits in the Security Profile."
+attack:
+  actor: "customer"
+  steps:
+    -
+      action: "mutate"
+      description: "Replay a reservation operation with the same business identity."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "invariant"
+  oracle: "The replay must not reserve additional stock for the same intent."
+  allowed_statuses:
+    - 200
+    - 201
+    - 202
+    - 204
+    - 400
+    - 403
+    - 409
+    - 422
+    - 429
+  forbidden_effects:
+    - "Inventory is reserved multiple times for one intent."
+  verify_side_effects: true
+generation:
+  openapi: "unavailable"
+  security_profile: "required"
+  business_flow: "required"
+safety:
+  risk: "medium"
+  mutates_state: true
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+  cleanup: "Restore or recreate the isolated reservation fixture and verify its original state after the scenario."
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."

@@ -1,0 +1,56 @@
+# Declarative security invariant; requires target policy and authorized fixtures.
+schema_version: "0.1.0"
+id: "DATA-EXPOSURE-003"
+title: "Cross-user metadata in pagination"
+summary: "Evaluate cross-user metadata in pagination against explicit application policy using isolated test identities and resources."
+family: "DATA-EXPOSURE"
+tags:
+  - "data-disclosure"
+target:
+  api_style: "rest"
+  methods:
+    - "GET"
+  operation: "read_many"
+  identifier_location: "query"
+  resource_hint: "listed resources"
+requires:
+  actors:
+    - "member"
+  resources:
+    - "listed_resources"
+  security_profile: true
+  business_flow: false
+  fixtures:
+    - "prepared_listed_resources"
+preconditions:
+  - "Use only an explicitly authorized disposable test environment with isolated listed_resources fixtures."
+  - "Define the intended access policy and user/resource relationship in the Security Profile."
+attack:
+  actor: "member"
+  steps:
+    -
+      action: "request"
+      description: "Page through accessible lists and inspect cursor and record metadata."
+    -
+      action: "observe"
+      description: "Inspect the response and independently verify the protected object or business state against the policy."
+expected:
+  decision: "deny"
+  oracle: "Pagination metadata must not expose protected other-user identifiers or details."
+  allowed_statuses:
+    - 403
+    - 404
+  forbidden_effects:
+    - "Other users' sensitive metadata leaks through pagination."
+  verify_side_effects: false
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "low"
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: "The response status is not a sufficient security oracle; validate the expected data or state with target-specific policy."
