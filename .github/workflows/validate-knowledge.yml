@@ -12,6 +12,7 @@ on:
       - "docs/catalog-authoring-guide.md"
       - "docs/openapi-applicability.md"
       - "scripts/**"
+      - "docs/postman-generator.md"
       - "tests/**"
       - "requirements-dev.txt"
       - ".github/workflows/validate-knowledge.yml"
@@ -40,5 +41,11 @@ jobs:
         run: |
           python scripts/plan_applicability.py --spec examples/openapi/orders.yaml --output /tmp/applicability.json
           python -m json.tool /tmp/applicability.json > /dev/null
+      - name: Smoke-test offline Postman package generator
+        run: |
+          python scripts/generate_postman.py --spec examples/openapi/orders.yaml --profile examples/security-profile.example.yaml --output /tmp/phase6-package
+          python -m json.tool /tmp/phase6-package/security.collection.json > /dev/null
+          python -m json.tool /tmp/phase6-package/security.environment.json > /dev/null
+          python -m json.tool /tmp/phase6-package/coverage-manifest.json > /dev/null
       - name: Run validator tests
         run: python -m unittest discover -s tests -v
