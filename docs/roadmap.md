@@ -1,4 +1,4 @@
-# API Security Test Package - MVP Roadmap
+# API Security Test Package - Roadmap
 
 ## 1. Project Overview
 
@@ -16,13 +16,13 @@ The project focuses on API-specific security issues that general-purpose WAFs an
 - Flaws caused by API business logic
 - Flaws in business flows and state transitions
 
-The MVP is not merely a "tool that generates a Postman Collection from OpenAPI." It builds a **security test generation platform centered on an API Security Test Catalog**.
+The project is not merely a "tool that generates a Postman Collection from OpenAPI." It builds a **security test generation platform centered on an API Security Test Catalog**.
 
 ---
 
-## 2. MVP Core Concept
+## 2. Core Concept
 
-The MVP consists of three layers.
+The project consists of three layers.
 
 ```text
 1. Security Knowledge
@@ -39,7 +39,7 @@ The most important layer is Security Knowledge (layer 1). Postman test code and 
 
 ---
 
-## 3. MVP Scope
+## 3. Scope
 
 ### 3.1 Target APIs
 
@@ -48,7 +48,7 @@ The most important layer is Security Knowledge (layer 1). Postman test code and 
 
 ### 3.2 Focus Areas
 
-Building on existing guidelines such as the OWASP API Security Top 10, the MVP focuses in particular on the following.
+Building on existing guidelines such as the OWASP API Security Top 10, the project focuses in particular on the following.
 
 - BOLA: Broken Object Level Authorization
 - Broken Authentication
@@ -58,9 +58,9 @@ Building on existing guidelines such as the OWASP API Security Top 10, the MVP f
 - Cross-Tenant Authorization
 - Privilege Escalation
 
-### 3.3 Out of Scope for the MVP
+### 3.3 Out of Scope
 
-The initial MVP does not primarily target the following areas.
+The project does not primarily target the following areas.
 
 - OS and middleware vulnerabilities
 - Container image vulnerabilities
@@ -70,7 +70,7 @@ The initial MVP does not primarily target the following areas.
 - General TLS configuration
 - Infrastructure configuration
 
-Rather than areas where existing vulnerability scanners and infrastructure security products are strong, the MVP prioritizes **issues that are hard to detect without understanding API authorization, data ownership, roles, state, and business rules**.
+Rather than areas where existing vulnerability scanners and infrastructure security products are strong, the project prioritizes **issues that are hard to detect without understanding API authorization, data ownership, roles, state, and business rules**.
 
 ---
 
@@ -78,7 +78,7 @@ Rather than areas where existing vulnerability scanners and infrastructure secur
 
 ## Goal
 
-Clarify the problem the project solves and the boundaries of the MVP.
+Clarify the problem the project solves and the boundaries of the project.
 
 ## Activities
 
@@ -86,7 +86,7 @@ Clarify the problem the project solves and the boundaries of the MVP.
 - Define the intended users
 - Define the target APIs
 - Define the target security areas
-- Clarify the areas out of scope for the MVP
+- Clarify the areas out of scope
 - Define what "coverage" means
 
 ## Definition of Coverage
@@ -108,7 +108,7 @@ Passed / Failed / Not executed
 ## Deliverables
 
 - `PROJECT.md`
-- MVP Scope
+- Project Scope
 - Security Testing Principles
 
 ---
@@ -262,7 +262,7 @@ safety:
 
 ## Goal
 
-Create the first Security Test Catalog for the MVP, centered on Authorization and Business Logic.
+Create the first Security Test Catalog, centered on Authorization and Business Logic.
 
 ## Initial Target
 
@@ -526,7 +526,7 @@ Run the generated Security Tests from CI/CD pipelines, and make test results and
 
 ## Initial Target
 
-The MVP uses GitHub Actions as its first CI/CD implementation.
+GitHub Actions is the first CI/CD implementation.
 
 ## Usage Example
 
@@ -593,9 +593,9 @@ Sequence        2 / 5
 
 ---
 
-# MVP Completion Criteria
+# Completion Criteria
 
-The MVP is considered complete when the following are in place.
+The initial implementation is considered complete when the following are in place.
 
 ## Input
 
@@ -633,7 +633,7 @@ The MVP is considered complete when the following are in place.
 
 ---
 
-# MVP Deliverables Overview
+# Deliverables Overview
 
 ```text
 api-security/
@@ -670,7 +670,7 @@ api-security/
 
 ---
 
-# Development Order to MVP
+# Development Order
 
 ```text
 Phase 0
@@ -697,14 +697,14 @@ Postman Security Test Generator
 Phase 7
 CI/CD + Security Coverage
         ↓
-MVP
+Initial implementation complete
 ```
 
 ---
 
-# Post-MVP Candidates
+# Future Candidates
 
-After the MVP is complete, evaluate the Catalog and Generator against real APIs or intentionally vulnerable APIs.
+After the initial implementation is complete, evaluate the Catalog and Generator against real APIs or intentionally vulnerable APIs.
 
 Record the following in the evaluation.
 
@@ -738,4 +738,4 @@ What matters most is
 
 > **being able to explain which API security risks are verified with which Attack Patterns, and how far those tests have actually been executed.**
 
-For that reason, the MVP prioritizes **the design quality of the Security Test Catalog and the Security Profile** over the Postman Test Generator itself.
+For that reason, the project prioritizes **the design quality of the Security Test Catalog and the Security Profile** over the Postman Test Generator itself.

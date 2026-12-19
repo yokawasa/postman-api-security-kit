@@ -5,7 +5,7 @@ An independent, experimental API security testing toolkit for Postman, focused o
 ## Design documents
 
 - [Phase 1 taxonomy and framework registry](docs/phase1-security-taxonomy.md)
-- [MVP roadmap](docs/mvp-roadmap.md)
+- [Roadmap](docs/roadmap.md)
 - [Extensible security testing architecture](docs/architecture.md) — includes a GitHub-rendered Mermaid diagram.
 - [Editable architecture diagram (Mermaid source)](docs/architecture.mmd)
 

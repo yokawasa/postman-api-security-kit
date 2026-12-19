@@ -106,7 +106,7 @@ postman-api-security-kit/
 ├── ci/                         # GitHub Actions templates
 ├── examples/                   # safe sample API, profile and fixtures
 └── docs/
-    ├── mvp-roadmap.md
+    ├── roadmap.md
     ├── architecture.md
     └── architecture.mmd
 ```
@@ -189,4 +189,4 @@ Repository source code may be distributed under Apache-2.0 as defined in the roo
 
 ## 9. Planned next steps
 
-Align [MVP roadmap](./mvp-roadmap.md) Phase 1 with a versioned framework registry, Phase 2 with stable catalog IDs and mapping schemas, Phase 3 with a first authorization-focused catalog, and later phases with applicability, safe generation and framework-specific reporting. Design and validate a small end-to-end example before growing the catalog to dozens of tests.
+Align [roadmap](./roadmap.md) Phase 1 with a versioned framework registry, Phase 2 with stable catalog IDs and mapping schemas, Phase 3 with a first authorization-focused catalog, and later phases with applicability, safe generation and framework-specific reporting. Design and validate a small end-to-end example before growing the catalog to dozens of tests.
