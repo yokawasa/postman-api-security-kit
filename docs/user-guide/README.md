@@ -1,0 +1,9 @@
+# User Guide
+
+The User Guide takes API developers from a local demo to their own authorized API tests. Start with [Getting Started](getting-started.md), then use [Security Profile](security-profile.md), [Test Generation](generating-tests.md), [Running Tests](running-tests.md), [Results](interpreting-results.md), and [Troubleshooting](troubleshooting.md).
+
+The [local sample API](../../examples/demo/server.py) deliberately supports both correct and broken object authorization. It uses synthetic identities, never external services. It is **not** a production service.
+
+Current capability: the generator supports **AUTHZ-OBJ-001**, an owner-baseline GET followed by a non-owner GET against one object. The other catalog entries are declarative definitions, not Postman implementations. Test generation does not execute requests. Phase 7 will extend CI/CD execution and reporting.
+
+For local development without a Postman CLI install, Python unit tests validate the sample API's secure/vulnerable behavior. To execute the generated Postman JavaScript, install the Postman CLI separately.
