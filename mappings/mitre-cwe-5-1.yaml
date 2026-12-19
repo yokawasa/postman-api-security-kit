@@ -1,0 +1,33 @@
+# Family-level subject-matter links only; do NOT interpret as test execution or compliance coverage.
+schema_version: "0.1.0"
+framework: "mitre-cwe"
+version: "5.1"
+level: "family"
+mappings:
+  -
+    control_id: "CWE-639"
+    family_ids:
+      - "AUTHZ-OBJ"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "CWE-862"
+    family_ids:
+      - "AUTHZ-FUNC"
+      - "AUTHZ-OBJ"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "CWE-863"
+    family_ids:
+      - "AUTHZ-OBJ"
+      - "AUTHZ-PROP"
+      - "AUTHZ-FUNC"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "CWE-841"
+    family_ids:
+      - "BIZ-FLOW"
+    relationship: "related"
+    review_state: "initial-curation"

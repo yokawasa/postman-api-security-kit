@@ -1,0 +1,68 @@
+# Family-level subject-matter links only; do NOT interpret as test execution or compliance coverage.
+schema_version: "0.1.0"
+framework: "owasp-astf"
+version: "2.0.2"
+level: "family"
+mappings:
+  -
+    control_id: "ASTF-API1-2023"
+    family_ids:
+      - "AUTHZ-OBJ"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API2-2023"
+    family_ids:
+      - "AUTHN-IDENTITY"
+      - "AUTHN-TOKEN"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API3-2023"
+    family_ids:
+      - "AUTHZ-PROP"
+      - "DATA-EXPOSURE"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API4-2023"
+    family_ids:
+      - "RESOURCE-LIMIT"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API5-2023"
+    family_ids:
+      - "AUTHZ-FUNC"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API6-2023"
+    family_ids:
+      - "BIZ-ABUSE"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API7-2023"
+    family_ids:
+      - "SSRF-OUTBOUND"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API8-2023"
+    family_ids:
+      - "CONFIG-API"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API9-2023"
+    family_ids:
+      - "INVENTORY-API"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "ASTF-API10-2023"
+    family_ids:
+      - "INTEGRATION-TRUST"
+    relationship: "related"
+    review_state: "initial-curation"

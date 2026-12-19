@@ -1,0 +1,29 @@
+# Curated subset of source identifiers; not a reproduction of the source text.
+framework: "owasp-asvs"
+version: "5.0.0"
+scope: "selected-ids-only"
+controls:
+  -
+    id: "V8.2.1"
+    title: "Function-level access permissions"
+  -
+    id: "V8.2.2"
+    title: "Data-specific access permissions"
+  -
+    id: "V8.2.3"
+    title: "Field-level access permissions"
+  -
+    id: "V8.2.4"
+    title: "Context-dependent security controls"
+  -
+    id: "V8.3.1"
+    title: "Enforcement at trusted service layers"
+  -
+    id: "V8.3.3"
+    title: "Originating subject permission checks"
+  -
+    id: "V8.4.1"
+    title: "Multi-tenant access restrictions"
+  -
+    id: "V4.1.1"
+    title: "Correct response Content-Type"

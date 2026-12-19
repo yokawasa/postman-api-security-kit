@@ -1,0 +1,17 @@
+# Curated subset of source identifiers; not a reproduction of the source text.
+framework: "mitre-cwe"
+version: "5.1"
+scope: "selected-ids-only"
+controls:
+  -
+    id: "CWE-639"
+    title: "Authorization Bypass Through User-Controlled Key"
+  -
+    id: "CWE-862"
+    title: "Missing Authorization"
+  -
+    id: "CWE-863"
+    title: "Incorrect Authorization"
+  -
+    id: "CWE-841"
+    title: "Improper Enforcement of Behavioral Workflow"

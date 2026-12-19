@@ -1,0 +1,112 @@
+# Project-owned families. Not a test-case catalog or compliance evidence.
+schema_version: "0.1.0"
+title: "API Security Test Taxonomy"
+description: "Project-owned, framework-neutral families. They classify test intent, not individual tests or compliance outcomes."
+domains:
+  -
+    id: "authorization"
+    title: "Authorization and access control"
+  -
+    id: "authentication"
+    title: "Authentication and identity"
+  -
+    id: "business-logic"
+    title: "Business workflows and misuse"
+  -
+    id: "resource-control"
+    title: "Resource and abuse controls"
+  -
+    id: "data-exposure"
+    title: "Data disclosure"
+  -
+    id: "integration"
+    title: "External-service trust"
+  -
+    id: "configuration"
+    title: "API configuration and discovery"
+families:
+  -
+    id: "AUTHZ-OBJ"
+    domain: "authorization"
+    title: "Object-level authorization"
+    scope: "mvp"
+  -
+    id: "AUTHZ-PROP"
+    domain: "authorization"
+    title: "Object property-level authorization"
+    scope: "mvp"
+  -
+    id: "AUTHZ-FUNC"
+    domain: "authorization"
+    title: "Function-level authorization"
+    scope: "mvp"
+  -
+    id: "AUTHZ-TENANT"
+    domain: "authorization"
+    title: "Tenant boundary enforcement"
+    scope: "mvp"
+  -
+    id: "AUTHZ-CONTEXT"
+    domain: "authorization"
+    title: "Contextual authorization"
+    scope: "later"
+  -
+    id: "AUTHZ-DELEG"
+    domain: "authorization"
+    title: "Delegated access and identity propagation"
+    scope: "later"
+  -
+    id: "AUTHN-IDENTITY"
+    domain: "authentication"
+    title: "Authentication and identity verification"
+    scope: "mvp"
+  -
+    id: "AUTHN-TOKEN"
+    domain: "authentication"
+    title: "Token lifecycle and validation"
+    scope: "mvp"
+  -
+    id: "BIZ-FLOW"
+    domain: "business-logic"
+    title: "Workflow order and state transitions"
+    scope: "mvp"
+  -
+    id: "BIZ-REPLAY"
+    domain: "business-logic"
+    title: "Replay and duplicate operations"
+    scope: "mvp"
+  -
+    id: "BIZ-ABUSE"
+    domain: "business-logic"
+    title: "Automated abuse of sensitive flows"
+    scope: "mvp"
+  -
+    id: "RESOURCE-LIMIT"
+    domain: "resource-control"
+    title: "Rate and resource limits"
+    scope: "later"
+  -
+    id: "DATA-EXPOSURE"
+    domain: "data-exposure"
+    title: "Unexpected disclosure in API responses"
+    scope: "mvp"
+  -
+    id: "INTEGRATION-TRUST"
+    domain: "integration"
+    title: "Unsafe reliance on external APIs"
+    scope: "later"
+  -
+    id: "SSRF-OUTBOUND"
+    domain: "integration"
+    title: "Outbound request destination control"
+    scope: "later"
+  -
+    id: "CONFIG-API"
+    domain: "configuration"
+    title: "API runtime misconfiguration"
+    scope: "later"
+  -
+    id: "INVENTORY-API"
+    domain: "configuration"
+    title: "API inventory and lifecycle exposure"
+    scope: "later"

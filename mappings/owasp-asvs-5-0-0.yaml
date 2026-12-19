@@ -1,0 +1,54 @@
+# Family-level subject-matter links only; do NOT interpret as test execution or compliance coverage.
+schema_version: "0.1.0"
+framework: "owasp-asvs"
+version: "5.0.0"
+level: "family"
+mappings:
+  -
+    control_id: "V8.2.1"
+    family_ids:
+      - "AUTHZ-FUNC"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "V8.2.2"
+    family_ids:
+      - "AUTHZ-OBJ"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "V8.2.3"
+    family_ids:
+      - "AUTHZ-PROP"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "V8.2.4"
+    family_ids:
+      - "AUTHZ-CONTEXT"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "V8.3.1"
+    family_ids:
+      - "AUTHZ-FUNC"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "V8.3.3"
+    family_ids:
+      - "AUTHZ-DELEG"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "V8.4.1"
+    family_ids:
+      - "AUTHZ-TENANT"
+    relationship: "related"
+    review_state: "initial-curation"
+  -
+    control_id: "V4.1.1"
+    family_ids:
+      - "CONFIG-API"
+    relationship: "related"
+    review_state: "initial-curation"
