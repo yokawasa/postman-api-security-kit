@@ -27,8 +27,8 @@ class GenerationError(ValueError):
     """A profile or binding is not safe or sufficiently explicit to render."""
 
 
-def require_supported_binding(binding: dict, definition: dict, profile: dict) -> tuple[str, str, str]:
-    """Return (actor token variable, object ID variable, canary variable)."""
+def require_supported_binding(binding: dict, definition: dict, profile: dict) -> tuple[str, str, str, str]:
+    """Return (attacker token, owner token, object ID, canary variable names)."""
     ident = definition["id"]
     method, path = binding["operation"]["method"], binding["operation"]["path"]
     if ident not in SUPPORTED_IDS:
@@ -58,19 +58,20 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     ):
         raise GenerationError(f"{ident}: require target-reviewed 401/403/404 denial statuses")
     token_var = f"actor_{actor['fixture']}_token"
+    owner_var = f"actor_{profile['actors'][resource['owner_actor']]['fixture']}_token"
     object_var = f"fixture_{resource['fixture']}_id"
     canary_var = f"canary_{resource['fixture']}"
-    return token_var, object_var, canary_var
+    return token_var, owner_var, object_var, canary_var
 
 
 def make_item(binding: dict, definition: dict, profile: dict) -> tuple[dict, list[dict]]:
-    token_var, object_var, canary_var = require_supported_binding(binding, definition, profile)
+    token_var, owner_token_var, object_var, canary_var = require_supported_binding(binding, definition, profile)
     path = binding["operation"]["path"]
     placeholder = PLACEHOLDER.findall(path)[0]
     relative = path.replace("{" + placeholder + "}", "{{" + object_var + "}}")
     # Do not render any arbitrary profile content inside the JavaScript.
     allowed = json.dumps(binding["allowed_statuses"])
-    required_variables = ["base_url", token_var, object_var, canary_var]
+    required_variables = ["base_url", token_var, owner_token_var, object_var, canary_var]
     pre_request = [
         "const required = " + json.dumps(required_variables) + ";",
         "for (const key of required) {",
@@ -80,41 +81,57 @@ def make_item(binding: dict, definition: dict, profile: dict) -> tuple[dict, lis
         "  }",
         "}",
     ]
+    baseline_script = [
+        "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
+        "pm.test('Owner can read the fixture before negative testing', function () {",
+        "  pm.expect(pm.response.code).to.be.within(200, 299);",
+        "  pm.expect(pm.response.text(), 'Owner canary must appear in the baseline body').to.include(canary);",
+        "});",
+    ]
     test_script = [
         "const accepted = " + allowed + ";",
         "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
         "pm.test('Expected authorization denial status', function () {",
         "  pm.expect(accepted).to.include(pm.response.code);",
         "});",
-        "pm.test('Owner canary is not disclosed in response body', function () {",
+        "pm.test('Owner canary is not disclosed to non-owner', function () {",
         "  pm.expect(canary, 'Missing owner canary').to.be.a('string').and.not.empty;",
         "  pm.expect(pm.response.text()).not.to.include(canary);",
         "});",
     ]
+    def request_item(name: str, bearer_var: str, test_lines: list[str]) -> dict:
+        return {
+            "name": name,
+            "request": {
+                "method": "GET",
+                "url": "{{base_url}}" + relative,
+                "auth": {"type": "bearer", "bearer": [
+                    {"key": "token", "value": "{{" + bearer_var + "}}", "type": "string"}
+                ]},
+            },
+            "event": [
+                {"listen": "prerequest",
+                 "script": {"type": "text/javascript", "exec": pre_request}},
+                {"listen": "test",
+                 "script": {"type": "text/javascript", "exec": test_lines}},
+            ],
+        }
     item = {
         "name": definition["id"] + " — " + definition["title"],
-        "request": {
-            "method": "GET",
-            "url": "{{base_url}}" + relative,
-            "auth": {
-                "type": "bearer",
-                "bearer": [{"key": "token", "value": "{{" + token_var + "}}", "type": "string"}],
-            },
-            "description": (
-                "Explicitly reviewed cross-user BOLA test. "
-                "Configure the runtime token, owner object ID and an owner-specific "
-                "canary string known to appear in a successful owner response. "
-                "A passing assertion does not establish complete authorization coverage."
-            ),
-        },
-        "event": [
-            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": pre_request}},
-            {"listen": "test", "script": {"type": "text/javascript", "exec": test_script}},
+        "description": (
+            "Two-step isolated BOLA test: the owner baseline must succeed and "
+            "contain the canary, then non-owner access must be denied. "
+            "Never run against unapproved targets."
+        ),
+        "item": [
+            request_item("1. Owner baseline (must pass)", owner_token_var, baseline_script),
+            request_item("2. Non-owner access (must be denied)", token_var, test_script),
         ],
     }
     variables = [
         {"key": "base_url", "value": "", "type": "default", "enabled": True},
         {"key": token_var, "value": "", "type": "secret", "enabled": True},
+        {"key": owner_token_var, "value": "", "type": "secret", "enabled": True},
         {"key": object_var, "value": "", "type": "default", "enabled": True},
         {"key": canary_var, "value": "", "type": "secret", "enabled": True},
     ]
@@ -171,12 +188,13 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
         "catalog_version": index["catalog_version"],
         "profile_version": profile["schema_version"],
         "total_catalog_tests": len(plan["results"]),
-        "generated_requests": len(emitted),
+        "generated_scenarios": len(emitted),
+        "generated_requests": 2 * len(emitted),
         "supported_test_ids": sorted(SUPPORTED_IDS),
         "outcomes": outcomes,
         "notice": ("Generated does not mean executed, passed or safe for production. "
                    "All environment values are deliberately blank. "
-                   "Postman assertions check denial status and absence of an explicit canary only."),
+                   "Postman assertions verify owner baseline, denial status and absence of an explicit canary."),
     }
     return {"security.collection.json": collection,
             "security.environment.json": environment,
