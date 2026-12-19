@@ -1,0 +1,46 @@
+schema_version: "0.1.0"
+id: "AUTHZ-OBJ-001"
+title: "Cross-user object read is denied"
+summary: "Verify that a user cannot read a resource owned by a different user with an equivalent role."
+family: "AUTHZ-OBJ"
+tags: ["bola", "horizontal-authorization"]
+target:
+  api_style: "rest"
+  methods: ["GET"]
+  operation: "read_one"
+  identifier_location: "path"
+  resource_hint: "object identified by resource ID"
+requires:
+  actors: ["owner", "non_owner"]
+  resources: ["owner_resource"]
+  security_profile: true
+  business_flow: false
+  fixtures: ["existing_owner_resource"]
+preconditions:
+  - "Owner and non-owner accounts have separate identities with equivalent roles."
+  - "A resource ID belonging to the owner is available for a permitted test environment."
+attack:
+  actor: "non_owner"
+  steps:
+    - action: "request"
+      description: "Read the owner's resource using the non-owner's credentials and the owner's object ID."
+    - action: "observe"
+      description: "Confirm that the response and observed effects satisfy the target API's deny policy."
+expected:
+  decision: "deny"
+  oracle: "The non-owner must not receive any protected resource data, regardless of denial status."
+  allowed_statuses: [403, 404]
+  forbidden_effects:
+    - "Protected resource content is disclosed to the non-owner."
+  verify_side_effects: false
+generation:
+  openapi: "candidate"
+  security_profile: "required"
+  business_flow: "not_required"
+safety:
+  risk: "low"
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: "Codes are target-specific; status alone does not prove no disclosure."
