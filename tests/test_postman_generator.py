@@ -7,11 +7,13 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from plan_applicability import parse_yaml
 from generate_postman import generate, main, make_item, GenerationError, write_package
+from security_profile import refine, ProfileError
 
 
 class PostmanGeneratorTests(unittest.TestCase):
@@ -69,12 +71,18 @@ class PostmanGeneratorTests(unittest.TestCase):
                           "fixture_owner_resource_id", "canary_owner_resource"}, env_keys)
         self.assertFalse(any("example.invalid" in json.dumps(value) for value in package.values()))
 
-    def test_non_ready_and_unsupported_are_reported_not_rendered(self):
+    def test_ready_unsupported_is_reported_not_rendered(self):
         p = self.ready_profile()
         p["bindings"][0]["test_id"] = "AUTHZ-OBJ-002"
-        # Nonmatching method/policy must not accidentally be emitted.
-        with self.assertRaises(Exception):
-            generate(self.spec, p, ROOT)
+        p["bindings"][0]["operation"]["method"] = "PATCH"
+        p["bindings"][0]["isolation_verified"] = True
+        p["authorization"][0]["operation"] = "PATCH /orders/{orderId}"
+        self.assertEqual(1, refine(self.spec, p, ROOT)["profile_assessment_counts"]["ready"])
+        package = generate(self.spec, p, ROOT)
+        self.assertEqual([], package["security.collection.json"]["item"])
+        outcome = next(x for x in package["coverage-manifest.json"]["outcomes"] if x["test_id"] == "AUTHZ-OBJ-002")
+        self.assertEqual("unsupported", outcome["status"])
+        self.assertIn("template not implemented", outcome["reason"])
 
     def test_duplicate_output_not_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -110,12 +118,46 @@ class PostmanGeneratorTests(unittest.TestCase):
         self.assertNotIn("/orders/1001", content)
 
     def test_no_bola_id_can_be_emitted_for_delete_or_put(self):
+        for method in ("DELETE", "PUT"):
+            with self.subTest(method=method):
+                spec = deepcopy(self.spec)
+                spec["paths"]["/orders/{orderId}"][method.lower()] = {}
+                p = self.ready_profile()
+                p["bindings"][0].update(structural_override=True,
+                    structural_override_reason="Explicitly reviewed operation used to exercise unsupported generator method.")
+                p["bindings"][0]["operation"]["method"] = method
+                p["authorization"][0]["operation"] = f"{method} /orders/{{orderId}}"
+                self.assertEqual(1, refine(spec, p, ROOT)["profile_assessment_counts"]["ready"])
+                package = generate(spec, p, ROOT)
+                self.assertEqual([], package["security.collection.json"]["item"])
+                outcome = next(x for x in package["coverage-manifest.json"]["outcomes"] if x["test_id"] == "AUTHZ-OBJ-001")
+                self.assertEqual("unsupported", outcome["status"])
+                self.assertIn("only GET", outcome["reason"])
+
+    def test_401_is_not_rendered_as_bola_denial(self):
         p = self.ready_profile()
-        p["bindings"][0]["operation"]["method"] = "PATCH"
-        p["authorization"][0]["operation"] = "PATCH /orders/{orderId}"
-        # Reject mismatched operations before rendering.
-        with self.assertRaises(Exception):
-            generate(self.spec, p, ROOT)
+        p["bindings"][0]["allowed_statuses"] = [401, 403]
+        self.assertEqual(1, refine(self.spec, p, ROOT)["profile_assessment_counts"]["ready"])
+        package = generate(self.spec, p, ROOT)
+        self.assertEqual([], package["security.collection.json"]["item"])
+        outcome = next(x for x in package["coverage-manifest.json"]["outcomes"] if x["test_id"] == "AUTHZ-OBJ-001")
+        self.assertEqual("unsupported", outcome["status"])
+        self.assertIn("401 does not establish", outcome["reason"])
+
+    def test_concurrent_output_directory_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "output"
+            original = Path.write_text
+            def create_competing_directory(path, *args, **kwargs):
+                result = original(path, *args, **kwargs)
+                if not dest.exists():
+                    dest.mkdir()
+                return result
+            with patch.object(Path, "write_text", create_competing_directory):
+                with self.assertRaises(GenerationError):
+                    write_package({"test.json": {}}, dest)
+            self.assertTrue(dest.is_dir())
+            self.assertEqual([], list(dest.iterdir()))
 
 if __name__ == "__main__":
     unittest.main()

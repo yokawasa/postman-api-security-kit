@@ -43,6 +43,10 @@ python scripts/security_profile.py refine --spec examples/openapi/orders.yaml --
 
 A generated profile contains **proposals**, not verified access permissions. No API requests are sent.
 
+## Generated BOLA test scope
+
+The [Postman generator](docs/postman-generator.md) supports one cross-user read scenario. A passing run establishes an owner baseline, a reviewed 403/404 denial, and that the configured canary was not found in the non-owner response body. It does **not** establish that no other data leaked. A 401 response fails because invalid authentication does not exercise object-level authorization.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).

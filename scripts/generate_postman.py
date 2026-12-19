@@ -54,9 +54,9 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     if binding["decision"] != "deny":
         raise GenerationError(f"{ident}: denial binding required")
     if not binding.get("allowed_statuses") or not all(
-        status in (401, 403, 404) for status in binding["allowed_statuses"]
+        status in (403, 404) for status in binding["allowed_statuses"]
     ):
-        raise GenerationError(f"{ident}: require target-reviewed 401/403/404 denial statuses")
+        raise GenerationError(f"{ident}: require target-reviewed 403/404 denial statuses; 401 does not establish object authorization")
     token_var = f"actor_{actor['fixture']}_token"
     owner_var = f"actor_{profile['actors'][resource['owner_actor']]['fixture']}_token"
     object_var = f"fixture_{resource['fixture']}_id"
@@ -211,7 +211,18 @@ def write_package(files: dict[str, dict], output: Path) -> None:
         for name, data in files.items():
             (staging / name).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
                                          encoding="utf-8")
-        staging.rename(output)
+        # Claim the destination exclusively; rename could replace a concurrently
+        # created empty directory. Publish files only after serialization succeeds.
+        try:
+            output.mkdir(mode=0o700)
+        except FileExistsError as exc:
+            raise GenerationError(f"Output already exists: {output}; choose a new path") from exc
+        try:
+            for source in staging.iterdir():
+                source.rename(output / source.name)
+        except OSError:
+            shutil.rmtree(output)
+            raise
     finally:
         if staging.exists():
             shutil.rmtree(staging)

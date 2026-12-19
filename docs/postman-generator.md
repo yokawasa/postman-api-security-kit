@@ -24,14 +24,18 @@ An operator-provided profile with a `confirmed` `AUTHZ-OBJ-001` binding, valid d
 
 The command refuses to overwrite an existing output directory. Use a new output path to preserve prior reports and generated artifacts.
 
+Artifacts are serialized in a staging directory, then the destination is created exclusively before files are moved into it. A concurrently created destination is preserved. Publication of the three files is not an atomic directory rename; consume the package only after the command succeeds. The destination intentionally uses mode 0700 on POSIX systems. CI steps running as another user must explicitly arrange appropriate ownership or access after generation.
+
 ## Test behavior
 
 One BOLA scenario is a folder of **two ordered GET requests**:
 
 1. The legitimate owner reads the resource. The baseline must return 2xx and the response body must contain a **caller-provided owner canary**.
-2. A different user reads that same resource. Its response must have the operator-reviewed denial status (currently restricted to 401/403/404 for this template) and must not contain the owner canary.
+2. A different user reads that same resource. Its response must have the operator-reviewed denial status (restricted to 403/404 for this template) and must not contain the owner canary.
 
-The owner baseline avoids treating a missing fixture or invalid identifier as a successful security test. A failed baseline does not automatically stop subsequent requests, but its failing assertion must cause the collection run to fail. Passing these two assertions is not proof that no other protected field leaked; broader response and state oracles require additional templates.
+A ready binding whose allowed statuses include 401 is reported as `unsupported`, not rendered. At runtime, 401 fails the denial assertion: an invalid or expired attacker credential must not count as an object-authorization pass. Both accounts still require valid, separately verified runtime credentials; this template does not include a non-owner liveness request.
+
+The owner baseline avoids treating a missing fixture or invalid identifier as a successful security test. A failed baseline does not automatically stop subsequent requests, but its failing assertion must cause the collection run to fail. Passing the three assertions means that the baseline succeeded, the denial status matched, and the canary was not found in the response body. It is not proof that no other protected field leaked; broader response and state oracles require additional templates.
 
 All required runtime values are blank in the generated environment, with names such as:
 
@@ -73,3 +77,11 @@ python -m unittest discover -s tests -v
 ```
 
 The CI job also checks that the output artifacts parse as JSON and that unsafe or unreviewed configurations do not result in executable requests.
+
+With Postman CLI installed, run the opt-in runtime smoke test:
+
+```bash
+RUN_POSTMAN_SMOKE=1 python -m unittest discover -s tests -p test_postman_runtime.py -v
+```
+
+This executes the generated JavaScript against a disposable server bound only to `127.0.0.1`, using fake tokens and fixture data. It checks owner-before-non-owner ordering, 403/404 success, 401 failure, canary disclosure, invalid owner/baseline fixtures, and missing runtime variables. Reporting events are disabled with `--no-report-events`. The test skips in the default suite; it requires an installed CLI supporting that option and permission to bind a loopback port. It does not replace standalone Collection v2.1 JSON Schema validation.

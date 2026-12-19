@@ -1,0 +1,95 @@
+"""Opt-in Postman CLI smoke tests against a loopback-only disposable server."""
+from copy import deepcopy
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from generate_postman import generate, write_package
+from plan_applicability import parse_yaml
+
+
+@unittest.skipUnless(os.environ.get("RUN_POSTMAN_SMOKE") == "1" and shutil.which("postman"),
+                     "Set RUN_POSTMAN_SMOKE=1 with Postman CLI installed")
+class PostmanRuntimeTests(unittest.TestCase):
+    def test_baseline_denial_and_runtime_guard(self):
+        profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
+        profile["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for group in ("actors", "resources"):
+            for fixture in profile[group].values():
+                fixture["fixture_status"] = "verified"
+        package = generate(parse_yaml(ROOT / "examples/openapi/orders.yaml"), profile, ROOT)
+        state = {}
+        requests = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                token = self.headers.get("Authorization")
+                requests.append((self.path, token))
+                if token == "Bearer fake-owner":
+                    code, body = state["baseline_code"], state["baseline_body"]
+                else:
+                    code, body = state["denial_code"], state["denial_body"]
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"message": body}).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "package"
+                write_package(package, output)
+                cases = [
+                    ("deny_403", 200, "fixture-canary", 403, "denied", False, True),
+                    ("deny_404", 200, "fixture-canary", 404, "not found", False, True),
+                    ("invalid_attacker", 200, "fixture-canary", 401, "unauthenticated", False, False),
+                    ("disclosed_canary", 200, "fixture-canary", 403, "fixture-canary", False, False),
+                    ("invalid_owner", 401, "unauthenticated", 403, "denied", False, False),
+                    ("missing_baseline_canary", 200, "wrong fixture", 403, "denied", False, False),
+                    ("missing_variable", 200, "fixture-canary", 403, "denied", True, False),
+                ]
+                for name, bc, bb, dc, db, missing, success in cases:
+                    with self.subTest(case=name):
+                        state.update(baseline_code=bc, baseline_body=bb, denial_code=dc, denial_body=db)
+                        requests.clear()
+                        values = {"base_url": f"http://127.0.0.1:{server.server_port}",
+                                  "actor_owner_token": "fake-owner", "actor_non_owner_token": "fake-non-owner",
+                                  "fixture_owner_resource_id": "fixture-1", "canary_owner_resource": "fixture-canary"}
+                        if missing:
+                            values["canary_owner_resource"] = ""
+                        env = deepcopy(package["security.environment.json"])
+                        for entry in env["values"]:
+                            entry["value"] = values[entry["key"]]
+                        env_path = Path(tmp) / "runtime.environment.json"
+                        env_path.write_text(json.dumps(env), encoding="utf-8")
+                        result = subprocess.run([
+                            "postman", "collection", "run", str(output / "security.collection.json"),
+                            "-e", str(env_path), "--no-report-events", "--ignore-redirects",
+                        ], capture_output=True, text=True, timeout=60, cwd=tmp)
+                        log = result.stdout + result.stderr
+                        self.assertEqual(success, result.returncode == 0, log)
+                        if missing:
+                            self.assertIn("Required runtime variable is missing", log)
+                        else:
+                            self.assertEqual([("/orders/fixture-1", "Bearer fake-owner"),
+                                              ("/orders/fixture-1", "Bearer fake-non-owner")], requests, log)
+                            self.assertIn("Owner can read the fixture", log)
+                            self.assertIn("Owner canary is not disclosed", log)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
