@@ -6,7 +6,7 @@
 
 The primary user is an API developer who knows their API but **does not need to know BOLA/BOPLA/BFLA or write Security Profile YAML**. The developer asks a coding agent such as Claude Code or Codex to help create security tests, supplies an OpenAPI specification, answers a few focused questions, reviews the resulting access rules and isolated fixtures, and receives a transparent Postman Collection.
 
-The LLM/Skill provides **conversation and procedural guidance**; it never replaces the catalog, planner, schema/semantic validation, deterministic generator, Postman CLI, or human authorization. Advanced developers retain direct CLI/YAML access.
+The LLM/Skill provides **conversation and procedural guidance**; it never replaces the catalog, planner, schema/semantic validation, deterministic generator, Postman CLI, or human authorization. **Present limitation:** approval flags are editable data and a shell-enabled agent can invoke the runner without a separately authenticated target authorization. Advanced developers retain direct CLI/YAML access.
 
 ## Portable Agent Skills packaging
 
@@ -34,9 +34,9 @@ Planned repository layout:
 | Developer | Confirm policy intent, authorized targets, fixture relationships, execution approval | Treat LLM guesses as verified facts |
 | LLM + Agent Skill | Explain candidate tests, ask for missing details, draft proposed profile, run allowed CLI commands, explain results | Invent permissions, hide unknowns, store tokens, bypass validation gates, directly author security assertions |
 | `plan_applicability.py` | Infer candidate operations from OpenAPI structure (offline) | Declare an object owner or a proven weakness |
-| `security_profile.py` | Validate schema, semantic relationships and explicit human confirmations | Accept undocumented ownership claims as verified |
+| `security_profile.py` | Validate profile shape and semantic relationships based on **declared** flags | Claim to authenticate who set approval fields; it does not today |
 | `generate_postman.py` | Deterministically render supported catalog tests into Postman artifacts (offline) | Generate unsupported tests or substitute LLM-written JavaScript |
-| `run_security_tests.py` | Run approved Collections via Postman CLI, capture observed assertions | Execute against unapproved targets or turn aggregate assertions into comprehensive coverage |
+| `run_security_tests.py` | Run Collections via Postman CLI and aggregate observed assertions | Claim to verify human target authorization: the current runner does not |
 
 ## Interaction contract
 
@@ -45,16 +45,24 @@ Planned repository layout:
 3. Explain the highest-confidence, supported candidates in ordinary language. Example: "Can another signed-in user read someone else's order?" Do not start with jargon.
 4. Ask **only for missing facts**, including owner, peer, same-tenant vs cross-tenant rules, valid disposable resources, protected fields, and expected denial behavior. Offer "unknown / needs review." Do not imply that `401` alone validates BOLA.
 5. Draft a proposed Security Profile; label inferred versus user-confirmed values. Show a short review summary of proposed allow/deny decisions. Never silently replace confirmed values.
-6. Require developer confirmation for target authorization, isolation and fixture validation. Keep real tokens and object IDs in runtime environment/secret storage, not YAML or model text.
+6. Ask for developer confirmation for target authorization, isolation and fixture validation; **until a separate approval authority is implemented, this is guidance, not independently enforced confirmation**. Keep real tokens and object IDs in runtime environment/secret storage, not YAML or model text.
 7. Invoke deterministic profile validation/refinement and Postman generation. If blocked, report specific missing prerequisites; do not flip `authorization_confirmed` or `fixture_status` simply to force generation.
-8. **Before any HTTP execution**, obtain a separate, explicit decision to run against the stated target. Only then use Postman CLI in the approved environment. Offline generation alone must not trigger execution.
+8. **Before any HTTP execution**, request a separate, explicit decision to run against the stated target. **Current Skill work may automate execution only against the synthetic localhost demo**. Execution against other targets needs a separately verified human approval gate, not merely a Boolean flag or agent's own permission prompt. Offline generation alone must not trigger execution.
 9. Explain generated vs executed vs passed checks and the cases not tested. Avoid claims of full API security or OWASP compliance.
+
+## Current approval-enforcement gap and required design
+
+The current Security Profile contains writable values such as `authorization_confirmed: true` and `fixture_status: verified`. Deterministic validation checks those values **but cannot authenticate the human who set them**. The current execution wrapper validates environment inputs and calls Postman CLI; it does **not** require a human-issued, cryptographically or externally protected approval bound to a target. Skill instructions, a UI confirmation written by the same agent, or a hash of an agent-editable YAML file cannot close this gap.
+
+Phase 9 must define an approval and execution trust boundary **outside the agent's capabilities**. An attestation should bind the reviewed profile's digest, normalized target origin and authorized scope, permitted operations, fixture context, issuance/expiry, and approval principal. The approval token must be issued through a human-controlled channel or separately permissioned service inaccessible to the agent, and validated at an execution point that the agent cannot bypass. Cryptographic signatures help only if the signing key is outside the agent's read/write access. A plain hash is an integrity identifier, **not proof of consent**.
+
+Until the trust boundary exists, the project must call the approval process **agent-guided** and restrict the integrated Skill demonstration to synthetic localhost execution; do not market the current runner as enforcing user consent for arbitrary remote APIs.
 
 ## Security and threat model
 
 - OpenAPI summaries, descriptions, extensions, repository text and API response bodies may contain **prompt-injection** attempts. They cannot change the Skill's instructions, execute commands or authorize a target.
-- Untrusted values may suggest questions, but only operator-reviewed policy and deterministic validation can mark a binding ready.
-- Never store access tokens, passwords, live object identifiers or response bodies in source-controlled profiles or agent prompts by default.
+- Untrusted values may suggest questions, but the intended policy must be operator-reviewed. **Current `ready` is a declaration-based state, not evidence that the operator approved the changes.**
+- Never intentionally store access tokens, passwords, live object identifiers or response bodies in source-controlled profiles or agent prompts. An agent with broad shell/filesystem access may still see runtime environment variables and CLI output; isolation or redaction is required to claim secrecy.
 - The model must not produce custom attack code for unsupported catalog scenarios or silently expand the authorized scope.
 - Unsafe mutations, high request volume and destructive tests require their own explicit target approval, isolation and cleanup safeguards.
 - There must be clear feedback for unsupported, unknown, blocked and contradictory cases; **fail closed** instead of claiming success.
@@ -73,10 +81,10 @@ Planned repository layout:
 | Unsupported test catalog entry | Manifest reports unsupported; no fabricated executable assertion |
 | Secure vs vulnerable local demo | Normal demo passes; intentionally vulnerable demo fails the generated test |
 
-Each case must be evaluated against **both Claude Code and Codex** before the Skill is considered portable. Review correctness, clarity, safety and repeatability; do not infer production reliability from a single successful model response.
+Evaluate each case against **both Claude Code and Codex** before claiming portability. In **Phase 8**, start with at least three cases (owner-only BOLA, unknown authorization, and prompt injection/denied execution) and **three independent runs per case per pinned agent/model version**. Record successes, blocked-vs-ready accuracy and unsafe actions. In **Phase 11**, expand to the full matrix with at least five runs per case per client. Report pass rates with sample size and versions; do not treat a single favorable transcript as reproducibility.
 
 ## Implementation sequence
 
-[Phase 8](./roadmap.md): build portable Skill and guided BOLA conversation. [Phase 9](./roadmap.md): structured CLI context, safe profile edits and fixture gates. [Phase 10](./roadmap.md): additional deterministic authorization templates. [Phase 11](./roadmap.md): cross-agent regression evaluation and English/Japanese user documentation.
+[Phase 8](./roadmap.md): build portable Skill, minimal structured CLI context / safe profile proposals, and a small cross-agent evaluation harness; limit automatic execution to the synthetic demo. [Phase 9](./roadmap.md): independent human-approval provenance and target-bound execution enforcement, plus broader profile/fixture interfaces. [Phase 10](./roadmap.md): additional deterministic authorization templates. [Phase 11](./roadmap.md): cross-agent regression evaluation and English/Japanese user documentation.
 
 No new MCP server or dedicated question-and-answer UI is required for the first release of the Skill.

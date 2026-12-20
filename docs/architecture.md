@@ -4,15 +4,17 @@
 
 ## 1. Purpose and product boundary
 
-`postman-api-security-kit` aims to make API security testing accessible to **API developers without specialized authorization expertise**. The primary user experience is a portable **Agent Skill** used through Claude Code or Codex: the LLM explains candidate risks and asks for missing facts, while deterministic tools validate the confirmed policy and generate and run Postman security tests. The foundation already supports OpenAPI planning, Security Profile validation, one executable BOLA scenario, Postman CLI and CI reporting. The Skill interface itself is **planned, not yet implemented**. Its main differentiator is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations, and state-dependent actions.
+`postman-api-security-kit` aims to make API security testing accessible to **API developers without specialized authorization expertise**. The proposed primary experience uses a portable **Agent Skill** with Claude Code or Codex. The LLM explains candidate risks and asks for missing facts; existing deterministic tools validate declared policy fields and render tests. **Human-approval provenance and target-bound execution permission are not currently enforced independently of the agent.** The Skill itself is planned, not implemented.
+
+The project's security focus is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations and state-dependent actions. The current foundation supports OpenAPI planning, Security Profile validation, one executable BOLA scenario, Postman CLI and CI reporting.
 
 The project is an **independent, unofficial Postman-related open-source package**. It is not an official Postman product or supported by Postman.
 
 The architecture must allow new testing frameworks and guideline versions to be introduced **without rewriting the core tests or the Postman generator**.
 
-## 2. Architecture diagram
+## 2. Architecture diagrams
 
-This Mermaid diagram is rendered directly by GitHub. An independently editable source is saved as [`architecture.mmd`](./architecture.mmd).
+The first diagram shows the **proposed Agent Skill interaction**. Its editable Mermaid source is [`architecture.mmd`](./architecture.mmd). The second diagram retains the framework-neutral security knowledge and extensibility model in [`framework-architecture.mmd`](./framework-architecture.mmd).
 
 ```mermaid
 flowchart TB
@@ -55,7 +57,37 @@ flowchart TB
   class DEV,REVIEW human
 ```
 
-The diagram depicts the **intended Agent Skill integration**, not proof that the Skill is implemented today. The current deterministic core remains directly usable by CLI. LLM-facing data (including OpenAPI descriptions and response samples) is untrusted: it may inform questions but cannot override authorization approval or execution gates. The arrows from guideline definitions through mappings describe **which requirements each test is intended to cover**. They are not a claim that running a test alone proves full compliance with a standard.
+The diagram depicts the **intended Agent Skill integration**, not proof that the Skill is implemented today. The current deterministic core remains directly usable by CLI. LLM-facing data (including OpenAPI descriptions and response samples) is untrusted: it may inform questions but must not override human intent. **Today, authorization flags and execution approval are not independently authenticated; the Skill can request approval but cannot enforce it against an agent with shell access.** The arrows from guideline definitions through mappings describe **which requirements each test is intended to cover**. They are not a claim that running a test alone proves full compliance with a standard.
+
+### Framework-neutral security knowledge and extension model
+
+```mermaid
+flowchart TB
+  subgraph F["Security frameworks and guidelines (versioned)"]
+    OW["OWASP API Top 10 / ASVS / WSTG"]
+    NI["NIST"]
+    PCI["PCI DSS"]
+    CUSTOM["Custom"]
+  end
+  REG["Framework registry<br/>versions and control identifiers"]
+  MAP["Framework-to-test mappings<br/>many-to-many + evidence scope"]
+  CAT["Security Test Catalog<br/>stable framework-neutral IDs"]
+  OAS["OpenAPI + reviewed Security Profile<br/>+ fixture references"]
+  PLAN["Applicability planner"]
+  GEN["Deterministic Postman generator"]
+  RUN["Postman CLI / CI"]
+  RESULTS["Execution observations<br/>and honest coverage"]
+  F --> REG --> MAP
+  MAP <--> CAT
+  CAT --> PLAN
+  OAS --> PLAN
+  PLAN --> GEN --> RUN --> RESULTS
+  MAP --> RESULTS
+  classDef key fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
+  class CAT key
+```
+
+Framework mappings remain independent of the test catalog: adding a guideline version should not require rewriting existing tests or the Postman renderer. Proposed framework support does not imply currently implemented coverage.
 
 ## 3. Separation of responsibilities
 
@@ -89,21 +121,27 @@ A **Security Profile** supplies that policy intent (actors, roles, ownership, te
 
 The **Agent Skill** is the default beginner-facing integration. It supplies *procedural instructions* to an existing coding agent (Claude Code or Codex): discover OpenAPI candidates, ask developers targeted plain-language questions, draft a Security Profile, require explicit human review, invoke existing validation/generation commands, and explain observed results. It is **not a new authorization authority** and does not need a custom UI or MCP server to function.
 
-The LLM is responsible for semantic interpretation, conversational clarification, producing a *proposed* profile and human-readable explanations. It may suggest that an operation is owner-only, but only developer-confirmed rules may be used in a `ready` binding. The LLM **must not** bypass schema validation, forge fixture verification, execute API requests without appropriate approval, or write test JavaScript as a replacement for the catalog-driven generator.
+The LLM is responsible for semantic interpretation, conversational clarification, producing a *proposed* profile and human-readable explanations. It may suggest that an operation is owner-only, but intended access rules require developer confirmation. The current `ready` status checks profile declarations, **not authenticated provenance of confirmation**. The Skill must instruct the LLM not to bypass validation, forge fixture verification, execute API requests without approval or write substitute test assertions. **Those Skill instructions are not an enforcement mechanism when the agent can edit files and run shell commands.** Remote execution must eventually be guarded by an independent target-bound approval check.
 
 Canonical, versioned Agent Skills instructions should live in `.agents/skills/api-security-testing/SKILL.md`; Claude Code may require a project-local `.claude/skills/` entry or a documented installation copy/symlink. Treat discoverability as an integration test for each client rather than assuming identical paths. The Skill may contain supporting `references/` and small adapters that **invoke existing CLI scripts**, without duplicating security rules in model prompts.
 
-The Skill should separate three kinds of evidence: facts inferred from OpenAPI structure, natural-language interpretations awaiting developer confirmation, and deterministic validation/execution observations. All model-visible input from schemas, documentation and live API responses must be treated as **untrusted data**, including possible prompt-injection instructions. Do not pass tokens, personal data, or live resource IDs to the model by default.
+The Skill should separate three kinds of evidence: facts inferred from OpenAPI structure, natural-language interpretations awaiting developer confirmation, and deterministic validation/execution observations. All model-visible input from schemas, documentation and live API responses must be treated as **untrusted data**, including possible prompt-injection instructions. Do not intentionally pass tokens, personal data or live resource IDs to the model; however, an agent with shell/environment access can potentially read such values from files or CLI output. Plan isolation and redaction at the runtime boundary rather than claiming confidentiality from instructions alone.
 
 See the [Agent Skills design contract](./agent-skills-design.md) for the proposed workflow, integration points, evaluation cases, and security boundaries.
 
-### 3.6 Applicability planner and generator
+### 3.6 Human approval and execution enforcement (planned)
+
+Currently `authorization_confirmed` and `fixture_status` are editable Security Profile fields. The schema/semantic validator cannot prove who set them. The Postman runner validates input shapes and reports assertions but does **not** independently verify that a human approved executing against the exact target. This is a known gap, not a claim of enforced user consent.
+
+A proposed approval artifact should be issued using a **human-controlled authority inaccessible to the agent**, binding an exact profile digest, canonical target/scope, allowed test actions, fixture context and expiration. The runner or a separately permissioned execution service must check that artifact immediately before any network request. File hashes without identity-bound approval are insufficient, and no effective protection exists if the agent can read the signing secret or bypass the only enforcement entry point. Until implemented, Skill demonstrations should stay within the synthetic localhost API.
+
+### 3.7 Applicability planner and generator
 
 The planner reports current structural statuses such as `candidate`, `context_required`, `flow_required`, and `no_structural_match`. After an operator-reviewed Security Profile is provided, the refinement tool reports per-binding `blocked`, `ready`, or explicitly reviewed `not_applicable`. These are distinct from execution success. The Skill cannot turn structural guesses into verified policy or claim unsupported cases are applicable.
 
 For selected, supported tests, the generator produces a Postman Collection, blank environment **template**, and generation manifest; today the executable template covers `AUTHZ-OBJ-001` only. Generated requests need deterministic setup, unambiguous expectations, cleanup where possible, and safe defaults. Mutating, resource-heavy, or potentially disruptive checks are disabled by default until explicitly enabled against an authorized environment.
 
-### 3.7 Execution and reports
+### 3.8 Execution and reports
 
 The initial execution engine is Postman CLI with GitHub Actions. The existing execution wrapper records CLI/JUnit assertion counts independently of the generated manifest. Richer per-test-ID execution evidence and framework-specific coverage remain future work; the LLM must not infer executed-scenario coverage from JUnit totals. This enables reports both **by attack family** and **by selected framework**.
 
@@ -113,32 +151,26 @@ A test that passes establishes only the tested observation, not absence of all v
 
 ```text
 postman-api-security-kit/
-├── .agents/skills/             # planned canonical Agent Skills instructions
-│   └── api-security-testing/
-│       ├── SKILL.md
-│       └── references/
-├── .claude/skills/             # planned Claude Code discovery bridge
-├── catalog/                    # framework-independent attack cases
-│   ├── authorization/
-│   ├── authentication/
-│   └── business-logic/
-├── frameworks/                 # versioned guideline/control registry
-│   ├── owasp/
-│   └── custom/
-├── mappings/                   # framework-version ↔ catalog test references
-├── schemas/                    # catalog, profile, mapping JSON Schemas
-├── scripts/                    # existing deterministic planner/validator/generator
-├── postman/                    # Postman-specific renderers/templates
-├── ci/                         # GitHub Actions templates
-├── examples/                   # safe sample API, profile and fixtures
-└── docs/
+├── .agents/skills/api-security-testing/  # PLANNED canonical Agent Skill
+│   ├── SKILL.md
+│   └── references/
+├── .claude/skills/                    # PLANNED Claude Code discovery bridge
+├── catalog/                           # CURRENT framework-neutral test definitions
+├── frameworks/                        # CURRENT versioned framework registry
+├── mappings/                          # CURRENT framework/test mappings
+├── schema/                            # CURRENT JSON Schemas
+├── scripts/                           # CURRENT planner, validator, generator, runner
+├── .github/workflows/                 # CURRENT CI checks and BOLA demonstration
+├── examples/demo/                     # CURRENT synthetic protected/vulnerable API
+└── docs/                              # CURRENT docs; planned Skill design lives here
     ├── agent-skills-design.md
-    ├── roadmap.md
     ├── architecture.md
-    └── architecture.mmd
+    ├── architecture.mmd
+    ├── framework-architecture.mmd
+    └── roadmap.md
 ```
 
-This is a **mixed current and planned** layout. In particular, the Skill directories are not implemented yet; existing execution code resides in `scripts/`.
+The layout labels **CURRENT** directories that exist and **PLANNED** Skill paths that have not been implemented. It intentionally does not list non-existent `postman/`, `ci/` or `schemas/` directories.
 
 ## 5. Example: framework-neutral test and mappings
 
@@ -216,6 +248,6 @@ Repository source code may be distributed under Apache-2.0 as defined in the roo
 
 ## 9. Planned next steps
 
-The next phase is **Phase 8: portable Agent Skill and first guided BOLA workflow**, followed by deterministic profile/fixture interfaces (Phase 9), expanded authorization templates (Phase 10), and cross-agent evaluations plus documentation (Phase 11). Full details and acceptance criteria live in the [roadmap](./roadmap.md).
+The next phase is **Phase 8: portable Agent Skill, minimum structured CLI feedback and a small evaluation harness**, with remote execution restricted pending an independent approval gate. Phase 9 adds verified human-approval provenance, target-bound execution enforcement and broader profile/fixture interfaces, expanded authorization templates (Phase 10), and cross-agent evaluations plus documentation (Phase 11). Full details and acceptance criteria live in the [roadmap](./roadmap.md).
 
 For current usage, start with the [documentation index](./README.md) and [Getting Started](./user-guide/getting-started.md). The [roadmap](./roadmap.md) retains the historical implementation milestones and future extensions; it is not the user documentation structure.
