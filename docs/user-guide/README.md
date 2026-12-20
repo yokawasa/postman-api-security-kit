@@ -1,5 +1,7 @@
 # User Guide
 
+[日本語版 User Guide](../ja/user-guide/README.md)
+
 The User Guide takes API developers from a local demo to their own authorized API tests. Start with [Getting Started](getting-started.md), then use [Security Profile](security-profile.md), [Test Generation](generating-tests.md), [Running Tests](running-tests.md), [Results](interpreting-results.md), and [Troubleshooting](troubleshooting.md).
 
 The [local sample API](../../examples/demo/server.py) deliberately supports both correct and broken object authorization. It uses synthetic identities, never external services. It is **not** a production service.

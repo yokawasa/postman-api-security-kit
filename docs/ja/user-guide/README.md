@@ -1,0 +1,13 @@
+# User Guide（日本語）
+
+このガイドは、API開発者がローカルのBOLA（オブジェクト単位の認可不備）検証を体験し、許可された自分のAPIに対してセキュリティテストを準備するためのものです。
+
+まずは[はじめに：BOLAの脆弱性を検出する](getting-started.md)を読み、その後、[Security Profileの設定](security-profile.md)、[テストの生成](generating-tests.md)、[テストの実行](running-tests.md)、[結果の読み方](interpreting-results.md)へ進んでください。初期設定は[インストール](installation.md)、問題が発生した場合は[トラブルシューティング](troubleshooting.md)を参照します。
+
+[サンプルAPI](../../../examples/demo/server.py)には、認可が正しく動く状態と、意図的にBOLAを含む状態を用意しています。架空のユーザーとデータだけを使い、外部APIは呼び出しません。**本番用のAPIではありません。**
+
+現在、Postman Collection生成に対応するのは **`AUTHZ-OBJ-001`**（所有者のGETによる事前確認と、別ユーザーのGETによる拒否確認）だけです。カタログ内のほかのテストは定義段階であり、Postmanから実行できません。Collection生成処理自体はAPIリクエストを送りません。Postman CLI実行とCIによる結果の扱いは[テストの実行](running-tests.md)と[実行・レポートの詳細（英語）](../../execution-reporting.md)を参照してください。
+
+Postman CLIを使わない場合もPythonの単体テストでサンプルAPIの正常・脆弱な動作を確認できます。ただし、生成されたPostmanのJavaScriptを実行するにはPostman CLIが必要です。
+
+[日本語ドキュメントの目次に戻る](../README.md) ／ [English User Guide](../../user-guide/README.md)
