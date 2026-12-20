@@ -53,6 +53,10 @@ class SkillWorkflowTests(unittest.TestCase):
             {**self.answers, "policy": "unknown"},
             {**self.answers, "policy": "shared"},
             {**self.answers, "peer": {"role": "user", "tenant": "tenant_b"}},
+            {**self.answers, "owner": {"role": "user", "tenant": None}},
+            {**self.answers, "peer": {"role": "user", "tenant": None}},
+            {**self.answers, "owner": {"role": "user", "tenant": None},
+             "peer": {"role": "user", "tenant": None}},
         ]
         incomplete = dict(self.answers)
         del incomplete["owner"]

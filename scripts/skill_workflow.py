@@ -110,12 +110,14 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
         )
     owner = _actor(answers["owner"], "owner")
     peer = _actor(answers["peer"], "non_owner")
-    if owner["tenant"] is not None and peer["tenant"] is not None and (
+    # An unknown tenant on either side cannot establish a same-tenant case.
+    # Both unknown is also insufficient: do not silently assume sameness.
+    if owner["tenant"] is None or peer["tenant"] is None or (
         owner["tenant"] != peer["tenant"]
     ):
         raise SkillWorkflowError(
-            "Cross-tenant relationships require a separate reviewed scenario; "
-            "use the same tenant for this cross-user read template"
+            "The same known tenant must be explicitly supplied for both actors; "
+            "unknown or cross-tenant relationships require separate review"
         )
     statuses = answers["denial_statuses"]
     if not isinstance(statuses, list) or not statuses or any(
