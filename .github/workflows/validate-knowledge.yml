@@ -18,6 +18,8 @@ on:
       - "scripts/**"
       - "docs/postman-generator.md"
       - "docs/**"
+      - ".agents/skills/**"
+      - ".claude/skills/**"
       - "README.md"
       - "tests/**"
       - "requirements-dev.txt"
@@ -61,5 +63,9 @@ jobs:
           python -m json.tool /tmp/phase6-package/coverage-manifest.json > /dev/null
       - name: Validate documentation links
         run: python scripts/check_docs_links.py
+      - name: Smoke-test offline Skill candidate report
+        run: |
+          python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml --output /tmp/skill-candidates.json
+          python -m json.tool /tmp/skill-candidates.json > /dev/null
       - name: Run validator tests
         run: python -m unittest discover -s tests -v

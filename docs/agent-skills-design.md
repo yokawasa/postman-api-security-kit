@@ -1,6 +1,6 @@
 # API Security Testing Agent Skill — Design Contract
 
-> **Status:** Planned architecture; the Agent Skill is not yet implemented. This document specifies the next engineering phases, not current product behavior.
+> **Status:** Phase 8 Skill packaging and an offline proposal helper are implemented. **Real Claude Code/Codex multi-run evaluation and independent approval enforcement remain incomplete.** See [Skill usage](agent-skill-usage.md) and [roadmap](roadmap.md).
 
 ## User promise and boundary
 
@@ -12,7 +12,7 @@ The LLM/Skill provides **conversation and procedural guidance**; it never replac
 
 Use the [Agent Skills specification](https://agentskills.io/specification) with one canonical instruction set. The minimal file has YAML frontmatter with `name: api-security-testing` and a clear `description`, followed by short, actionable Markdown. Supporting references are read only when needed.
 
-Planned repository layout:
+Initial repository layout (implemented Skill and Claude symlink, planned support references subject to further review):
 
 ```text
 .agents/skills/api-security-testing/

@@ -4,6 +4,10 @@ An independent open-source API security testing toolkit using Postman, focused o
 
 The project combines an OpenAPI specification, a framework-neutral security test catalog, and an explicit Security Profile to generate and run targeted tests. Currently, one cross-user BOLA scenario has an executable Postman template. The remaining catalog cases are declarative definitions, **not** runnable tests.
 
+## Agent Skill (early implementation)
+
+[API Security Testing Agent Skill](docs/agent-skill-usage.md) guides Claude Code or Codex through OpenAPI candidates and **unapproved** Security Profile drafts. Only the synthetic localhost demo may be run through the Skill; remote approval enforcement and verified cross-agent model evaluations are future work.
+
 ## Get started
 
 **[Getting Started — detect a BOLA vulnerability with the local demo](docs/user-guide/getting-started.md)**
