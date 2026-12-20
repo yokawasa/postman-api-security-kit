@@ -8,7 +8,7 @@ Ask, in small groups and only when necessary:
 
 1. Which resource-reading endpoint is relevant?
 2. Who should be able to read this object: its owner only, other signed-in users, members of the same organization, administrators, or something else? “I don't know” must be allowed.
-3. If only the owner: are the owner and non-owner distinct valid accounts, and do they belong to the same tenant? Do not treat cross-tenant as the same test.
+3. If only the owner: are the owner and non-owner distinct valid accounts, and do they belong to the same tenant? Do not treat cross-tenant or unknown-tenant relationships as the same test; the current cross-user scenario requires two matching, explicitly known tenant labels.
 4. Which refusal responses does the API specification expect for an **authenticated** but unauthorized user: 403 or 404? A 401 by itself only demonstrates authentication failure.
 5. Can the developer review the expected access decision and arrange disposable test fixtures? Do not ask for actual tokens or record identifiers in this conversation.
 

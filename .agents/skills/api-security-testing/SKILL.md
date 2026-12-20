@@ -26,14 +26,14 @@ You help developers who may not know authorization security terminology. Work fr
      "denial_statuses": [403, 404]
    }
    ```
-   These are **illustrative labels**, not findings about the user's API. If the answer is `shared`, `unknown`, contradictory, or cross-tenant, do not generate an owner-only denial rule.
+   These are **illustrative labels**, not findings about the user's API. If the answer is `shared`, `unknown`, contradictory, cross-tenant, or **either actor's tenant is unknown**, do not generate an owner-only denial rule. The supported BOLA template requires matching explicit tenant labels.
 5. Use the deterministic proposer. It **never** creates approved flags or overwrites an existing profile:
    ```bash
    python scripts/skill_workflow.py propose --spec path/to/openapi.yaml --answers /tmp/api-security-answers.json --output /tmp/api-security-draft.yaml
    python scripts/security_profile.py validate --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
    python scripts/security_profile.py refine --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
    ```
-   Show the draft policy in plain language, especially unknown/blocked prerequisites. Read [profile review](references/profile-review.md). The draft must remain `review_state: proposed`, `fixture_status: missing`, `authorization_confirmed: false`, `isolated_environment: false`.
+   Show the draft policy in plain language, especially unknown/blocked prerequisites. Read [profile review](references/profile-review.md). The answers-file path ends at this blocked draft; the localhost demo uses a **separate synthetic profile**, not these answers. Delete temporary answer and draft files once no longer needed. The draft must remain `review_state: proposed`, `fixture_status: missing`, `authorization_confirmed: false`, `isolated_environment: false`.
 6. **Only if expressly requested and confirmed:** For an **operator-started localhost synthetic demo**, use [demo workflow](references/demo-workflow.md). Distinguish preparing the demo from executing it. Do not invoke Postman CLI without a fresh, explicit execution request for that local demo.
 7. For a **real or remote target**, stop at the unapproved proposal and explain that independent human approval enforcement does **not** exist yet. Do not set flags to true, mark fixtures verified, or run network tests via scripts, direct curl, Postman CLI or a shell workaround.
 8. Interpret `blocked`, `generated`, `passed` and `unknown` separately using [result interpretation](references/result-interpretation.md). State that **only `AUTHZ-OBJ-001` has a runnable template today**; 54 catalog entries are not 54 executable tests.

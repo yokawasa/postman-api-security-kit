@@ -67,5 +67,32 @@ jobs:
         run: |
           python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml --output /tmp/skill-candidates.json
           python -m json.tool /tmp/skill-candidates.json > /dev/null
+      - name: Smoke-test Skill proposal and symlink
+        run: |
+          test -L .claude/skills/api-security-testing
+          test -f .claude/skills/api-security-testing/SKILL.md
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          answers = {
+              "operation": {"method": "GET", "path": "/orders/{orderId}"},
+              "policy": "owner_only",
+              "owner": {"role": "user", "tenant": "tenant_a"},
+              "peer": {"role": "user", "tenant": "tenant_a"},
+              "denial_statuses": [403, 404]
+          }
+          Path("/tmp/phase8-answers.json").write_text(json.dumps(answers), encoding="utf-8")
+          PY
+          python scripts/skill_workflow.py propose --spec examples/openapi/orders.yaml --answers /tmp/phase8-answers.json --output /tmp/phase8-proposed.yaml
+          python scripts/security_profile.py validate --spec examples/openapi/orders.yaml --profile /tmp/phase8-proposed.yaml
+          python - <<'PY'
+          import yaml
+          from pathlib import Path
+          p = yaml.safe_load(Path("/tmp/phase8-proposed.yaml").read_text())
+          assert p["bindings"][0]["review_state"] == "proposed"
+          assert not p["target"]["authorization_confirmed"]
+          assert not p["target"]["isolated_environment"]
+          assert all(v["fixture_status"] == "missing" for v in p["actors"].values())
+          PY
       - name: Run validator tests
         run: python -m unittest discover -s tests -v

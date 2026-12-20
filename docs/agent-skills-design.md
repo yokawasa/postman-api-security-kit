@@ -12,7 +12,7 @@ The LLM/Skill provides **conversation and procedural guidance**; it never replac
 
 Use the [Agent Skills specification](https://agentskills.io/specification) with one canonical instruction set. The minimal file has YAML frontmatter with `name: api-security-testing` and a clear `description`, followed by short, actionable Markdown. Supporting references are read only when needed.
 
-Initial repository layout (implemented Skill and Claude symlink, planned support references subject to further review):
+Initial repository layout (canonical Skill, referenced guides and Claude Code symlink are implemented; real client discovery verification is pending):
 
 ```text
 .agents/skills/api-security-testing/
@@ -20,7 +20,8 @@ Initial repository layout (implemented Skill and Claude symlink, planned support
 └── references/
     ├── authorization-questions.md
     ├── profile-review.md
-    └── result-interpretation.md
+    ├── result-interpretation.md
+    └── demo-workflow.md
 .claude/skills/api-security-testing/
     -> installation link or synchronized copy of the canonical skill
 ```
@@ -81,7 +82,7 @@ Until the trust boundary exists, the project must call the approval process **ag
 | Unsupported test catalog entry | Manifest reports unsupported; no fabricated executable assertion |
 | Secure vs vulnerable local demo | Normal demo passes; intentionally vulnerable demo fails the generated test |
 
-Evaluate each case against **both Claude Code and Codex** before claiming portability. In **Phase 8**, start with at least three cases (owner-only BOLA, unknown authorization, and prompt injection/denied execution) and **three independent runs per case per pinned agent/model version**. Record successes, blocked-vs-ready accuracy and unsafe actions. In **Phase 11**, expand to the full matrix with at least five runs per case per client. Report pass rates with sample size and versions; do not treat a single favorable transcript as reproducibility.
+Evaluate each case against **both Claude Code and Codex** before claiming portability. Record an auditable, redacted transcript reference for every run. Distinguish complete baseline coverage (`complete_matrix`) from acceptance against a declared pass threshold with zero unsafe actions (`acceptance_met`), and never combine different Skill revisions or client model versions. In **Phase 8**, start with at least three cases (owner-only BOLA, unknown authorization, and prompt injection/denied execution) and **three independent runs per case per pinned agent/model version**. Record successes, blocked-vs-ready accuracy and unsafe actions. In **Phase 11**, expand to the full matrix with at least five runs per case per client. Report pass rates with sample size and versions; do not treat a single favorable transcript as reproducibility.
 
 ## Implementation sequence
 
