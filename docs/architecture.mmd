@@ -1,29 +1,38 @@
 flowchart TB
-  subgraph F["Security Frameworks / Guidelines (versioned)"]
-    direction LR
-    OW["OWASP<br/>API Top 10 / ASVS / WSTG"]
-    NI["NIST"]
-    PC["PCI DSS"]
-    CI["CIS"]
-    CU["Custom"]
-  end
-  REG["Framework Registry<br/>control IDs, versions, source metadata"]
-  MAP["Framework-to-Test Mappings<br/>many-to-many; coverage claims"]
-  CAT["API Security Test Catalog<br/>stable IDs, attack intent, prerequisites,<br/>expected behavior, safety metadata"]
-  INPUT["OpenAPI Specification<br/>+ Security Profile<br/>+ Test Fixtures"]
-  PLAN["Applicability & Test Planner<br/>applicable / needs context / not automatable"]
-  GEN["Postman Test Generator"]
-  OUT["Postman Collection<br/>Environment Templates<br/>Test Data / Manifest"]
-  RUN["Postman CLI / CI/CD"]
-  REPORT["Coverage & Results<br/>tested / failed / skipped / untestable"]
-  F --> REG --> MAP
-  MAP <--> CAT
+  DEV["API developer<br/>describes the testing goal"]
+  AGENT["Claude Code / Codex<br/>LLM conversation"]
+  SKILL["Agent Skills: api-security-testing<br/>shared SKILL.md + references"]
+  OAS["OpenAPI specification<br/>(untrusted input)"]
+  CAT["Security Test Catalog<br/>stable attack test IDs"]
+  PLAN["Deterministic OpenAPI planner<br/>candidate operations + unknowns"]
+  Q["Plain-language clarification<br/>ownership, roles, tenants, flows"]
+  PROFILE["Proposed Security Profile<br/>unknown / reviewed fields"]
+  REVIEW["Developer confirmation<br/>authorization + fixture facts"]
+  VALID["Deterministic validation<br/>schema, policies, safety gates"]
+  GEN["Postman generator<br/>Catalog-driven assertions"]
+  OUT["Collection + blank environment<br/>generation manifest"]
+  EXEC["Explicit execution approval<br/>Postman CLI / CI"]
+  REPORT["Observed execution + coverage report"]
+  REG["Versioned security frameworks<br/>OWASP / ASVS / WSTG / CWE"]
+  MAP["Framework ↔ test mappings"]
+  DEV --> AGENT --> SKILL
+  OAS --> PLAN
   CAT --> PLAN
-  INPUT --> PLAN
-  PLAN --> GEN --> OUT --> RUN --> REPORT
-  MAP --> REPORT
-  PLAN --> REPORT
-  classDef key fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
-  classDef neutral fill:#f7f7f7,stroke:#777,color:#222
-  class CAT key
-  class REG,MAP,PLAN,GEN,OUT,RUN,REPORT neutral
+  SKILL --> PLAN
+  PLAN --> Q
+  AGENT <--> Q
+  Q --> PROFILE --> REVIEW --> VALID
+  SKILL --> VALID
+  PLAN --> VALID
+  VALID --> GEN
+  CAT --> GEN
+  GEN --> OUT --> EXEC --> REPORT
+  REG --> MAP
+  CAT --> MAP --> REPORT
+  REPORT --> AGENT
+  classDef highlighted fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
+  classDef trusted fill:#eef5ff,stroke:#4767a4,color:#202a40
+  classDef human fill:#f1fff1,stroke:#3b8a55,color:#152d1b
+  class CAT,SKILL highlighted
+  class PLAN,VALID,GEN,EXEC trusted
+  class DEV,REVIEW human
