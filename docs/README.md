@@ -2,7 +2,7 @@
 
 Start with the [User Guide](user-guide/README.md) if you want to test an API. For technical details, use the topic-specific references below. The [development roadmap](roadmap.md) is retained for planning and historical context; the guides are organized by task rather than implementation milestone.
 
-[日本語 User Guide](ja/README.md)も利用できます。
+[日本語 User Guide](ja/README.md)もあります。
 
 ## Start using the project
 
