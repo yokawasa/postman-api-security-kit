@@ -1,4 +1,4 @@
-# User Guide（日本語）
+# User Guide
 
 このガイドは、API開発者がローカルのBOLA（オブジェクト単位の認可不備）検証を体験し、許可された自分のAPIに対してセキュリティテストを準備するためのものです。
 
@@ -10,4 +10,4 @@
 
 Postman CLIを使わない場合もPythonの単体テストでサンプルAPIの正常・脆弱な動作を確認できます。ただし、生成されたPostmanのJavaScriptを実行するにはPostman CLIが必要です。
 
-[日本語ドキュメントの目次に戻る](../README.md) ／ [English User Guide](../../user-guide/README.md)
+[ドキュメントの目次に戻る](../README.md)
