@@ -28,6 +28,7 @@ For the complete walkthrough, including the deliberately vulnerable mode and exp
 
 ## Documentation
 
+- [日本語 User Guide](docs/ja/README.md) — 日本語の利用手順
 - **[Documentation index](docs/README.md)** — all guides and technical references
 - [User Guide](docs/user-guide/README.md) — setup, configuration, generation, execution, troubleshooting
 - [Security Test Catalog](docs/security-test-catalog.md) — what is defined and currently supported
