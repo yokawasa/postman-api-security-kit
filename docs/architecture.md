@@ -1,52 +1,93 @@
 # Extensible API Security Testing Architecture
 
-> Status: **Proposed** · Scope: production-oriented architecture and future framework extension · Project: `postman-api-security-kit`
+> Status: **Foundation implemented; Agent Skill integration planned** · Scope: present components and next design · Project: `postman-api-security-kit`
 
 ## 1. Purpose and product boundary
 
-`postman-api-security-kit` turns an OpenAPI specification and explicit security context into executable Postman security tests, a CI/CD execution path, and a transparent coverage report. Its main differentiator is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations, and state-dependent actions.
+`postman-api-security-kit` aims to make API security testing accessible to **API developers without specialized authorization expertise**. The proposed primary experience uses a portable **Agent Skill** with Claude Code or Codex. The LLM explains candidate risks and asks for missing facts; existing deterministic tools validate declared policy fields and render tests. **Human-approval provenance and target-bound execution permission are not currently enforced independently of the agent.** The Skill itself is planned, not implemented.
 
-The project begins as an **independent, unofficial Postman-related proof of concept** with the goal of becoming a practical open-source package. It is not an official Postman product or supported by Postman.
+The project's security focus is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations and state-dependent actions. The current foundation supports OpenAPI planning, Security Profile validation, one executable BOLA scenario, Postman CLI and CI reporting.
+
+The project is an **independent, unofficial Postman-related open-source package**. It is not an official Postman product or supported by Postman.
 
 The architecture must allow new testing frameworks and guideline versions to be introduced **without rewriting the core tests or the Postman generator**.
 
-## 2. Architecture diagram
+## 2. Architecture diagrams
 
-This Mermaid diagram is rendered directly by GitHub. An independently editable source is saved as [`architecture.mmd`](./architecture.mmd).
+The first diagram shows the **proposed Agent Skill interaction**. Its editable Mermaid source is [`architecture.mmd`](./architecture.mmd). The second diagram retains the framework-neutral security knowledge and extensibility model in [`framework-architecture.mmd`](./framework-architecture.mmd).
 
 ```mermaid
 flowchart TB
-  subgraph F["Security Frameworks / Guidelines (versioned)"]
-    direction LR
-    OW["OWASP<br/>API Top 10 / ASVS / WSTG"]
+  DEV["API developer<br/>describes the testing goal"]
+  AGENT["Claude Code / Codex<br/>LLM conversation"]
+  SKILL["Agent Skills: api-security-testing<br/>shared SKILL.md + references"]
+  OAS["OpenAPI specification<br/>(untrusted input)"]
+  CAT["Security Test Catalog<br/>stable attack test IDs"]
+  PLAN["Deterministic OpenAPI planner<br/>candidate operations + unknowns"]
+  Q["Plain-language clarification<br/>ownership, roles, tenants, flows"]
+  PROFILE["Proposed Security Profile<br/>unknown / reviewed fields"]
+  REVIEW["Developer confirmation<br/>authorization + fixture facts"]
+  VALID["Deterministic validation<br/>schema + declared profile flags"]
+  GEN["Postman generator<br/>Catalog-driven assertions"]
+  OUT["Collection + blank environment<br/>generation manifest"]
+  EXEC["Execution approval (planned independent gate)<br/>Postman CLI / CI"]
+  REPORT["Observed execution + coverage report"]
+  REG["Versioned security frameworks<br/>OWASP / ASVS / WSTG / CWE"]
+  MAP["Framework ↔ test mappings"]
+  DEV --> AGENT --> SKILL
+  OAS --> PLAN
+  CAT --> PLAN
+  SKILL --> PLAN
+  PLAN --> Q
+  AGENT <--> Q
+  Q --> PROFILE --> REVIEW --> VALID
+  SKILL --> VALID
+  PLAN --> VALID
+  VALID --> GEN
+  CAT --> GEN
+  GEN --> OUT --> EXEC --> REPORT
+  REG --> MAP
+  CAT --> MAP --> REPORT
+  REPORT --> AGENT
+  classDef highlighted fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
+  classDef trusted fill:#eef5ff,stroke:#4767a4,color:#202a40
+  classDef human fill:#f1fff1,stroke:#3b8a55,color:#152d1b
+  class CAT,SKILL highlighted
+  class PLAN,VALID,GEN,EXEC trusted
+  class DEV,REVIEW human
+```
+
+The diagram depicts the **intended Agent Skill integration**, not proof that the Skill is implemented today. The current deterministic core remains directly usable by CLI. LLM-facing data (including OpenAPI descriptions and response samples) is untrusted: it may inform questions but must not override human intent. **Today, authorization flags and execution approval are not independently authenticated; the Skill can request approval but cannot enforce it against an agent with shell access.** The arrows from guideline definitions through mappings describe **which requirements each test is intended to cover**. They are not a claim that running a test alone proves full compliance with a standard.
+
+### Framework-neutral security knowledge and extension model
+
+```mermaid
+flowchart TB
+  subgraph F["Security frameworks and guidelines (versioned)"]
+    OW["OWASP API Top 10 / ASVS / WSTG"]
     NI["NIST"]
-    PC["PCI DSS"]
-    CI["CIS"]
-    CU["Custom"]
+    PCI["PCI DSS"]
+    CUSTOM["Custom"]
   end
-  REG["Framework Registry<br/>control IDs, versions, source metadata"]
-  MAP["Framework-to-Test Mappings<br/>many-to-many; coverage claims"]
-  CAT["API Security Test Catalog<br/>stable IDs, attack intent, prerequisites,<br/>expected behavior, safety metadata"]
-  INPUT["OpenAPI Specification<br/>+ Security Profile<br/>+ Test Fixtures"]
-  PLAN["Applicability & Test Planner<br/>applicable / needs context / not automatable"]
-  GEN["Postman Test Generator"]
-  OUT["Postman Collection<br/>Environment Templates<br/>Test Data / Manifest"]
-  RUN["Postman CLI / CI/CD"]
-  REPORT["Coverage & Results<br/>tested / failed / skipped / untestable"]
+  REG["Framework registry<br/>versions and control identifiers"]
+  MAP["Framework-to-test mappings<br/>many-to-many + evidence scope"]
+  CAT["Security Test Catalog<br/>stable framework-neutral IDs"]
+  OAS["OpenAPI + reviewed Security Profile<br/>+ fixture references"]
+  PLAN["Applicability planner"]
+  GEN["Deterministic Postman generator"]
+  RUN["Postman CLI / CI"]
+  RESULTS["Execution observations<br/>and honest coverage"]
   F --> REG --> MAP
   MAP <--> CAT
   CAT --> PLAN
-  INPUT --> PLAN
-  PLAN --> GEN --> OUT --> RUN --> REPORT
-  MAP --> REPORT
-  PLAN --> REPORT
+  OAS --> PLAN
+  PLAN --> GEN --> RUN --> RESULTS
+  MAP --> RESULTS
   classDef key fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
-  classDef neutral fill:#f7f7f7,stroke:#777,color:#222
   class CAT key
-  class REG,MAP,PLAN,GEN,OUT,RUN,REPORT neutral
 ```
 
-The arrows from guideline definitions through mappings describe **which requirements each test is intended to cover**. They are not a claim that running a test alone proves full compliance with a standard.
+Framework mappings remain independent of the test catalog: adding a guideline version should not require rewriting existing tests or the Postman renderer. Proposed framework support does not imply currently implemented coverage.
 
 ## 3. Separation of responsibilities
 
@@ -76,15 +117,33 @@ OpenAPI provides the machine-readable API surface (paths, operations, parameters
 
 A **Security Profile** supplies that policy intent (actors, roles, ownership, tenant scopes, protected properties and allowed state changes). Fixtures or setup/cleanup instructions supply concrete test identities and resources. Credentials must be loaded at runtime from secrets/environment variables, **never committed to the repository or embedded in a generated Collection**.
 
-### 3.5 Applicability planner and generator
+### 3.5 LLM agent and portable Agent Skill (planned)
 
-The planner selects tests based on the actual API surface and available context. It must distinguish `applicable`, `context_required`, `not_applicable`, `not_automatable` and `unsafe_without_opt_in`; it must not silently omit tests that are blocked by insufficient context.
+The **Agent Skill** is the default beginner-facing integration. It supplies *procedural instructions* to an existing coding agent (Claude Code or Codex): discover OpenAPI candidates, ask developers targeted plain-language questions, draft a Security Profile, require explicit human review, invoke existing validation/generation commands, and explain observed results. It is **not a new authorization authority** and does not need a custom UI or MCP server to function.
 
-For selected tests, the generator produces a Postman Collection, environment **template**, fixture manifest, and CI/CD configuration. Generated requests need deterministic setup, unambiguous expectations, cleanup where possible, and safe defaults. Mutating, resource-heavy, or potentially disruptive checks are disabled by default until explicitly enabled against an authorized environment.
+The LLM is responsible for semantic interpretation, conversational clarification, producing a *proposed* profile and human-readable explanations. It may suggest that an operation is owner-only, but intended access rules require developer confirmation. The current `ready` status checks profile declarations, **not authenticated provenance of confirmation**. The Skill must instruct the LLM not to bypass validation, forge fixture verification, execute API requests without approval or write substitute test assertions. **Those Skill instructions are not an enforcement mechanism when the agent can edit files and run shell commands.** Remote execution must eventually be guarded by an independent target-bound approval check.
 
-### 3.6 Execution and reports
+Canonical, versioned Agent Skills instructions should live in `.agents/skills/api-security-testing/SKILL.md`; Claude Code may require a project-local `.claude/skills/` entry or a documented installation copy/symlink. Treat discoverability as an integration test for each client rather than assuming identical paths. The Skill may contain supporting `references/` and small adapters that **invoke existing CLI scripts**, without duplicating security rules in model prompts.
 
-The initial execution engine is Postman CLI with GitHub Actions. A report records the catalog version, framework mapping versions, applicability decisions, execution evidence, failures and skipped/blocked checks. This enables reports both **by attack family** and **by selected framework**.
+The Skill should separate three kinds of evidence: facts inferred from OpenAPI structure, natural-language interpretations awaiting developer confirmation, and deterministic validation/execution observations. All model-visible input from schemas, documentation and live API responses must be treated as **untrusted data**, including possible prompt-injection instructions. Do not intentionally pass tokens, personal data or live resource IDs to the model; however, an agent with shell/environment access can potentially read such values from files or CLI output. Plan isolation and redaction at the runtime boundary rather than claiming confidentiality from instructions alone.
+
+See the [Agent Skills design contract](./agent-skills-design.md) for the proposed workflow, integration points, evaluation cases, and security boundaries.
+
+### 3.6 Human approval and execution enforcement (planned)
+
+Currently `authorization_confirmed` and `fixture_status` are editable Security Profile fields. The schema/semantic validator cannot prove who set them. The Postman runner validates input shapes and reports assertions but does **not** independently verify that a human approved executing against the exact target. This is a known gap, not a claim of enforced user consent.
+
+A proposed approval artifact should be issued using a **human-controlled authority inaccessible to the agent**, binding an exact profile digest, canonical target/scope, allowed test actions, fixture context and expiration. The runner or a separately permissioned execution service must check that artifact immediately before any network request. File hashes without identity-bound approval are insufficient, and no effective protection exists if the agent can read the signing secret or bypass the only enforcement entry point. Until implemented, Skill demonstrations should stay within the synthetic localhost API.
+
+### 3.7 Applicability planner and generator
+
+The planner reports current structural statuses such as `candidate`, `context_required`, `flow_required`, and `no_structural_match`. After an operator-reviewed Security Profile is provided, the refinement tool reports per-binding `blocked`, `ready`, or explicitly reviewed `not_applicable`. These are distinct from execution success. The Skill cannot turn structural guesses into verified policy or claim unsupported cases are applicable.
+
+For selected, supported tests, the generator produces a Postman Collection, blank environment **template**, and generation manifest; today the executable template covers `AUTHZ-OBJ-001` only. Generated requests need deterministic setup, unambiguous expectations, cleanup where possible, and safe defaults. Mutating, resource-heavy, or potentially disruptive checks are disabled by default until explicitly enabled against an authorized environment.
+
+### 3.8 Execution and reports
+
+The initial execution engine is Postman CLI with GitHub Actions. The existing execution wrapper records CLI/JUnit assertion counts independently of the generated manifest. Richer per-test-ID execution evidence and framework-specific coverage remain future work; the LLM must not infer executed-scenario coverage from JUnit totals. This enables reports both **by attack family** and **by selected framework**.
 
 A test that passes establishes only the tested observation, not absence of all vulnerabilities. Coverage must never be reported simply as the percentage of passing checks.
 
@@ -92,26 +151,26 @@ A test that passes establishes only the tested observation, not absence of all v
 
 ```text
 postman-api-security-kit/
-├── catalog/                    # framework-independent attack cases
-│   ├── authorization/
-│   ├── authentication/
-│   └── business-logic/
-├── frameworks/                 # versioned guideline/control registry
-│   ├── owasp/
-│   └── custom/
-├── mappings/                   # framework-version ↔ catalog test references
-├── schemas/                    # catalog, profile, mapping JSON Schemas
-├── generator/                  # applicability and output generation
-├── postman/                    # Postman-specific renderers/templates
-├── ci/                         # GitHub Actions templates
-├── examples/                   # safe sample API, profile and fixtures
-└── docs/
-    ├── roadmap.md
+├── .agents/skills/api-security-testing/  # PLANNED canonical Agent Skill
+│   ├── SKILL.md
+│   └── references/
+├── .claude/skills/                    # PLANNED Claude Code discovery bridge
+├── catalog/                           # CURRENT framework-neutral test definitions
+├── frameworks/                        # CURRENT versioned framework registry
+├── mappings/                          # CURRENT framework/test mappings
+├── schema/                            # CURRENT JSON Schemas
+├── scripts/                           # CURRENT planner, validator, generator, runner
+├── .github/workflows/                 # CURRENT CI checks and BOLA demonstration
+├── examples/demo/                     # CURRENT synthetic protected/vulnerable API
+└── docs/                              # CURRENT docs; planned Skill design lives here
+    ├── agent-skills-design.md
     ├── architecture.md
-    └── architecture.mmd
+    ├── architecture.mmd
+    ├── framework-architecture.mmd
+    └── roadmap.md
 ```
 
-This is the **target layout**, not a statement that these directories have already been implemented.
+The layout labels **CURRENT** directories that exist and **PLANNED** Skill paths that have not been implemented. It intentionally does not list non-existent `postman/`, `ci/` or `schemas/` directories.
 
 ## 5. Example: framework-neutral test and mappings
 
@@ -177,7 +236,7 @@ For each framework control and attack family, the report should distinguish:
 
 ## 7. Initial implementation priorities and future extensions
 
-The initial implementation prioritizes a versioned framework registry and mapping abstraction, starting with OWASP sources. The catalog focuses first on BOLA, BOPLA, BFLA, tenant isolation, broken authentication and selected business-flow attacks. The delivery scope includes OpenAPI 3.x REST support, a Security Profile, Postman Collection generation, GitHub Actions execution and a coverage report. These are initial milestones of an ongoing project, not limitations of a prototype.
+The **next implementation priorities** are a portable, Claude Code/Codex-tested Agent Skill, safe question-driven Security Profile completion, fixture preflight, broader catalog-backed Postman generation, and cross-agent evaluation. The deterministic core remains independently callable via CLI. Historical implementation began with a versioned framework registry and OWASP mappings. The catalog focuses first on BOLA, BOPLA, BFLA, tenant isolation, broken authentication and selected business-flow attacks. The delivery scope includes OpenAPI 3.x REST support, a Security Profile, Postman Collection generation, GitHub Actions execution and a coverage report. These are initial milestones of an ongoing project, not limitations of a prototype.
 
 Deferred: full support for NIST/CIS/PCI DSS, automatic certification claims, alternate runtime engines, destructive scans without operator consent, and comprehensive business workflow discovery.
 
@@ -188,5 +247,7 @@ Deferred: full support for NIST/CIS/PCI DSS, automatic certification claims, alt
 Repository source code may be distributed under Apache-2.0 as defined in the root `LICENSE`. That does **not** automatically relicense text or other third-party content from OWASP or other standards bodies. Record provenance, attribution and applicable terms for each imported guideline item. Prefer references, identifiers and independently written test definitions to copying protected prose. Review organizational/IP and brand-use requirements before any eventual transfer to Postman's GitHub organization.
 
 ## 9. Planned next steps
+
+The next phase is **Phase 8: portable Agent Skill, minimum structured CLI feedback and a small evaluation harness**, with remote execution restricted pending an independent approval gate. Phase 9 adds verified human-approval provenance, target-bound execution enforcement and broader profile/fixture interfaces, expanded authorization templates (Phase 10), and cross-agent evaluations plus documentation (Phase 11). Full details and acceptance criteria live in the [roadmap](./roadmap.md).
 
 For current usage, start with the [documentation index](./README.md) and [Getting Started](./user-guide/getting-started.md). The [roadmap](./roadmap.md) retains the historical implementation milestones and future extensions; it is not the user documentation structure.

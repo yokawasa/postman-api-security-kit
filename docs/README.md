@@ -16,7 +16,8 @@ Other languages: [日本語](ja/README.md)
 
 ## How it works
 
-- [Architecture](architecture.md) and [editable architecture diagram](architecture.mmd)
+- [Architecture](architecture.md), [Agent Skill flow](architecture.mmd), and [framework-neutral architecture](framework-architecture.mmd)
+- [Planned Agent Skills integration (Claude Code / Codex)](agent-skills-design.md)
 - [Security Taxonomy and Framework Registry](security-taxonomy.md)
 - [Security Test Catalog](security-test-catalog.md)
 - [Catalog Authoring Guide](catalog-authoring-guide.md)

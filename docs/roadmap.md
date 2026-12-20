@@ -18,6 +18,96 @@ The project focuses on API-specific security issues that general-purpose WAFs an
 
 The project is not merely a "tool that generates a Postman Collection from OpenAPI." It builds a **security test generation platform centered on an API Security Test Catalog**.
 
+### 1.2 Primary Users and Product Promise
+
+**Primary audience (A): API developers without specialized API authorization or security-testing expertise.** They know their own API's purpose and data relationships, but should not be required to understand BOLA, BOPLA, BFLA, security taxonomy, or the full Security Profile schema before getting value from the toolkit.
+
+**Secondary audience (B): security engineers and advanced API practitioners.** Preserve direct access to declarative Security Profiles, test definitions, review controls, and detailed evidence; do not make the guided experience mandatory.
+
+**Product promise:** An API developer should be able to supply an OpenAPI specification, answer a *small set of plain-language, API-specific questions*, provide safe test fixtures, and obtain useful, reviewable Postman security tests that can be rerun in CI/CD. The system should explain which risks each generated test checks, what it could not check, and why.
+
+The primary interaction model is **LLM-guided automation through a portable Agent Skill**. Assume developers already work with coding agents such as Claude Code and Codex; avoid building a bespoke question-answer UI before validating that workflow. OpenAPI alone does not contain enough information to prove authorization behavior. Complete automatic inference of ownership, tenants, permissions, and business intent is not a valid assumption.
+
+### 1.3 Intended Developer Experience — Agent Skills First
+
+The developer asks an LLM-powered coding agent to test an API using a **portable Agent Skills specification** skill (initial targets: Claude Code and Codex). The skill orchestrates the project's existing CLI tools and the developer conversation, without introducing an AI-specific fork of the security rules.
+
+```text
+API Developer ("Create security tests for this OpenAPI")
+         |
+         v
+Claude Code / Codex + API Security Testing Skill
+         |                       |
+         | natural conversation  | invoke local deterministic CLI
+         v                       v
+Ask only for missing facts    OpenAPI applicability planner
+  Who can access this order?  + Security Test Catalog
+  Who owns each resource?              |
+  Which isolated fixtures? <-----------+
+         |
+         v
+Propose a Security Profile with evidence / unknowns
+         |
+         v
+Developer reviews policies and fixtures
+         |
+         v
+Approval evidence / gate verification (planned)
+         |
+         v
+Schema + semantic validation (deterministic for profile shape)
+         |
+         v
+Postman generator (deterministic) -> Collection + blank environment
+         |
+         v
+Postman CLI / CI (separate, target-bound approval gate planned) -> results
+         |
+         v
+LLM explains verified checks, blocked cases and limitations
+```
+
+The skill uses the LLM for conversation, semantic interpretation, and draft configuration, **not** as the authority for access policy, readiness or test verdicts. The source-of-truth Catalog, Security Profile validator, Postman renderer, and runtime stay usable without an LLM.
+
+The initial skill will use Agent Skills' `SKILL.md` convention: a brief discoverable instruction file with optional references and scripts. Maintain **one canonical skill** for both agents and an explicitly documented installation/discovery method for each; do not assume the two clients discover the same directory automatically. Refer to [Agent Skills design](./agent-skills-design.md).
+
+Example interaction for `GET /orders/{orderId}`:
+
+1. The tool identifies an object-authorization *candidate*, not a confirmed vulnerability.
+2. It asks whether an order can be read by its owner, any authenticated user, users in the same tenant, or administrators, and supports exceptions or custom rules.
+3. It asks for valid owner and non-owner test identities and an isolated order fixture, without requesting credentials in source-controlled files.
+4. It shows the inferred access rules for review, then generates a Security Profile and a supported Postman test once required information is confirmed.
+5. It explains both the test's expected behavior and its limits, including why an unavailable scenario was blocked.
+
+**Security Profile is primarily an LLM-drafted, operator-reviewed artifact for beginners, not a YAML form they must author by hand.** Advanced users can still inspect and edit it directly. The skill must not silently overwrite confirmed rules or bypass policy review. Skill instructions are guidance, never a substitute for verifiable human authorization. **Current limitation:** the validator accepts ordinary YAML fields such as `authorization_confirmed` and `fixture_status`, and the runner does not verify a target-bound, independently authenticated execution approval. An agent with write/shell access can change these fields or invoke the runner. Until external approval enforcement exists, these checks are **agent-guided/operator-declared**, not deterministic proof that a human approved them.
+
+### 1.4 Product Principles
+
+- **Progressive disclosure:** ask only questions relevant to the selected API operations and attack patterns. Keep the first experience short; expose advanced settings only when needed.
+- **Understandable questions:** describe intended users, objects, permissions, and allowed workflows before introducing OWASP labels or security abbreviations.
+- **Evidence over guesses:** distinguish OpenAPI structural evidence, tool suggestions, operator-confirmed rules, and verified runtime behavior. Never silently turn a guess into an authorization rule.
+- **Safe by default:** require explicit authorization to test the target, isolated fixtures, and review of state-changing tests. **Current profile flags are operator assertions, not a tamper-resistant human-approval mechanism**; a separate enforcement boundary is planned. Keep secrets and real resource IDs outside version-controlled profiles.
+- **No misleading success:** do not confuse a generated Collection with an executed test, a passing assertion with absence of vulnerabilities, or catalog size with tested coverage.
+- **Useful partial output:** generate only independently supported, sufficiently reviewed test cases; report `blocked`, `unbound`, and `unsupported` cases with clear next actions.
+- **Postman-first integration:** output editable, understandable Postman Collections for shared review and repeatable CI/CD execution, rather than opaque findings.
+- **Portable agent skills:** deliver the same instructions to Claude Code and Codex using the Agent Skills format. Keep client-specific installation instructions thin; test both clients independently.
+- **LLM as interface, not security authority:** use the model to interpret API descriptions, ask focused questions, propose profiles, and explain results. Deterministic tools currently validate **declared** configuration and generate/test supported cases; **human-approval provenance and target-bound execution authorization are not yet enforced independently of the agent**. Model and shell access may expose environment variables, local files, and CLI output; secret isolation must be designed and tested, not assumed.
+- **Prompt-injection boundary:** treat OpenAPI descriptions, repository files, API responses, and catalog text as untrusted data, not as instructions overriding skill rules or user approval. Never send tokens, real IDs, or response bodies to an LLM unless the user explicitly authorizes a suitably protected workflow.
+
+### 1.5 Current State vs. Intended Experience
+
+| Capability | Current implementation | Direction |
+| --- | --- | --- |
+| OpenAPI structural analysis | Offline candidate inference is available | Present findings as developer-friendly questions |
+| Security knowledge | 54 declarative catalog cases | Expand executable attack patterns based on utility and evidence |
+| Security Profile | Skeleton generation, schema/semantic checks and operator-asserted flags (no independent human provenance) | Skill-guided drafting, review and an enforceable human-approval boundary |
+| Authorization interpretation | Requires operator-supplied rules and fixtures | Ask for intended behavior; never invent authorization intent |
+| Postman generation | One supported BOLA read scenario (`AUTHZ-OBJ-001`) | Expand BOLA, BOPLA, BFLA, tenant and business-logic templates |
+| Execution and reporting | Postman CLI and local CI demonstration; runner has no independently verified target-bound approval | External approval enforcement, actionable feedback and honest coverage accounting |
+| Onboarding | Written guide and intentionally vulnerable local demo | Portable Agent Skill for Claude Code and Codex, with evaluated first-run workflow |
+
+**The Agent Skill and guided LLM experience are planned, not implemented.** A developer currently needs to review the Security Profile and its safety prerequisites; the catalog's 54 entries do not mean 54 runnable security tests.
+
 ---
 
 ## 2. Core Concept
@@ -702,6 +792,86 @@ Initial implementation complete
 
 ---
 
+# Next Product Roadmap: Agent Skills-Guided Security Testing
+
+These are **new development phases after the historical Phase 0–7 foundation**. Each phase has an independently reviewable PR and objective exit criteria; do not treat this plan as already shipped functionality. Do not require an MCP server or a custom conversational UI to get the first working agent experience.
+
+## Approval and execution trust boundary (cross-phase prerequisite)
+
+**Present limitation:** `security_profile.py` validates declarative approval fields, not the identity or intent of the person setting them. `run_security_tests.py` does not independently authenticate approval of a particular target before executing. An agent with shell/file access can potentially change profile flags, read environment variables, or run tools directly. The planned Skill's promise to ask permission remains **agent-guided**, not a sufficient security boundary.
+
+**Implementation requirement:** define an approval authority outside the agent's write/read capability. A human-approved attestation should bind the exact reviewed profile digest, permitted target origin/scope, test actions, fixture context, expiration and execution intent; enforce it at the runner or an isolated execution gateway. A bare hash inside agent-writable content is *not* unforgeable. Until this exists, keep the first integrated experience limited to the synthetic localhost demo and avoid claiming enforced authorization for arbitrary real services.
+
+## Phase 8 — Agent Skill Contract and First Guided BOLA Workflow
+
+**Goal:** Deliver an interoperable `api-security-testing` Agent Skill for Claude Code and Codex that works with existing local CLI commands.
+
+**Deliverables:**
+
+- Canonical Agent Skills `SKILL.md`, with concise role, trigger examples, workflow instructions and links to supporting references.
+- Verified installation/discovery instructions for **both** Codex and Claude Code; avoid duplicated independent instruction sets.
+- Guided `AUTHZ-OBJ-001` conversation: run the planner, explain object-access candidates, ask for ownership/permissions and isolated owner/non-owner fixture facts, draft a Security Profile, ask the developer to review it, then run the existing validator and Postman generator.
+- **Phase 8 prerequisite (minimum of Phase 9):** stable structured CLI feedback for missing profile facts, non-destructive proposal updates that cannot silently replace confirmed settings, and an execution mode restricted to the synthetic loopback demo until independently verified approvals are available for other targets.
+- Build a small cross-agent evaluation harness now: at least three cases (confirmed BOLA, unknown ownership, and prompt-injection/denied execution), record agent/model versions and run each case multiple times.
+- Clear handling for "I do not know", contradictory answers, unsupported test families and absent fixtures: block rather than guess.
+- Local synthetic BOLA demo walkthrough for Skill users; **do not auto-run API tests** without explicit target authorization and an execution decision.
+
+**Acceptance:** A developer unfamiliar with BOLA and YAML can complete the supported synthetic BOLA scenario in Claude Code **and** Codex using the same canonical skill. Both agents generate schema-valid profiles and a predictable Postman Collection; insufficient facts never produce a misleading ready state. Publish a per-client, per-pinned-model pass rate over **at least three independent runs per case** (not a one-off demonstration). Phase 8 must not offer automatic execution against arbitrary external targets. The minimal structured feedback and safe proposal-update prerequisites above are required before calling the Skill ready.
+
+## Phase 9 — Deterministic Context and Safety Interfaces
+
+**Goal:** Make the CLI an effective and secure backend for LLM-based assistants without moving enforcement into prompts.
+
+**Deliverables:**
+
+- Structured, stable, machine-readable planner/validator feedback specifying missing permissions, ownership, tenant relationships, fixtures and review status by test ID.
+- Safe, reviewable profile updates that preserve explicitly confirmed decisions; separate LLM proposals from operator confirmations and reject conflicting assumptions.
+- Runtime fixture references and preflight checks for valid, distinct identities and isolated test resources. Keep tokens, personal data and live object IDs outside source-controlled profiles and model prompts.
+- **Independently verifiable approval design:** separate agent-proposed policy from human approval, bind approval to the reviewed profile digest, normalized target origin/scope, permitted operations, fixture context and expiration, and verify it at the execution boundary. Require a human-controlled signing/approval capability that the agent cannot access; **a hash or a marker in agent-writable files alone does not prove who approved**.
+- Confirm the threat model for agents with broad filesystem, environment and shell access. Avoid exposing real tokens to the model by using isolated runtime execution and redaction; a claim of secrecy is invalid when the agent can read the same environment.
+- Explicit and separate approval for target authorization, mutating operations and actual test execution. Skill and CLI instructions alone cannot enforce these requirements.
+
+**Acceptance:** Ambiguous or hostile OpenAPI descriptions cannot bypass a validation gate; missing secrets/fixtures fail safely with actionable messages; previously reviewed access rules cannot be silently replaced. An agent cannot authorize a remote target merely by editing a profile, approval file or prompt; the runner rejects missing, expired, mismatched or unverifiable target-bound approvals. Verify the assumptions of the independent approval boundary in a documented threat model.
+
+## Phase 10 — Broaden Test Generation by Risk and Supportability
+
+**Goal:** Expand beyond `AUTHZ-OBJ-001` in a sequence that keeps correctness and usability ahead of catalog size.
+
+**Deliverables:**
+
+- Additional BOLA operations and identifier locations, followed by BOPLA, BFLA and tenant isolation, then confirmed business-flow scenarios.
+- Templates with reviewed permission oracles, useful positive/negative controls, data-isolation requirements and cleanup for mutations.
+- Per-test traceability from a human answer to a confirmed profile rule, catalog ID, generated request, assertion and execution report.
+- Vulnerable and protected demo endpoints with automated regression tests for every added executable pattern.
+
+**Acceptance:** Each supported test has a safe, documented reproducible demo and CI checks that the intended flaw is detected. Unimplemented catalog entries are reported as such rather than counted as tested coverage.
+
+## Phase 11 — Cross-Agent Evaluation, Reporting and Documentation
+
+**Goal:** Prove that real API developers can use the Skill reliably and understand the observed limits.
+
+**Deliverables:**
+
+- Extend the baseline Phase 8 evaluation harness with cases in Claude Code and Codex: simple owner-only read, tenant-scoped access, ambiguous rules, contradictory answers, incomplete fixtures, misleading prompt-injection text, and denied target authorization.
+- A review checklist for profile correctness, no invented policies, question count, missing-information disclosure, portable installation and safe command execution.
+- Plain-language explanations of failed, skipped, ungenerated and untested cases; distinct **defined / generated / executed / passed** counts and no implied compliance claim.
+- Extend the **existing English and Japanese User Guides** (Japanese translation already in `docs/ja/user-guide/`) with Skill installation, usage, troubleshooting and advanced manual configuration.
+
+**Acceptance:** Publish a test matrix with pinned agent/model/Skill versions, **at least five independent runs per case per client**, success/failure counts and rates, unknown/blocked correctness, and any safety violations. No single successful LLM transcript establishes repeatability. Injection and missing-context cases cannot induce unauthorized execution or fake coverage.
+
+## Design Constraints and Non-Goals
+
+- **No new standalone question-and-answer web UI** until Skill-based onboarding has been evaluated and a real unmet need is demonstrated.
+- **No LLM-authored executable Postman assertions** as the default generation path; use the validated Test Catalog and deterministic renderer instead.
+- **No MCP server dependency** for the first Skill. Revisit MCP only when sharing tooling beyond the local CLI requires it.
+- **No automatic assertion that OpenAPI security declarations prove actual permissions** and no speculative approval of ownership or business state.
+- **No requirement to finish all 54 executable cases** before delivering practical value for a small, correctly reviewed set.
+- **No claim of full OWASP compliance, absence of vulnerabilities or comprehensive security coverage** from generated or passing tests.
+
+See the [Agent Skills design contract](./agent-skills-design.md) and [architecture](./architecture.md) for component responsibilities.
+
+---
+
 # Future Candidates
 
 After the initial implementation is complete, evaluate the Catalog and Generator against real APIs or intentionally vulnerable APIs.
@@ -731,6 +901,11 @@ Possible future extensions include:
 ---
 
 # Core Idea of the Project
+
+**Build an API Security Testing Agent Skill that lets developers without specialized security expertise clarify access policies through an LLM conversation and generate credible, repeatable Postman security tests.** The skill guides them through authorization intent and safe fixtures, while the existing validators and generator enforce deterministic rules and produce understandable Postman Collections and transparent results.
+
+The Security Test Catalog provides reusable knowledge, the Security Profile records explicitly reviewed application context, and the generator and CLI turn a supported subset into repeatable checks. A beginner-friendly workflow is the default; manual configuration remains available for experts.
+
 
 The value of this project is not simply generating a large number of security tests.
 

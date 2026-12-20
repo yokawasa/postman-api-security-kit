@@ -1,0 +1,23 @@
+flowchart TB
+  subgraph F["Security frameworks and guidelines (versioned)"]
+    OW["OWASP API Top 10 / ASVS / WSTG"]
+    NI["NIST"]
+    PCI["PCI DSS"]
+    CUSTOM["Custom"]
+  end
+  REG["Framework registry<br/>versions and control identifiers"]
+  MAP["Framework-to-test mappings<br/>many-to-many + evidence scope"]
+  CAT["Security Test Catalog<br/>stable framework-neutral IDs"]
+  OAS["OpenAPI + reviewed Security Profile<br/>+ fixture references"]
+  PLAN["Applicability planner"]
+  GEN["Deterministic Postman generator"]
+  RUN["Postman CLI / CI"]
+  RESULTS["Execution observations<br/>and honest coverage"]
+  F --> REG --> MAP
+  MAP <--> CAT
+  CAT --> PLAN
+  OAS --> PLAN
+  PLAN --> GEN --> RUN --> RESULTS
+  MAP --> RESULTS
+  classDef key fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
+  class CAT key
