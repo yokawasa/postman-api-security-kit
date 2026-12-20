@@ -18,6 +18,81 @@ The project focuses on API-specific security issues that general-purpose WAFs an
 
 The project is not merely a "tool that generates a Postman Collection from OpenAPI." It builds a **security test generation platform centered on an API Security Test Catalog**.
 
+### 1.2 Primary Users and Product Promise
+
+**Primary audience (A): API developers without specialized API authorization or security-testing expertise.** They know their own API's purpose and data relationships, but should not be required to understand BOLA, BOPLA, BFLA, security taxonomy, or the full Security Profile schema before getting value from the toolkit.
+
+**Secondary audience (B): security engineers and advanced API practitioners.** Preserve direct access to declarative Security Profiles, test definitions, review controls, and detailed evidence; do not make the guided experience mandatory.
+
+**Product promise:** An API developer should be able to supply an OpenAPI specification, answer a *small set of plain-language, API-specific questions*, provide safe test fixtures, and obtain useful, reviewable Postman security tests that can be rerun in CI/CD. The system should explain which risks each generated test checks, what it could not check, and why.
+
+The goal is **guided automation**, not a claim that OpenAPI alone contains enough information to prove authorization behavior. Complete automatic inference of ownership, tenants, permissions, and business intent is not a valid assumption.
+
+### 1.3 Intended Developer Experience
+
+```text
+OpenAPI specification
+         |
+         v
+Identify likely security test targets using the catalog
+         |
+         v
+Present candidates in language an API developer understands
+         |
+         v
+Ask only for missing facts:
+  Who can read or change this object?
+  Can another user or tenant access it?
+  Which test identities and disposable objects are available?
+  Which properties and state transitions are protected?
+         |
+         v
+Build a reviewable Security Profile automatically
+         |
+         v
+Verify test-target authorization and fixture prerequisites
+         |
+         v
+Generate Postman Collection + runtime variable template
+         |
+         v
+Run locally or in CI/CD; explain results and untested risks
+```
+
+Example interaction for `GET /orders/{orderId}`:
+
+1. The tool identifies an object-authorization *candidate*, not a confirmed vulnerability.
+2. It asks whether an order can be read by its owner, any authenticated user, users in the same tenant, or administrators, and supports exceptions or custom rules.
+3. It asks for valid owner and non-owner test identities and an isolated order fixture, without requesting credentials in source-controlled files.
+4. It shows the inferred access rules for review, then generates a Security Profile and a supported Postman test once required information is confirmed.
+5. It explains both the test's expected behavior and its limits, including why an unavailable scenario was blocked.
+
+**Security Profile is primarily a generated and maintained internal artifact for beginners, not a YAML form they must author by hand.** Advanced users can still inspect and edit it directly. The guided flow must not hide or bypass policy review.
+
+### 1.4 Product Principles
+
+- **Progressive disclosure:** ask only questions relevant to the selected API operations and attack patterns. Keep the first experience short; expose advanced settings only when needed.
+- **Understandable questions:** describe intended users, objects, permissions, and allowed workflows before introducing OWASP labels or security abbreviations.
+- **Evidence over guesses:** distinguish OpenAPI structural evidence, tool suggestions, operator-confirmed rules, and verified runtime behavior. Never silently turn a guess into an authorization rule.
+- **Safe by default:** require explicit authorization to test the target, isolated fixtures, and review of state-changing tests. Keep secrets and real resource IDs outside version-controlled profiles.
+- **No misleading success:** do not confuse a generated Collection with an executed test, a passing assertion with absence of vulnerabilities, or catalog size with tested coverage.
+- **Useful partial output:** generate only independently supported, sufficiently reviewed test cases; report `blocked`, `unbound`, and `unsupported` cases with clear next actions.
+- **Postman-first integration:** output editable, understandable Postman Collections for shared review and repeatable CI/CD execution, rather than opaque findings.
+
+### 1.5 Current State vs. Intended Experience
+
+| Capability | Current implementation | Direction |
+| --- | --- | --- |
+| OpenAPI structural analysis | Offline candidate inference is available | Present findings as developer-friendly questions |
+| Security knowledge | 54 declarative catalog cases | Expand executable attack patterns based on utility and evidence |
+| Security Profile | Skeleton generation, validation, review gates | Guided, incremental completion without hand-editing YAML |
+| Authorization interpretation | Requires operator-supplied rules and fixtures | Ask for intended behavior; never invent authorization intent |
+| Postman generation | One supported BOLA read scenario (`AUTHZ-OBJ-001`) | Expand BOLA, BOPLA, BFLA, tenant and business-logic templates |
+| Execution and reporting | Postman CLI and local CI demonstration; basic aggregate results | Actionable per-test feedback and honest coverage accounting |
+| Onboarding | Written guide and intentionally vulnerable local demo | Guided first-run workflow requiring minimal security knowledge |
+
+**The guided experience is a product direction, not a claim about a feature already implemented.** A developer currently needs to review the Security Profile and its safety prerequisites; the catalog's 54 entries do not mean 54 runnable security tests.
+
 ---
 
 ## 2. Core Concept
@@ -702,6 +777,56 @@ Initial implementation complete
 
 ---
 
+# Next Product Priorities: Guided Security Test Creation
+
+The next development priorities are ordered by **developer usability and trustworthy test value**, not by maximizing the number of catalog entries or generator templates.
+
+## Priority 1 — Guided Security Profile Completion
+
+- Turn OpenAPI candidate operations into short, clear questions about ownership, roles, tenant boundaries, protected properties, and permitted actions.
+- Ask only for facts not reliably represented in OpenAPI; provide plain-language answer choices and an explicit "unknown / requires review" option.
+- Generate and update a valid Security Profile from the answers, including source/evidence and review status. Do not overwrite a previously confirmed human decision silently.
+- Keep a review screen or equivalent machine-readable summary so developers can verify intended authorization before generating tests.
+- Keep advanced YAML editing as a supported path for security specialists.
+
+**Acceptance criteria:** A developer unfamiliar with BOLA terminology can complete the local cross-user read scenario without manually writing Security Profile YAML; unanswered or contradictory access rules remain blocked.
+
+## Priority 2 — Fixture and Execution Setup
+
+- Guide users through choosing a permitted, isolated test target and creating or identifying owner, peer, tenant, and resource fixtures.
+- Keep access tokens and live resource identifiers in runtime secret or environment storage, not catalog records or source-controlled profiles.
+- Provide preflight checks for fixture availability and distinct identities, and explain missing prerequisites without executing unsafe tests.
+- Separate safe read-only test generation from mutating or destructive scenarios requiring explicit isolation and cleanup.
+
+**Acceptance criteria:** Missing or unverified prerequisites produce actionable feedback; unsafe or unapproved targets are never treated as ready merely to satisfy a demo.
+
+## Priority 3 — Broaden Executable Authorization Tests
+
+- Build on the working BOLA read scenario, prioritizing additional object-authorization operations, property authorization (BOPLA), function authorization (BFLA), and tenant isolation.
+- Add business-flow and state-transition tests only where their expected behavior, fixtures, side effects, and cleanup can be reviewed.
+- Make generated requests and assertions traceable to their catalog test IDs, expected policy, and evidence; avoid generic status-only checks.
+
+**Acceptance criteria:** Each newly supported case has a safe fixture example, positive and negative assertions where appropriate, an intentionally vulnerable demonstration, and CI checks that a known flaw is detected.
+
+## Priority 4 — Developer-Facing Reporting and Onboarding
+
+- Explain what was identified, generated, executed, passed, failed, or could not be tested, using language accessible to general API developers.
+- Link failed checks to the relevant endpoint, intended authorization rule, test fixture, and recommended investigation; do not infer a full vulnerability diagnosis from HTTP status alone.
+- Extend Getting Started and the User Guide alongside product changes, including the Japanese guide where applicable.
+- Evaluate usability with developers who have limited security-testing experience; record where questions, terminology, or fixture setup caused confusion.
+
+**Acceptance criteria:** A new developer can complete a documented end-to-end example and understand both a detected BOLA flaw and the untested parts of the API without specialist assistance.
+
+## Explicit Non-Goals
+
+- Generating all 54 catalog entries as executable tests without sufficient context.
+- Treating OpenAPI security declarations as proof of real access-control enforcement.
+- Inventing ownership, permissions, or business-flow rules with no operator confirmation.
+- Turning an unreviewed test or an unauthenticated `401` into a passing BOLA result.
+- Claiming OWASP compliance, zero vulnerabilities, or comprehensive coverage from a small set of passing tests.
+
+---
+
 # Future Candidates
 
 After the initial implementation is complete, evaluate the Catalog and Generator against real APIs or intentionally vulnerable APIs.
@@ -731,6 +856,11 @@ Possible future extensions include:
 ---
 
 # Core Idea of the Project
+
+**Enable developers who are not security specialists to create credible, repeatable API security tests by supplying an OpenAPI document and answering a few focused questions.** The tool guides them through authorization intent and safe fixtures, then produces understandable Postman Collections and transparent results.
+
+The Security Test Catalog provides reusable knowledge, the Security Profile records explicitly reviewed application context, and the generator and CLI turn a supported subset into repeatable checks. A beginner-friendly workflow is the default; manual configuration remains available for experts.
+
 
 The value of this project is not simply generating a large number of security tests.
 
