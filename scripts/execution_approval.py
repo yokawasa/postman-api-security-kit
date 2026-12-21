@@ -229,7 +229,7 @@ def validate_request(request: dict) -> None:
         raise ApprovalError("Invalid approval nonce")
     start = _parse_utc(request["issued_at"])
     end = _parse_utc(request["expires_at"])
-    if end <= start or end - start > timedelta(days=1):
+    if end <= start or end - start > timedelta(minutes=30):
         raise ApprovalError("Invalid approval validity interval")
 
 
