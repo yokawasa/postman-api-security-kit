@@ -8,8 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from plan_applicability import parse_yaml
 from generate_postman import generate
-from security_profile import refine
-from execution_approval import build_request, ApprovalError
+from security_profile import refine, ProfileError
 
 
 class CrossTenantReadTests(unittest.TestCase):
@@ -52,13 +51,8 @@ class CrossTenantReadTests(unittest.TestCase):
     def test_same_tenant_foreign_actor_is_invalid(self):
         p = self.ready()
         p["actors"]["foreign_tenant_user"]["tenant"] = "tenant_a"
-        result = generate(self.spec, p, ROOT)
-        self.assertEqual(0, result["coverage-manifest.json"]["generated_scenarios"])
-        binding = next(
-            r for r in result["coverage-manifest.json"]["outcomes"]
-            if r["test_id"] == "AUTHZ-TENANT-001"
-        )
-        self.assertIn(binding["status"], ("blocked", "unsupported"))
+        with self.assertRaisesRegex(ProfileError, "cross-tenant"):
+            generate(self.spec, p, ROOT)
 
 
 if __name__ == "__main__":
