@@ -190,7 +190,7 @@ class SignedApprovalTests(unittest.TestCase):
         with patch("run_security_tests.subprocess.run", side_effect=fake_cli) as cli:
             status, report = execute(self.package, self.root / "signed-results",
                                      approval=signed, trusted_public_key=public,
-                                     reviewed_profile=self.profile)
+                                     reviewed_profile=self.profile, spec=self.spec)
             self.assertEqual(1, cli.call_count)
         self.assertEqual(0, status)
         self.assertEqual("passed", report["execution_status"])

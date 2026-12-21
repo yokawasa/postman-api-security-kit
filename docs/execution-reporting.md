@@ -8,7 +8,8 @@ The runner now **refuses real-target execution by default**. Set up the required
 
 ```bash
 python scripts/execution_approval.py request --package /tmp/my-security-tests \
-  --profile /tmp/reviewed-security-profile.yaml --output /tmp/approval-request.json
+  --profile /tmp/reviewed-security-profile.yaml \
+  --spec your-openapi.yaml --output /tmp/approval-request.json
 ```
 
 A human operator must review the **exact** Postman Collection, Security Profile, target origin, fixture isolation and approved actions. Generate a signing key **only in the isolated operator environment**, for example with OpenSSL:
@@ -20,7 +21,7 @@ openssl pkey -in /secure/operator-private.pem -pubout -out /protected/operator-p
 
 The example paths represent **different protected machines or permission domains**, not accessible paths in the agent's workspace. Deliver only the public key to the trusted executor. Signing keys must never be generated or used by an agent.
 
- In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
+In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
 
 ```bash
 python scripts/execution_approval.py sign --request /tmp/approval-request.json \
@@ -34,12 +35,13 @@ The private key must **never** be placed in the repository, agent workspace, con
 python scripts/run_security_tests.py \
   --package /tmp/my-security-tests \
   --profile /tmp/reviewed-security-profile.yaml \
+  --spec your-openapi.yaml \
   --approval /tmp/signed-approval.json \
   --trusted-public-key /protected/operator-public.pem \
   --output /tmp/my-security-results
 ```
 
-The signature binds the exact bytes of the **reviewed Security Profile**, Collection, populated environment and generation manifest to the approved target origin, GET-only operation class, fixture scope and expiration. Any change invalidates the approval. An expired or forged approval blocks the Postman launch.
+The approval request refuses blocked profiles, includes a human-readable method/path and assertion-count summary (not raw script text), and should be reviewed alongside the actual Collection before signing. The signature binds the exact bytes of the **reviewed OpenAPI and Security Profile**, Collection, populated environment and generation manifest to the approved target origin, GET-only operation class, fixture scope and expiration (10 minutes by default, up to 30 minutes). A nonce is present but **is not single-use**: replays remain possible during the validity window unless an independent executor implements a protected nonce register. Any change invalidates the approval. An expired or forged approval blocks the Postman launch.
 
 **Critical limitation:** signature verification is enforced **inside this runner**, not at the network layer. An agent with unrestricted shell access can invoke `postman` directly, choose its own trusted public key, or otherwise bypass the runner. Merely passing `--trusted-public-key` from an agent-controlled shell is **not independent human approval**. For real targets, run the verifier and Postman CLI in a separately permissioned execution service or CI worker where the agent **cannot control the trusted key or bypass the verifier**. This implementation establishes a signed artifact format and runner check; a fully isolated executor, replay protection and identity-bound approval issuance remain integration work. Do not claim it protects against a fully compromised execution environment.
 
@@ -104,7 +106,7 @@ The reporting and CI foundation is in place; only AUTHZ-OBJ-001 has a rendering 
 
 ## Current validation boundaries
 
-The runner verifies signatures and exact package hashes for its signed-approval mode. An operator check remains necessary: signature validation cannot establish authorization authenticity if the private key or trusted verifier is accessible to the agent, nor can the runner prevent direct CLI invocation outside a protected executor.
+The runner verifies signatures, reviewed profile readiness and exact package hashes for its signed-approval mode; it stages approved packages into private temporary files before executing. An operator check remains necessary: signature validation cannot establish authorization authenticity if the private key or trusted verifier is accessible to the agent, nor can the runner prevent direct CLI invocation outside a protected executor.
 
 Runtime environment requirements currently belong to the single BOLA template. Before adding templates, move their requirements into a versioned manifest contract and validate request counts and per-scenario assertion evidence. The current runner checks scenario counts but cannot prove that every expected assertion ran; even an all-pass report is limited to emitted assertions.
 

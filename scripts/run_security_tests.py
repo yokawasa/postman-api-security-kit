@@ -10,12 +10,13 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import shutil
+import tempfile
 from pathlib import Path
 import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from execution_approval import ApprovalError, canonical_origin, verify
 import xml.etree.ElementTree as ET
 
 
@@ -138,23 +139,29 @@ def _check_execution_approval(package: Path, collection: dict, *,
                               demo_local: bool = False,
                               approval: Path | None = None,
                               trusted_public_key: Path | None = None,
-                              reviewed_profile: Path | None = None) -> None:
+                              reviewed_profile: Path | None = None,
+                              spec: Path | None = None) -> None:
     """Block network execution until an explicit approved mode is selected."""
     if demo_local:
-        if approval is not None or trusted_public_key is not None or reviewed_profile is not None:
+        if approval is not None or trusted_public_key is not None or reviewed_profile is not None or spec is not None:
             raise ExecutionError("Demo mode cannot be combined with remote approval")
         _verify_demo_only(package, collection)
         return
-    if approval is None or trusted_public_key is None or reviewed_profile is None:
+    if approval is None or trusted_public_key is None or reviewed_profile is None or spec is None:
         raise ExecutionError(
             "Independent execution approval required: supply --approval and "
             "--trusted-public-key, or --demo-local for synthetic loopback only"
         )
     try:
+        # Keep synthetic demo and --help usable without cryptography installed.
+        from execution_approval import ApprovalError, verify
         signed = json.loads(approval.read_text(encoding="utf-8"))
-        approval_request = verify(package, reviewed_profile, signed, trusted_public_key.read_bytes())
+        approval_request = verify(package, reviewed_profile, spec, signed,
+                                  trusted_public_key.read_bytes())
         _assert_scoped_requests(collection, approval_request["allowed_methods"])
-    except (ApprovalError, OSError, json.JSONDecodeError) as exc:
+    except (OSError, json.JSONDecodeError, ImportError) as exc:
+        raise ExecutionError("Signing dependency or approval input unavailable") from exc
+    except ApprovalError as exc:
         raise ExecutionError("Signed execution approval missing, invalid, expired or mismatched") from exc
 
 
@@ -219,39 +226,43 @@ def execute(package: Path, output: Path, postman: str = "postman",
             timeout: int = 120, *, demo_local: bool = False,
             approval: Path | None = None,
             trusted_public_key: Path | None = None,
-            reviewed_profile: Path | None = None) -> tuple[int, dict]:
+            reviewed_profile: Path | None = None,
+            spec: Path | None = None) -> tuple[int, dict]:
     manifest, collection = inspect_package(package)
-    _check_execution_approval(package, collection, demo_local=demo_local,
-                              approval=approval, trusted_public_key=trusted_public_key,
-                              reviewed_profile=reviewed_profile)
     if output.exists():
         raise ExecutionError(f"Output exists: {output}")
-    output.mkdir(parents=True, mode=0o700)
-    junit = output / "postman-junit.xml"
-    command = [postman, "collection", "run", str((package / "security.collection.json").resolve()),
-               "-e", str((package / "security.environment.json").resolve()),
-               "--no-report-events", "--ignore-redirects", "-r", "junit",
-               "--reporter-junit-export", str(junit.resolve())]
-    cli_code = -1
-    failure = None
-    try:
-        result = subprocess.run(command, capture_output=True, timeout=timeout, check=False)
-        cli_code = result.returncode
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        failure = f"Postman CLI failed to launch or finish: {type(exc).__name__}"
-    assertions = None
-    try:
-        assertions = summarize_junit(junit)
-    except ExecutionError as exc:
-        failure = "; ".join(filter(None, (failure, str(exc))))
-    report = summary(manifest, cli_code, assertions, failure)
-    # Do not include run stdout/stderr, response bodies, headers, tokens or JUnit
-    # failure messages in the machine-readable aggregate report.
-    (output / "security-execution.json").write_text(
-        json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    status = 0 if report["execution_status"] == "passed" else 1
-    return status, report
-
+    # Use a private immutable-for-the-run snapshot instead of executing files
+    # in an agent-writable directory after checking their hashes.
+    with tempfile.TemporaryDirectory(prefix="api-security-approved-") as scratch:
+        stage = Path(scratch)
+        for filename in ("security.collection.json", "security.environment.json", "coverage-manifest.json"):
+            shutil.copyfile(package / filename, stage / filename)
+        checked_manifest, checked_collection = inspect_package(stage)
+        _check_execution_approval(stage, checked_collection, demo_local=demo_local,
+                                  approval=approval, trusted_public_key=trusted_public_key,
+                                  reviewed_profile=reviewed_profile, spec=spec)
+        output.mkdir(parents=True, mode=0o700)
+        junit = output / "postman-junit.xml"
+        command = [postman, "collection", "run", str(stage / "security.collection.json"),
+                   "-e", str(stage / "security.environment.json"),
+                   "--no-report-events", "--ignore-redirects", "-r", "junit",
+                   "--reporter-junit-export", str(junit.resolve())]
+        cli_code = -1
+        failure = None
+        try:
+            result = subprocess.run(command, capture_output=True, timeout=timeout, check=False)
+            cli_code = result.returncode
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            failure = f"Postman CLI failed to launch or finish: {type(exc).__name__}"
+        assertions = None
+        try:
+            assertions = summarize_junit(junit)
+        except ExecutionError as exc:
+            failure = "; ".join(filter(None, (failure, str(exc))))
+        report = summary(checked_manifest, cli_code, assertions, failure)
+        (output / "security-execution.json").write_text(
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return (0 if report["execution_status"] == "passed" else 1), report
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Execute generated security tests with Postman CLI")
@@ -263,6 +274,7 @@ def main(argv=None) -> int:
     parser.add_argument("--approval", type=Path, help="Operator-signed target/package approval")
     parser.add_argument("--trusted-public-key", type=Path, help="Trusted verifier key from an isolated executor")
     parser.add_argument("--profile", type=Path, help="Exact human-reviewed Security Profile")
+    parser.add_argument("--spec", type=Path, help="Exact reviewed OpenAPI specification")
     args = parser.parse_args(argv)
     try:
         if args.timeout < 1 or args.timeout > 3600:
@@ -270,7 +282,7 @@ def main(argv=None) -> int:
         code, report = execute(args.package, args.output, args.postman, args.timeout,
                                demo_local=args.demo_local, approval=args.approval,
                                trusted_public_key=args.trusted_public_key,
-                               reviewed_profile=args.profile)
+                               reviewed_profile=args.profile, spec=args.spec)
         counts = report["executed_assertions"]
         count_text = f"{counts['passed']}/{counts['total']} assertions" if counts else "no usable assertion report"
         print(f"Execution: {report['execution_status']} ({count_text}); "
