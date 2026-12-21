@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>postman-api-security-kit | プロジェクト紹介・構想資料</title>
+<style>
+:root{--navy:#111d31;--ink:#1b293f;--muted:#65748a;--orange:#f36b39;--orange2:#ffb692;--sky:#eaf5ff;--bg:#f4f7fb;--line:#dce5ef;--green:#15936f;--mint:#e8f8f2;--violet:#7460c3;--sand:#fff5e9;--white:#fff;--shadow:0 20px 60px rgba(20,41,77,.08)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 "Noto Sans CJK JP","Noto Sans JP","Hiragino Kaku Gothic ProN",Meiryo,sans-serif;letter-spacing:.015em}a{color:#2064a2;text-decoration:none}a:hover{text-decoration:underline}strong{font-weight:750}small{font-size:.82em}.layout{max-width:1180px;margin:auto;display:grid;grid-template-columns:214px minmax(0,1fr);gap:30px;padding:28px 26px 90px}.side{position:sticky;top:22px;align-self:start}.sidebrand{font-weight:850;font-size:17px;color:var(--navy);line-height:1.3;margin:0 0 20px}.sidebrand span{display:block;font-size:10px;letter-spacing:.14em;color:var(--orange);margin-bottom:6px}.nav{background:white;border:1px solid var(--line);padding:18px 13px;border-radius:16px;box-shadow:var(--shadow)}.nav a{display:block;border-radius:8px;padding:9px 10px;font-size:12px;color:#54657a;font-weight:650}.nav a:hover{background:#f5f8fd;color:var(--navy);text-decoration:none}.side-meta{font-size:11px;color:#8090a2;padding:19px 10px 0;line-height:1.8}.side-meta b{color:#61748c}.page{min-width:0}.hero{background:linear-gradient(135deg,#101b2d 0%,#172743 64%,#283b50 100%);border-radius:25px;padding:56px 58px 48px;position:relative;overflow:hidden;color:#fff;box-shadow:0 22px 55px rgba(19,31,51,.18)}.hero:before{content:"";position:absolute;right:-125px;top:-145px;width:445px;height:445px;border-radius:50%;border:80px solid rgba(243,107,57,.18)}.hero:after{content:"";position:absolute;right:110px;bottom:-200px;width:350px;height:350px;border-radius:50%;background:rgba(75,130,184,.12)}.hero>*{position:relative;z-index:1}.eyebrow{font-size:11px;letter-spacing:.22em;font-weight:800;color:var(--orange2);text-transform:uppercase}.hero h1{font-size:clamp(35px,5.1vw,61px);letter-spacing:-.045em;line-height:1.25;margin:25px 0 22px}.hero h1 em{font-style:normal;color:#ff8b59}.hero .lead{font-size:18px;line-height:1.88;font-weight:550;max-width:720px;color:#e4ecf6}.hero .hero-bottom{display:flex;gap:12px;flex-wrap:wrap;margin-top:37px}.pill{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);padding:8px 13px;border-radius:30px;font-size:11px;font-weight:750;color:#eef5fd}.hero-notice{border-top:1px solid rgba(255,255,255,.16);margin-top:38px;padding-top:16px;font-size:11px;color:#b6c4d4}.section{background:white;border:1px solid var(--line);box-shadow:var(--shadow);border-radius:21px;padding:40px 44px;margin-top:24px;break-inside:avoid-page}.section[id]{scroll-margin-top:22px}.secnum{color:var(--orange);font-size:11px;font-weight:900;letter-spacing:.2em}.section h2{font-size:29px;letter-spacing:-.035em;line-height:1.35;margin:9px 0 14px;color:#15253b}.section .intro{font-size:14px;color:#65758a;margin:0 0 26px;max-width:850px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.feature{background:#f8fafd;border:1px solid #e4eaf2;border-radius:14px;padding:19px}.feature h3{font-size:16px;margin:7px 0 9px;line-height:1.5}.feature p{font-size:12px;line-height:1.8;color:#62738a;margin:0}.feature .icon{font-size:11px;font-weight:900;letter-spacing:.13em;color:var(--orange)}.feature.primary{background:#fff8f3;border-color:#ffd8c3}.quote{padding:29px 31px;border-radius:15px;background:#fff5ef;border-left:5px solid var(--orange);margin:24px 0 16px}.quote .large{font-size:22px;line-height:1.65;font-weight:800;letter-spacing:-.025em;color:#203047}.quote .sub{color:#86695d;font-size:12px;margin:10px 0 0}.meta{font-size:11px;color:#8795a7}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0}.stat{background:#f8fafc;border:1px solid #e5eaf1;border-radius:13px;padding:23px;text-align:center}.stat strong{display:block;font:850 39px/1.2 Arial,sans-serif;letter-spacing:-.05em;color:#17253c}.stat em{font-size:11px;font-style:normal;color:#67788c;font-weight:750}.stat.orange strong{color:var(--orange)}.tag{display:inline-block;white-space:nowrap;font-size:10px;font-weight:850;border-radius:30px;padding:4px 10px;background:#edf4fc;color:#355a89}.tag.done{background:#e3f6ee;color:#147e5e}.tag.wip{background:#fff2dc;color:#aa701c}.tag.plan{background:#eeeafd;color:#6553a6}.statuslist{display:grid;gap:12px}.statusrow{display:grid;grid-template-columns:180px 1fr auto;align-items:center;gap:14px;padding:14px 17px;border:1px solid #e6ecf3;border-radius:12px;font-size:13px}.statusrow span:first-child{font-weight:750}.statusrow .desc{font-size:11px;color:#718095}.diagram-wrap{background:#fbfdff;border:1px solid #dbe5ee;border-radius:18px;padding:20px 15px;overflow:auto}.diagram-heading{font-size:13px;font-weight:800;color:#415674;margin:2px 6px 10px}.diagram-note{margin:10px 5px 2px;color:#77879c;font-size:11px;line-height:1.7}.svgbox{display:block;width:100%;height:auto;min-width:650px}.svgbox text{font-family:"Noto Sans CJK JP",Meiryo,sans-serif}.diagram-leg{display:flex;gap:18px;flex-wrap:wrap;margin:15px 6px 0;color:#687c93;font-size:11px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}.boxcopy{border-radius:14px;background:#12213a;color:white;padding:24px 28px;margin:22px 0;position:relative}.boxcopy .caption{font-size:10px;letter-spacing:.14em;color:#ffbd9f;font-weight:800}.boxcopy p{line-height:1.9;margin:10px 0 5px;font-size:15px}.boxcopy button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.09);color:white;border-radius:9px;padding:8px 13px;font-size:11px;cursor:pointer;margin-top:9px}.boxcopy button:hover{background:rgba(255,255,255,.2)}.scene{display:grid;grid-template-columns:1fr 36px 1fr 36px 1fr;gap:7px;align-items:stretch;margin:25px 0}.scene .unit{border-radius:13px;border:1px solid #e0e8f1;background:#f8fbff;padding:20px 12px;min-height:147px;text-align:center}.scene .unit strong{display:block;margin:6px 0 9px;font-size:14px}.scene .unit p{font-size:11px;color:#6b7e95;line-height:1.65;margin:0}.scene .arrow{display:flex;justify-content:center;align-items:center;color:#f36b39;font-size:29px;font-weight:800}.scene .unit:nth-of-type(5){border-color:#f9ceb8;background:#fff7f1}.example{background:#102138;border-radius:15px;color:#e7eef6;padding:25px 26px;font:13px/1.8 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:20px 0}.example .comment{color:#8aa7bf}.example .good{color:#71e0b2}.example .bad{color:#ffa784}.timeline{margin:22px 0 0;display:grid;gap:13px}.phase{display:grid;grid-template-columns:95px 1fr;gap:17px}.phase .number{color:var(--orange);font-weight:900;font:850 22px/1.3 Arial,sans-serif;padding-top:14px}.phase .detail{padding:14px 19px;background:#f8fafc;border:1px solid #e7ecf2;border-radius:12px}.phase h3{margin:0;font-size:15px}.phase p{margin:7px 0 0;font-size:12px;color:#718296;line-height:1.8}.notice{background:#f7f9fc;border:1px solid #e1e7f0;border-left:4px solid #8a9cae;border-radius:11px;padding:20px 22px;font-size:12px;color:#536780;line-height:1.9}.foot{padding:25px 12px 8px;text-align:center;font-size:11px;color:#8492a5}.sources{font-size:12px;line-height:2.2}.sources a{overflow-wrap:anywhere}.sources p{margin:5px 0}.highlight{color:var(--orange);font-weight:850}.right{float:right}.sep{height:1px;background:var(--line);margin:24px 0}.subhead{font-size:17px;margin:28px 0 11px}.special{color:#c7532a;font-weight:800}.printbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.printbar button{cursor:pointer;border:1px solid #d7e2ee;border-radius:10px;background:white;padding:10px 15px;color:#30465d;font-weight:750}.printbar button:hover{background:#f2f6fc}
+@media(max-width:940px){.layout{grid-template-columns:1fr;gap:0;padding:12px 12px 50px}.side{position:static;display:none}.hero{border-radius:18px;padding:42px 28px}.section{padding:30px 24px;border-radius:16px}.statusrow{grid-template-columns:1fr auto}.statusrow .desc{grid-column:1/-1;grid-row:2}.scene{grid-template-columns:1fr;gap:7px}.scene .arrow{transform:rotate(90deg);height:30px}.two,.three{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat{padding:17px 5px}.stat strong{font-size:29px}.svgbox{min-width:620px}}
+@media print{@page{size:A4;margin:12mm 12mm 14mm}html,body{background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-size:11px}.layout{display:block;max-width:none;padding:0}.side,.printbar,button{display:none!important}.hero{box-shadow:none;border-radius:0;padding:32px 31px;margin-bottom:14px;min-height:210px}.hero h1{font-size:34px}.hero .lead{font-size:14px}.hero-bottom{margin-top:16px!important}.hero-notice{margin-top:18px}.section{box-shadow:none;border-color:#dfe6ec;margin-top:14px;padding:23px 25px;break-inside:auto;page-break-inside:auto}.section h2{font-size:21px}.section .intro{font-size:11px}.quote .large{font-size:16px}.svgbox{min-width:0}.diagram-wrap{padding:9px}.diagram-note{font-size:9px}.feature{padding:13px}.feature p,.phase p{font-size:10px}.feature h3{font-size:12px}.statusrow{font-size:10px}.stats .stat strong{font-size:27px}.stat{padding:13px}.scene{grid-template-columns:1fr 23px 1fr 23px 1fr}.scene .unit{min-height:110px}.scene .arrow{transform:none}.foot{font-size:8px}h2,h3,.diagram-wrap,.quote,.stats,.scene,.two,.three{break-inside:avoid-page}.break-before{break-before:page}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="side">
+ <div class="sidebrand"><span>PROJECT OVERVIEW / 2026.12</span>postman-api-security-kit</div>
+ <nav class="nav" aria-label="ページ内ナビゲーション">
+ <a href="#vision">01　目指す価値</a><a href="#problem">02　なぜ必要か</a><a href="#capability">03　今できること</a><a href="#flow">04　構成図：利用者体験</a><a href="#knowledge">05　構成図：知識基盤</a><a href="#bola">06　テストの具体例</a><a href="#advantage">07　強み・先進性</a><a href="#roadmap">08　発展性・ロードマップ</a><a href="#boundaries">09　誤解してはいけない点</a><a href="#refs">資料・参照先</a>
+ </nav>
+ <div class="side-meta"><b>想定読者</b><br>開発チーム／セキュリティ担当／技術責任者／OSS関係者<br><br><b>版</b><br>2026年12月21日時点の共有用概要</div>
+</aside>
+<main class="page">
+<header class="hero">
+ <div class="eyebrow">OPEN SOURCE • API SECURITY • AGENT SKILLS</div>
+ <h1>APIセキュリティを、<br><em>専門家だけの仕事にしない。</em></h1>
+ <p class="lead">OpenAPIとAIエージェントを入口に、API開発者が認可ルールを確かめ、実行可能なPostmanセキュリティテストへつなげるOSS。</p>
+ <div class="hero-bottom"><span class="pill">OpenAPI → Security Profile</span><span class="pill">Claude Code / Codex</span><span class="pill">Postman Collection / CLI</span><span class="pill">Authorization & Business Logic</span></div>
+ <div class="hero-notice">postman-api-security-kit ｜ 個人主導の独立OSS／Postman公式製品ではありません ｜ 2026.12.21 時点</div>
+</header>
+
+<section id="vision" class="section">
+ <div class="secnum">01 / PRODUCT VISION</div><h2>目指す価値と、プロジェクトの紹介文</h2>
+ <p class="intro">APIの安全性を継続的に確かめる仕組みを、セキュリティ専任者だけでなく、普段APIを実装する開発者の手元に届けます。</p>
+ <div class="boxcopy" id="prcopy"><div class="caption">PROJECT INTRODUCTION / 共有・紹介に使える文章</div>
+ <p id="promotion">「postman-api-security-kit」は、API開発者が自分のAPIの認可不備や業務ロジック上の問題を、Postmanで継続的に検証するためのオープンソースプロジェクトです。OpenAPIからテスト対象候補を見つけ、AIエージェントが不足する認可ルールを自然な質問で確認。確認済みのルールとテストデータをもとに、再利用可能なPostman Collectionの生成・実行・結果確認へつなげます。セキュリティテストの知識を共通のカタログとして管理し、開発者の使いやすさとテスト品質の両立を目指します。</p>
+ <button onclick="copyIntro()" type="button" aria-label="プロジェクト紹介文をコピー">紹介文をコピー</button></div>
+ <div class="quote"><div class="large">「OpenAPIを渡して、いくつかの質問に答える。<br>そこから、必要なAPI認可テストを作れる世界へ。」</div><div class="sub">※これは完成済み機能の説明ではなく、プロジェクトが目指す体験です。</div></div>
+ <div class="three"><div class="feature"><div class="icon">WHO</div><h3>主役はAPI開発者</h3><p>BOLAやBFLAといった用語を知らなくても、自分が作ったAPIの振る舞いを確認できるようにする。</p></div><div class="feature"><div class="icon">HOW</div><h3>自然言語 × 構造化された検証</h3><p>質問や説明はLLMが担当。認可条件の検証とテスト生成は、再現性のあるプログラムが担当。</p></div><div class="feature"><div class="icon">OUTPUT</div><h3>日常の開発に残るテスト</h3><p>単発の診断レポートで終わらせず、Postman Collectionとして共有・再実行・CI連携を目指す。</p></div></div>
+</section>
+
+<section id="problem" class="section">
+ <div class="secnum">02 / THE PROBLEM</div><h2>なぜ、API認可テストは難しいのか</h2>
+ <p class="intro">仕様にAPIの形が書いてあっても、「誰が、どのデータに、何をしてよいか」は別の情報です。ここに自動化の難しさがあります。</p>
+ <div class="two"><div class="feature"><div class="icon">OPENAPIで把握しやすいこと</div><h3>APIの構造</h3><p><strong>GET /orders/{orderId}</strong> のような操作、引数、応答形式、宣言された認証方式など。テスト候補を見つける手掛かりになります。</p></div><div class="feature primary"><div class="icon">OPENAPIだけでは決められないこと</div><h3>業務上の正しい権限</h3><p>注文を読めるのは所有者だけか。同じ組織の人も読めるのか。管理者は何を変更できるのか。これは開発者の確認が必要です。</p></div></div>
+ <div class="scene"><div class="unit"><span class="tag">仕様がある</span><strong>エンドポイント発見</strong><p>GET /orders/{orderId}<br>「注文を取得する」</p></div><div class="arrow">→</div><div class="unit"><span class="tag">人の判断が要る</span><strong>利用者ごとのルール</strong><p>所有者はOK<br>別ユーザーはNG？</p></div><div class="arrow">→</div><div class="unit"><span class="tag">正しく実装する</span><strong>観測可能なテスト</strong><p>所有者の成功と<br>他人の取得拒否を確認</p></div></div>
+ <div class="notice"><strong>ポイント：</strong>このOSSは、OpenAPIに書かれていない認可ルールを「自動的に知っている」とは主張しません。分からない点を明示し、確認できた条件だけをテストに使う方針です。</div>
+</section>
+
+<section id="capability" class="section">
+ <div class="secnum">03 / CURRENT CAPABILITIES</div><h2>現時点で何ができるのか</h2>
+ <p class="intro">2026年12月21日時点。<strong>mainに統合済みの機能</strong>と、<strong>PR #14で提案中の機能</strong>を区別しています。</p>
+ <div class="stats"><div class="stat"><strong>54</strong><em>セキュリティテスト定義</em></div><div class="stat orange"><strong>1</strong><em>Postman生成に対応したシナリオ</em></div><div class="stat"><strong>2</strong><em>BOLAシナリオのAPIリクエスト数</em></div></div>
+ <div class="statuslist">
+  <div class="statusrow"><span>OpenAPIの解析</span><span class="desc">API構造から認可テスト候補を抽出。適用可否には追加情報が必要</span><span class="tag done">実装済み</span></div>
+  <div class="statusrow"><span>Security Test Catalog</span><span class="desc">認可・認証・業務ロジック等の攻撃シナリオを構造化して管理</span><span class="tag done">54件を定義</span></div>
+  <div class="statusrow"><span>Agent Skill</span><span class="desc">Claude Code / Codex向け共通Skillと、質問・設定案の作成支援</span><span class="tag done">初期実装</span></div>
+  <div class="statusrow"><span>Security Profile</span><span class="desc">所有者、役割、認可条件、テストデータの設定・検証。未確認は停止</span><span class="tag done">実装済み</span></div>
+  <div class="statusrow"><span>Collectionの生成</span><span class="desc">BOLAの「所有者GET → 別ユーザーGET」1シナリオを生成</span><span class="tag done">限定対応</span></div>
+  <div class="statusrow"><span>テスト実行・結果集計</span><span class="desc">Postman CLIとGitHub Actions。検証項目の合否と実行できなかった理由を区別</span><span class="tag done">基本機能</span></div>
+  <div class="statusrow"><span>署名付き実行承認</span><span class="desc">対象・設定・期限・承認内容の照合、再利用抑止、実行前の検証</span><span class="tag wip">PR #14（未統合）</span></div>
+  <div class="statusrow"><span>一般API向けの対話→実行</span><span class="desc">質問から承認・テストデータ準備を経て実API用Collectionまで完結する体験</span><span class="tag plan">今後の実装</span></div>
+  <div class="statusrow"><span>両エージェントの実機評価</span><span class="desc">Claude CodeとCodexでの複数回・複数条件の動作評価</span><span class="tag plan">未実施</span></div>
+ </div>
+ <div class="notice" style="margin-top:20px"><strong>重要：</strong>54件は「テストが定義されている数」です。54件のPostmanテストが生成・実行できるという意味ではありません。BOLA対応も現在は読み取りの1シナリオに限られます。</div>
+</section>
+
+<section id="flow" class="section break-before">
+ <div class="secnum">04 / ARCHITECTURE 01</div><h2>全体構成：開発者からPostmanテストまで</h2>
+ <p class="intro">利用者との会話と、実行結果の正しさを担保する処理を分離します。実装済みの部品と、今後つなぐ部品を同じ図に示します。</p>
+ <div class="diagram-wrap"><div class="diagram-heading">DEVELOPER EXPERIENCE / AGENT + DETERMINISTIC CORE</div>
+ <svg class="svgbox" viewBox="0 0 930 590" role="img" aria-label="開発者がAIエージェントに依頼し、OpenAPIを解析、Security Profileを確認、Postman Collectionを生成、CIで実行する構成。Agent Skillの対話機能と共通の決定的プログラムを分離。">
+ <defs><marker id="ar1" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#7e91a8"/></marker><marker id="ar2" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#eb7545"/></marker></defs>
+ <rect x="17" y="17" width="420" height="545" rx="18" fill="#edf5fd" stroke="#c9dff3"/><rect x="449" y="17" width="465" height="545" rx="18" fill="#fff7f0" stroke="#f5d8c5"/>
+ <text x="37" y="44" font-size="16" font-weight="800" fill="#335c86">対話・意図の確認 ｜ Agent Skill</text><text x="469" y="44" font-size="16" font-weight="800" fill="#aa512d">検証・生成・実行 ｜ 共通基盤</text>
+ <rect x="132" y="69" width="188" height="55" rx="13" fill="#152943"/><text x="226" y="91" font-size="16" fill="white" font-weight="800" text-anchor="middle">API開発者</text><text x="226" y="111" font-size="11" fill="#c7d6e8" text-anchor="middle">自然な言葉で相談</text>
+ <line x1="226" y1="124" x2="226" y2="147" stroke="#7e91a8" stroke-width="2" marker-end="url(#ar1)"/>
+ <rect x="93" y="154" width="266" height="65" rx="13" fill="white" stroke="#c7d8e8"/><text x="226" y="181" font-size="15" font-weight="800" fill="#253d56" text-anchor="middle">Claude Code / Codex</text><text x="226" y="202" font-size="12" fill="#73869e" text-anchor="middle">共通の api-security-testing Skill</text>
+ <line x1="226" y1="219" x2="226" y2="244" stroke="#7e91a8" stroke-width="2" marker-end="url(#ar1)"/>
+ <rect x="67" y="251" width="318" height="89" rx="13" fill="#fff" stroke="#c9daec"/><text x="226" y="277" font-size="14" fill="#23456d" font-weight="800" text-anchor="middle">足りない認可ルールを質問</text><text x="226" y="299" font-size="12" fill="#526f8d" text-anchor="middle">所有者は誰？  他人も参照可能？</text><text x="226" y="318" font-size="11" fill="#758aa3" text-anchor="middle">分からないことは「未確認」のまま</text>
+ <line x1="226" y1="340" x2="226" y2="367" stroke="#7e91a8" stroke-width="2" marker-end="url(#ar1)"/>
+ <rect x="67" y="375" width="318" height="73" rx="13" fill="#fff" stroke="#c9daec"/><text x="226" y="403" font-size="14" fill="#23456d" font-weight="800" text-anchor="middle">Security Profile 案</text><text x="226" y="423" font-size="11" fill="#6e829a" text-anchor="middle">利用者が意図・テスト条件を確認</text>
+ <line x1="385" y1="410" x2="490" y2="410" stroke="#ec7949" stroke-width="2.5" marker-end="url(#ar2)"/>
+ <rect x="512" y="79" width="337" height="64" rx="12" fill="#fff" stroke="#f1cbb6"/><text x="681" y="105" text-anchor="middle" font-size="15" font-weight="800" fill="#4a4d57">OpenAPI + Test Catalog</text><text x="681" y="123" text-anchor="middle" font-size="11" fill="#8c746d">APIの形と既知のテスト手法</text>
+ <line x1="681" y1="143" x2="681" y2="176" stroke="#c59880" stroke-width="2" marker-end="url(#ar1)"/>
+ <rect x="512" y="182" width="337" height="72" rx="12" fill="#fff" stroke="#f1cbb6"/><text x="681" y="210" text-anchor="middle" font-size="15" font-weight="800" fill="#4a4d57">候補抽出・適用条件の検証</text><text x="681" y="229" text-anchor="middle" font-size="11" fill="#8c746d">CLIが条件不足を判断する</text>
+ <line x1="512" y1="217" x2="385" y2="292" stroke="#ec7949" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ar2)"/>
+ <line x1="681" y1="254" x2="681" y2="286" stroke="#c59880" stroke-width="2" marker-end="url(#ar1)"/>
+ <rect x="512" y="295" width="337" height="73" rx="12" fill="#fff" stroke="#f1cbb6"/><text x="681" y="324" text-anchor="middle" font-size="15" font-weight="800" fill="#4a4d57">確認済みProfileを検証</text><text x="681" y="344" text-anchor="middle" font-size="11" fill="#8c746d">仕様・安全条件を機械的に検査</text>
+ <line x1="681" y1="368" x2="681" y2="398" stroke="#c59880" stroke-width="2" marker-end="url(#ar1)"/>
+ <rect x="512" y="405" width="337" height="66" rx="12" fill="#fff" stroke="#f1cbb6"/><text x="681" y="432" text-anchor="middle" font-size="15" font-weight="800" fill="#4a4d57">Postman Collection生成</text><text x="681" y="451" text-anchor="middle" font-size="11" fill="#8c746d">決められたテストだけ出力</text>
+ <line x1="681" y1="471" x2="681" y2="493" stroke="#c59880" stroke-width="2" marker-end="url(#ar1)"/>
+ <rect x="512" y="500" width="337" height="46" rx="12" fill="#f36b39"/><text x="681" y="530" text-anchor="middle" font-size="15" font-weight="850" fill="white">Postman CLI / CI・結果集計</text>
+ <text x="34" y="529" font-size="12" font-weight="800" fill="#466384">LLMは会話と提案に集中</text><text x="34" y="547" font-size="10" fill="#8196ab">許可の判断をAI任せにしない</text>
+ </svg>
+ <div class="diagram-leg"><span><i class="dot" style="background:#75a6d7"></i>対話・案の作成</span><span><i class="dot" style="background:#f36b39"></i>規則に基づく検証・出力</span><span><i class="dot" style="background:#7b8ea5"></i>情報と確認の流れ</span></div>
+ <p class="diagram-note">構成図の出典：リポジトリの <code>docs/architecture.mmd</code> と <code>docs/architecture.md</code> を基に関係者向けに再構成。一般API向けのSkill経由の一気通貫フローは今後の完成目標です。</p>
+ </div>
+ <div class="two" style="margin-top:15px"><div class="feature"><div class="icon">LLMの得意分野</div><h3>意味の理解、質問、結果の説明</h3><p>専門用語を使わずに「誰がどのデータを読めるか」を確認する。未知のルールは、未知のまま残す。</p></div><div class="feature primary"><div class="icon">プログラムに任せる領域</div><h3>条件の検証、テストの生成、実行判定</h3><p>Security ProfileとTest Catalogに基づき、毎回同じ条件なら同じテストを生成する設計。LLMに自由な検証コードを書かせない。</p></div></div>
+</section>
+
+<section id="knowledge" class="section">
+ <div class="secnum">05 / ARCHITECTURE 02</div><h2>知識基盤：テストを増やしても設計がぶれない構造</h2>
+ <p class="intro">テスト項目を外部のガイドラインに直接結び付けず、共通のSecurity Test Catalogに集約します。将来、新しい基準や新しい実行方式が増えても、知識を再利用しやすい構成です。</p>
+ <div class="diagram-wrap"><div class="diagram-heading">SECURITY KNOWLEDGE / FRAMEWORK-NEUTRAL MODEL</div>
+ <svg class="svgbox" viewBox="0 0 930 445" role="img" aria-label="OWASP等のガイドラインと共通テストカタログを多対多の対応付けでつなぎ、OpenAPIとSecurity Profileを合わせてPostman Collectionに変換する構成図">
+ <defs><marker id="arrK" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#8b9db0"/></marker></defs>
+ <rect x="21" y="25" width="274" height="147" rx="16" fill="#eaf3fb" stroke="#caddec"/><text x="42" y="51" fill="#446d96" font-size="14" font-weight="850">参照する基準・指針</text>
+ <g fill="white" stroke="#cbdbea"><rect x="38" y="67" width="117" height="38" rx="9"/><rect x="162" y="67" width="117" height="38" rx="9"/><rect x="38" y="114" width="117" height="38" rx="9"/><rect x="162" y="114" width="117" height="38" rx="9"/></g>
+ <g text-anchor="middle" font-size="12" font-weight="800" fill="#355c81"><text x="96" y="91">OWASP</text><text x="221" y="91">ASVS / WSTG</text><text x="96" y="138">CWE</text><text x="221" y="138">追加の基準</text></g>
+ <rect x="356" y="58" width="226" height="83" rx="14" fill="#fff" stroke="#d6e1ec"/><text x="469" y="91" text-anchor="middle" font-size="15" font-weight="800" fill="#2a435e">対応付け</text><text x="469" y="115" text-anchor="middle" font-size="11" fill="#73869b">基準 ⇄ テストID の関係</text>
+ <line x1="295" y1="99" x2="349" y2="99" stroke="#8b9db0" stroke-width="2.5" marker-end="url(#arrK)"/>
+ <line x1="582" y1="99" x2="629" y2="99" stroke="#8b9db0" stroke-width="2.5" marker-end="url(#arrK)"/>
+ <rect x="636" y="40" width="267" height="121" rx="15" fill="#fff0e6" stroke="#ffba94" stroke-width="2"/><text x="769" y="71" font-size="16" text-anchor="middle" font-weight="900" fill="#ad4e2c">Security Test Catalog</text><text x="769" y="96" font-size="12" text-anchor="middle" fill="#815c50">攻撃パターン・前提条件・</text><text x="769" y="115" font-size="12" text-anchor="middle" fill="#815c50">期待結果・安全上の注意</text><rect x="723" y="124" width="93" height="23" rx="11" fill="#ffe0cc"/><text x="769" y="139" font-size="11" font-weight="800" text-anchor="middle" fill="#b6532c">54件を定義</text>
+ <line x1="769" y1="161" x2="769" y2="210" stroke="#8b9db0" stroke-width="2" marker-end="url(#arrK)"/>
+ <rect x="33" y="215" width="290" height="100" rx="15" fill="#f4f8fc" stroke="#d2e0ee"/><text x="178" y="245" text-anchor="middle" fill="#355b7f" font-size="16" font-weight="800">OpenAPI + Security Profile</text><text x="178" y="268" text-anchor="middle" font-size="12" fill="#71869a">APIの構造、所有関係、役割、</text><text x="178" y="288" text-anchor="middle" font-size="12" fill="#71869a">確認済みのアクセス条件</text>
+ <rect x="419" y="222" width="274" height="87" rx="15" fill="#fff" stroke="#d5e1ed"/><text x="556" y="251" text-anchor="middle" fill="#29445e" font-size="15" font-weight="800">適用対象の判定・テスト生成</text><text x="556" y="275" text-anchor="middle" fill="#7b8d9e" font-size="12">構造解析 → 条件確認 → 出力</text>
+ <line x1="323" y1="266" x2="412" y2="266" stroke="#8b9db0" stroke-width="2.5" marker-end="url(#arrK)"/>
+ <line x1="769" y1="211" x2="693" y2="241" stroke="#8b9db0" stroke-width="2" marker-end="url(#arrK)"/>
+ <line x1="556" y1="309" x2="556" y2="341" stroke="#8b9db0" stroke-width="2.5" marker-end="url(#arrK)"/>
+ <rect x="340" y="352" width="431" height="70" rx="15" fill="#162b45"/><text x="556" y="382" text-anchor="middle" font-size="16" font-weight="850" fill="white">Postman Collection → CLI / CI → 実行結果</text><text x="556" y="404" text-anchor="middle" font-size="11" fill="#bdd1e3">生成と実行の網羅状況を別々に管理する</text>
+ </svg>
+ <p class="diagram-note">構成図の出典：<code>docs/framework-architecture.mmd</code> の考え方を日本語化・再配置。NIST / PCI DSS / 任意の基準は将来拡張の候補であり、すべてに対応済みという意味ではありません。</p>
+ </div>
+ <div class="three" style="margin-top:15px"><div class="feature"><div class="icon">LAYER 1</div><h3>知識をテスト定義として保存</h3><p>「何を検証すべきか」を、ツールやAIモデルから独立したデータとして保持。</p></div><div class="feature"><div class="icon">LAYER 2</div><h3>対象APIとの対応を判断</h3><p>構造的に候補があっても、認可条件が不明ならテスト化を止める。</p></div><div class="feature"><div class="icon">LAYER 3</div><h3>Postmanに実装し、継続利用</h3><p>生成したテストをレビュー・共有し、CIから繰り返し検証する。</p></div></div>
+</section>
+
+<section id="bola" class="section">
+ <div class="secnum">06 / CONCRETE EXAMPLE</div><h2>テストの具体例：他人の注文は読めないか</h2>
+ <p class="intro">「BOLA（オブジェクト単位の認可不備）」を知らなくても、利用者が理解しやすい問いから始めます。</p>
+ <div class="quote"><div class="large">この注文は、作成した本人以外でも見られますか？</div><div class="sub">想定回答：所有者だけが参照できる。別のログイン済みユーザーは拒否する。</div></div>
+ <div class="example"><span class="comment"># 1. 所有者として読む（正常系の事前確認）</span>
+<span class="good">GET /orders/order-1001  →  200 OK</span>
+応答に所有者専用の確認用文字列がある
+
+<span class="comment"># 2. 別の有効なユーザーとして同じ注文を読む</span>
+<span class="good">GET /orders/order-1001  →  403 または 404</span>
+応答に所有者専用の確認用文字列が<strong>ない</strong>
+
+<span class="comment"># 問題を含むサンプルAPIでは…</span>
+<span class="bad">GET /orders/order-1001  →  200（本来の拒否がない）</span>
+→ セキュリティテストが<strong>失敗</strong>し、問題を検出する</div>
+ <div class="two"><div class="feature"><div class="icon">正しく観測する工夫</div><h3>拒否ステータスだけを見ない</h3><p>所有者が正しく取得できることも確認し、別ユーザーに秘密のデータが出ていないことも調べます。認証失敗の401を、BOLA検証の成功とはみなしません。</p></div><div class="feature primary"><div class="icon">身近な開発に戻す</div><h3>Collectionとして残せる</h3><p>現在は、この「所有者GET + 別ユーザーGET」の1シナリオをPostmanに生成可能。ローカルの安全なデモでは、正常系の成功と脆弱系の失敗を確認できます。</p></div></div>
+</section>
+
+<section id="advantage" class="section">
+ <div class="secnum">07 / DIFFERENTIATION</div><h2>このプロジェクトの強み・先進性</h2>
+ <p class="intro">「大量のテストを一度に生成すること」ではなく、正しい前提を確認し、その根拠と実行状況を見えるようにすることに重点があります。</p>
+ <div class="two">
+ <div class="feature primary"><div class="icon">01 — 開発者中心</div><h3>専門用語より、業務上の問い</h3><p>「BOLAをテストしますか？」ではなく「この注文は誰が見られますか？」と質問。最初の利用障壁を低くする設計です。</p></div>
+ <div class="feature"><div class="icon">02 — LLMと再現性の両立</div><h3>AIには解釈、テストには規則</h3><p>会話と説明はLLM、テストID・生成・実行判定は決められた処理に分離。モデルの出力だけにテストの正しさを依存させません。</p></div>
+ <div class="feature"><div class="icon">03 — 知識基盤</div><h3>ガイドラインを越えて再利用</h3><p>OWASPなどの基準とテスト定義を分け、多対多で対応付けます。新しい基準への拡張やテスト定義の共通化を見据えています。</p></div>
+ <div class="feature"><div class="icon">04 — 不明なら止める</div><h3>安全性を過大評価しない</h3><p>所有者、テナント、認可ルール、テストデータが不明なままなら生成を抑止。実行済み件数と未実行件数も分けて表現します。</p></div>
+ <div class="feature"><div class="icon">05 — 開発現場との接続</div><h3>PostmanとCI/CDに活かす</h3><p>専門家だけの単発診断ではなく、チームで共有できるCollectionと継続テストにつなげるアプローチです。</p></div>
+ <div class="feature"><div class="icon">06 — AI時代の安全な実行</div><h3>AIに実行権限を渡しっぱなしにしない</h3><p>署名付き承認や実行直前の検証を実装・改善中。実際に強制するにはAIから独立した実行環境が必要と明確にしています。</p></div>
+ </div>
+ <div class="notice" style="margin-top:19px"><strong>先進性の位置付け：</strong>個々の技術が世界初という主張ではありません。Agent Skills、構造化したセキュリティ知識、決定的なテスト生成、承認付き実行を、API開発者向けの一連の作業として組み合わせる構想に特徴があります。</div>
+</section>
+
+<section id="roadmap" class="section break-before">
+ <div class="secnum">08 / DEVELOPMENT ROADMAP</div><h2>現在地と、今後の発展性</h2>
+ <p class="intro">Phase 0〜7で基礎を整備し、Phase 8から利用者体験と安全な実行に重点を移しています。</p>
+ <div class="timeline">
+ <div class="phase"><div class="number">0–7</div><div class="detail"><span class="tag done right">mainに導入済み</span><h3>基盤を作る</h3><p>Security Test Catalog、OpenAPI解析、Security Profile、Postman生成、CLI・CI、基本的なレポート。</p></div></div>
+ <div class="phase"><div class="number">8</div><div class="detail"><span class="tag done right">初期実装済み</span><h3>Agent Skillsで開発者が使い始められる形へ</h3><p>Claude Code / Codex向けの共通Skill、対話の質問設計、未承認のSecurity Profile案。<strong>実機を使った複数回評価は未実施。</strong></p></div></div>
+ <div class="phase"><div class="number">9</div><div class="detail"><span class="tag wip right">PR #14</span><h3>情報の不足を可視化し、実行許可を強化</h3><p>安全な設定案の更新、署名付き承認、実行前検証、承認の再利用制限など。<strong>AIから独立した実行環境の運用は別途必要。</strong></p></div></div>
+ <div class="phase"><div class="number">10</div><div class="detail"><span class="tag plan right">次の開発</span><h3>実行できる認可テストを増やす</h3><p>BOLAの操作拡充、BOPLA（項目単位の認可）、BFLA（機能単位の認可）、テナント境界、業務フローなど。</p></div></div>
+ <div class="phase"><div class="number">11</div><div class="detail"><span class="tag plan right">計画</span><h3>使いやすさと信頼性を評価・改善</h3><p>Claude Code / Codexの反復評価、説明品質、実行状況の追跡、日英の利用ガイドを充実。</p></div></div>
+ </div>
+ <h3 class="subhead">将来の拡張余地</h3>
+ <div class="three"><div class="feature"><div class="icon">SECURITY KNOWLEDGE</div><h3>テストの幅を拡大</h3><p>認可だけでなく、認証、機密項目、業務手順や状態遷移へ。Catalogの100〜200件規模への拡張は将来候補です。</p></div><div class="feature"><div class="icon">ECOSYSTEM</div><h3>ガイドラインや実行環境を拡張</h3><p>別のガイドライン、追加のCI基盤、将来的なGraphQL・gRPC・AsyncAPIなども設計上の検討対象。</p></div><div class="feature"><div class="icon">AI INTERFACE</div><h3>AIエージェントの利用を広げる</h3><p>まずはAgent Skills + CLI。将来必要ならMCPなどの接続方式も選択できますが、初期段階の必須要件ではありません。</p></div></div>
+</section>
+
+<section id="boundaries" class="section">
+ <div class="secnum">09 / RESPONSIBLE COMMUNICATION</div><h2>関係者に共有するときの注意点</h2>
+ <p class="intro">期待値を揃えるために、現在の成果と未達成の部分は明確に分けて説明します。</p>
+ <div class="two"><div class="feature"><div class="icon">言えること</div><h3>特定の認可問題を再現可能な形で検証</h3><p>サンプルBOLAテストの生成とPostman CLIでの実行は可能。安全に確認できない前提は、不足情報として扱う設計です。</p></div><div class="feature primary"><div class="icon">まだ言えないこと</div><h3>OpenAPIだけで全自動・網羅的に診断できる</h3><p>認可ルールとテストデータは追加確認が必要。54件すべてが実行可能ではなく、全面的な脆弱性検出やOWASP準拠を保証しません。</p></div></div>
+ <div class="notice" style="margin-top:18px"><strong>実行許可について：</strong>AIが生成した承認フラグや、AI自身が保有する署名鍵だけでは、人間の承認を独立して証明できません。PR #14で署名・検証機構を強化していますが、実APIでの強制力を得るには、権限を分離した承認者・実行環境と通信先の制御が必要です。</div>
+ <div class="printbar"><button type="button" onclick="window.print()">印刷 / PDFとして保存</button><button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})">先頭に戻る</button></div>
+</section>
+
+<section id="refs" class="section">
+ <div class="secnum">REFERENCES / PROJECT</div><h2>資料・参照先</h2>
+ <div class="sources">
+ <p><strong>GitHubプロジェクト：</strong><a href="https://github.com/yokawasa/postman-api-security-kit">yokawasa/postman-api-security-kit</a></p>
+ <p><strong>利用ガイド（日本語）：</strong><a href="https://github.com/yokawasa/postman-api-security-kit/tree/main/docs/ja/user-guide">docs/ja/user-guide</a></p>
+ <p><strong>アーキテクチャ：</strong><a href="https://github.com/yokawasa/postman-api-security-kit/blob/main/docs/architecture.md">docs/architecture.md</a> ・ <a href="https://github.com/yokawasa/postman-api-security-kit/blob/main/docs/architecture.mmd">architecture.mmd</a> ・ <a href="https://github.com/yokawasa/postman-api-security-kit/blob/main/docs/framework-architecture.mmd">framework-architecture.mmd</a></p>
+ <p><strong>開発ロードマップ：</strong><a href="https://github.com/yokawasa/postman-api-security-kit/blob/main/docs/roadmap.md">docs/roadmap.md</a></p>
+ <p><strong>Phase 9の提案（未マージ）：</strong><a href="https://github.com/yokawasa/postman-api-security-kit/pull/14">Pull Request #14</a></p>
+ </div>
+ <div class="sep"></div><p class="meta">情報の基準：2026年12月21日時点のGitHub main、ロードマップ、PR #14。PRの状態や機能は更新される可能性があります。<br>本資料は関係者向けのプロジェクト説明用であり、セキュリティ監査結果・製品保証・Postmanによる公式発表ではありません。</p>
+</section>
+<footer class="foot">postman-api-security-kit — Build security checks that developers can understand, review, and repeat. / Project brief 2026.12.21</footer>
+</main></div>
+<script>
+function copyIntro(){var text=document.getElementById('promotion').innerText; if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(()=>{const b=document.querySelector('#prcopy button');b.innerText='コピーしました';setTimeout(()=>b.innerText='紹介文をコピー',2000)});}else{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();const b=document.querySelector('#prcopy button');b.innerText='コピーしました';setTimeout(()=>b.innerText='紹介文をコピー',2000);}}
+</script>
+</body></html>
