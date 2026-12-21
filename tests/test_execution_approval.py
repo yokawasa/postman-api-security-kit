@@ -61,7 +61,11 @@ class SignedApprovalTests(unittest.TestCase):
             format=serialization.PublicFormat.SubjectPublicKeyInfo
         )
         self.profile = self.root / "reviewed-profile.yaml"
-        self.profile.write_text((ROOT / "examples/security-profile.example.yaml").read_text(), encoding="utf-8")
+        self.profile.write_text(
+            (ROOT / "examples/security-profile.example.yaml").read_text()
+            .replace("https://example.invalid", "https://api.example.test"),
+            encoding="utf-8"
+        )
         self.approval = sign_request(build_request(self.package, self.profile), self.private_pem)
 
     def test_valid_signed_package_and_origin(self):
@@ -80,6 +84,14 @@ class SignedApprovalTests(unittest.TestCase):
         )
         with self.assertRaises(ApprovalError):
             verify(self.package, self.profile, self.approval, other)
+
+    def test_profile_target_mismatch_rejected(self):
+        mismatched = self.root / "mismatched.yaml"
+        mismatched.write_text(
+            self.profile.read_text().replace("https://api.example.test", "https://wrong.example.test")
+        )
+        with self.assertRaisesRegex(ApprovalError, "profile target differs"):
+            build_request(self.package, mismatched)
 
     def test_package_mutation_and_expiration_rejected(self):
         env = self.package / "security.environment.json"

@@ -17,6 +17,8 @@ import secrets
 import sys
 from urllib.parse import urlsplit
 
+import yaml
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -81,9 +83,21 @@ def package_fingerprint(package: Path) -> dict:
     return {name: sha256_file(package / name) for name in FILES}
 
 
+def assert_profile_target(package: Path, profile: Path) -> None:
+    """Reject a signed profile prepared for a different origin."""
+    try:
+        data = yaml.safe_load(profile.read_text(encoding="utf-8"))
+        claimed_url = data["target"]["base_url"]
+        if canonical_origin(claimed_url) != package_target(package):
+            raise ApprovalError("Reviewed profile target differs from runtime target")
+    except (OSError, yaml.YAMLError, KeyError, TypeError) as exc:
+        raise ApprovalError("Invalid reviewed Security Profile") from exc
+
+
 def build_request(package: Path, profile: Path, *, expires_minutes: int = 30) -> dict:
     if not 1 <= expires_minutes <= 1440:
         raise ApprovalError("Validity must be 1..1440 minutes")
+    assert_profile_target(package, profile)
     now = datetime.now(timezone.utc)
     return {
         "version": VERSION,
@@ -177,6 +191,7 @@ def verify(package: Path, profile: Path, approval: dict, public_pem: bytes, *, n
         raise ApprovalError("Approval is not yet valid or has expired")
     if request["reviewed_profile_sha256"] != sha256_file(profile):
         raise ApprovalError("Reviewed profile was modified after approval")
+    assert_profile_target(package, profile)
     if request["package_hashes"] != package_fingerprint(package):
         raise ApprovalError("Package was modified after approval")
     if request["target_origin"] != package_target(package):
