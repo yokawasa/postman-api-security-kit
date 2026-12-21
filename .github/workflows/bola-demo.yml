@@ -6,6 +6,7 @@ on:
       - "examples/demo/**"
       - "scripts/generate_postman.py"
       - "scripts/run_security_tests.py"
+      - "scripts/execution_approval.py"
       - "scripts/security_profile.py"
       - "scripts/plan_applicability.py"
       - "catalog/**"
@@ -65,7 +66,7 @@ jobs:
 
           start_demo secure
           python examples/demo/prepare.py --port 8765 --output /tmp/bola-demo-package
-          python scripts/run_security_tests.py --package /tmp/bola-demo-package --output /tmp/bola-demo-reports/secure
+          python scripts/run_security_tests.py --demo-local --package /tmp/bola-demo-package --output /tmp/bola-demo-reports/secure
           python - <<'PY'
           import json
           r=json.load(open('/tmp/bola-demo-reports/secure/security-execution.json'))
@@ -77,7 +78,7 @@ jobs:
 
           start_demo vulnerable
           set +e
-          python scripts/run_security_tests.py --package /tmp/bola-demo-package --output /tmp/bola-demo-reports/vulnerable
+          python scripts/run_security_tests.py --demo-local --package /tmp/bola-demo-package --output /tmp/bola-demo-reports/vulnerable
           code=$?
           set -e
           if [[ "$code" -eq 0 ]]; then
