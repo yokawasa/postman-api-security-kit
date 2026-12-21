@@ -51,6 +51,9 @@ python scripts/security_profile.py validate \
 python scripts/security_profile.py refine \
   --spec examples/openapi/orders.yaml \
   --profile /tmp/api-security-draft.yaml
+python scripts/profile_review.py status \
+  --spec examples/openapi/orders.yaml \
+  --profile /tmp/api-security-draft.yaml
 ```
 
 **Important scope limitation:** the conversational answers file is used only to create a **proposed, blocked profile**. It does **not** feed the localhost demo generator. `examples/demo/prepare.py` uses an independent, fixed synthetic profile to generate the runnable demo Collection. The answer-driven path is not yet an end-to-end generation flow for a real API.
