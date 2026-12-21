@@ -11,7 +11,16 @@ python scripts/execution_approval.py request --package /tmp/my-security-tests \
   --profile /tmp/reviewed-security-profile.yaml --output /tmp/approval-request.json
 ```
 
-A human operator must review the **exact** Postman Collection, target origin, fixture isolation and approved actions. In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
+A human operator must review the **exact** Postman Collection, Security Profile, target origin, fixture isolation and approved actions. Generate a signing key **only in the isolated operator environment**, for example with OpenSSL:
+
+```bash
+openssl genpkey -algorithm Ed25519 -out /secure/operator-private.pem
+openssl pkey -in /secure/operator-private.pem -pubout -out /protected/operator-public.pem
+```
+
+The example paths represent **different protected machines or permission domains**, not accessible paths in the agent's workspace. Deliver only the public key to the trusted executor. Signing keys must never be generated or used by an agent.
+
+ In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
 
 ```bash
 python scripts/execution_approval.py sign --request /tmp/approval-request.json \

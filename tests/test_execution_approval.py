@@ -141,6 +141,27 @@ class SignedApprovalTests(unittest.TestCase):
                 execute(injected, self.root / "result", demo_local=True)
             cli.assert_not_called()
 
+    def test_valid_signed_runner_invokes_cli_once(self):
+        import subprocess
+        signed = self.root / "approval.json"
+        signed.write_text(json.dumps(self.approval), encoding="utf-8")
+        public = self.root / "trusted-public.pem"
+        public.write_bytes(self.public_pem)
+
+        def fake_cli(command, **kwargs):
+            junit = Path(command[command.index("--reporter-junit-export") + 1])
+            junit.write_text('<testsuite><testcase name="owner"/><testcase name="peer"/></testsuite>')
+            return subprocess.CompletedProcess(command, 0, stdout=b"secret", stderr=b"")
+
+        with patch("run_security_tests.subprocess.run", side_effect=fake_cli) as cli:
+            status, report = execute(self.package, self.root / "signed-results",
+                                     approval=signed, trusted_public_key=public,
+                                     reviewed_profile=self.profile)
+            self.assertEqual(1, cli.call_count)
+        self.assertEqual(0, status)
+        self.assertEqual("passed", report["execution_status"])
+        self.assertNotIn("secret", json.dumps(report))
+
     def test_profile_change_invalidates_signature(self):
         changed = self.profile.read_text() + "\n# modified after approval\n"
         self.profile.write_text(changed)
