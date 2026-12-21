@@ -102,6 +102,32 @@ class DemoAPITests(unittest.TestCase):
             with self.assertRaises(GenerationError):
                 prepare(port, dest)
 
+    def test_query_identifier_demo_secure_and_vulnerable(self):
+        for mode, expected in (("secure", 403), ("vulnerable", 200)):
+            with self.subTest(mode=mode), demo(mode) as port, tempfile.TemporaryDirectory() as tmp:
+                from urllib.request import Request
+                from urllib.error import HTTPError
+                from urllib.request import build_opener, ProxyHandler
+                req = Request(f"http://127.0.0.1:{port}/orders/by-id?orderId=order-1001",
+                              headers={"Authorization": f"Bearer {PEER_TOKEN}"})
+                try:
+                    with build_opener(ProxyHandler({})).open(req, timeout=3) as response:
+                        status = response.status
+                        content = response.read().decode()
+                except HTTPError as exc:
+                    status, content = exc.code, exc.read().decode()
+                self.assertEqual(expected, status)
+                self.assertEqual(mode == "vulnerable", DEMO_CANARY in content)
+                package = Path(tmp) / "query-package"
+                manifest = prepare(port, package, query_id=True)
+                self.assertEqual(1, manifest["generated_scenarios"])
+                self.assertEqual(2, manifest["generated_requests"])
+                collection = json.loads((package / "security.collection.json").read_text())
+                self.assertTrue(all(
+                    item["request"]["url"].endswith("?orderId={{fixture_owner_resource_id}}")
+                    for item in collection["item"][0]["item"]
+                ))
+
     def test_prepare_rejects_invalid_port(self):
         for port in (-1, 0, 65536):
             with self.assertRaises(ValueError):
