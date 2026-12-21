@@ -18,6 +18,7 @@ Other languages: [日本語](ja/README.md)
 
 - [Architecture](architecture.md), [Agent Skill flow](architecture.mmd), and [framework-neutral architecture](framework-architecture.mmd)
 - [Agent Skill usage, installation and evaluation](agent-skill-usage.md)
+- [Phase 11 cross-agent evaluation protocol and matrix](phase11-evaluation.md)
 - [Agent Skills architecture and trust boundaries](agent-skills-design.md)
 - [Security Taxonomy and Framework Registry](security-taxonomy.md)
 - [Security Test Catalog](security-test-catalog.md)

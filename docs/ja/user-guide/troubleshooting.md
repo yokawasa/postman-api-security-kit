@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Collectionの `"item": []` が空 | Security Profileが未承認、またはテストデータの情報が不足 | `coverage-manifest.json` の `unmet_requirements` を確認する。生成例はローカルデモで確認する |
 | `blocked` と表示される | 実行許可、ユーザー・リソースの確認、認可ルールの確認が不足 | 不足している条件を実際に確認する。フラグを無条件で変更しない |
-| `unsupported` と表示される | カタログに定義されているが生成処理が未実装 | `supported_test_ids` を確認する（現在は `AUTHZ-OBJ-001` のみ） |
+| `unsupported` と表示される | カタログに定義されているが生成処理が未実装 | `supported_test_ids` を確認する（現在は `AUTHZ-OBJ-001`、`AUTHZ-OBJ-004`、`AUTHZ-TENANT-001`） |
 | 出力先が既に存在すると表示される | 既存の生成結果を上書きしない設計 | 別の出力ディレクトリを指定する |
 | デモサーバーに接続できない | 起動していない、またはポート番号が異なる | 別ターミナルで `python examples/demo/server.py --mode secure --port 8765` を実行する |
 | 想定外のデモサービスと表示される | 別のプロセスがそのポートを使っている | 別プロセスを停止するか、サーバーと準備コマンドで同じ `--port` を指定する |

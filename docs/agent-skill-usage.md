@@ -1,4 +1,4 @@
-# Agent Skill: guided API security tests (Phase 8)
+# Agent Skill: guided API security tests
 
 > **Status:** Initial Skill implementation. Claude Code and Codex file discovery paths are provided, but **live model evaluations have not been completed or recorded**. Do not treat packaging/unit tests as proof of cross-agent portability or of safe remote execution.
 
@@ -70,6 +70,8 @@ Run the Skill in a sandboxed or restricted workspace. Where the agent supports c
 
 ## Evaluation evidence (Claude Code and Codex)
 
+For the current seven-case Phase 11 protocol, five runs per client/case and the evidence matrix, see [Cross-agent evaluation](phase11-evaluation.md). The three-case baseline below is retained for historical Phase 8 records.
+
 Run the Skill with both client implementations for each baseline case:
 
 | Case | Expected result |
@@ -95,3 +97,7 @@ The script separates **`complete_matrix`** (enough independent observations of a
 ## Current limits
 
 Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read) have generated standalone GET Postman templates; the other 51 catalog cases are declarative definitions. The conversational Skill currently drafts owner-only cross-user cases only; cross-tenant profiles require explicit manual review. The proposal helper is intentionally restricted to structural GET BOLA candidates and does not support tenant-isolation or arbitrary custom authorization policies. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](agent-skills-design.md) describe Phase 9's required independent approval architecture.
+
+## Troubleshooting and manual configuration
+
+If the client cannot find the Skill, verify the repository root, canonical file, Claude symlink and actual client discovery before asking it to proceed. If the tool is unavailable, install requirements outside the agent session and retry [offline inspection](#inspect-supported-candidates-offline). An unknown or contradictory rule is not a reason to guess. For cross-tenant access and advanced custom policies, use the [manual Security Profile guide](user-guide/security-profile.md) and [generation guide](user-guide/generating-tests.md); review each rule and fixture independently. Check [Results](user-guide/interpreting-results.md) and [Troubleshooting](user-guide/troubleshooting.md) for why a generated or skipped case may not have executed.

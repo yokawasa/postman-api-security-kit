@@ -295,8 +295,17 @@ def main(argv=None) -> int:
         data = generate(spec, profile, args.root)
         write_package(data, args.output)
         summary = data["coverage-manifest.json"]
-        print(f"Generated {summary['generated_requests']} request(s) from "
-              f"{summary['total_catalog_tests']} catalog tests at {args.output}")
+        print(f"Defined catalog tests: {summary['total_catalog_tests']}")
+        print(f"Generated scenarios: {summary['generated_scenarios']} "
+              f"({summary['generated_requests']} requests)")
+        counts = {}
+        for outcome in summary["outcomes"]:
+            status = outcome["status"]
+            counts[status] = counts.get(status, 0) + 1
+        print("Generation outcomes (per test/operation, not executed tests): " +
+              ", ".join(f"{status}={count}" for status, count in sorted(counts.items())))
+        print("No API tests were executed. See per-case reasons in " +
+              str(args.output / "coverage-manifest.json"))
         return 0
     except (ProfileError, PlanningError, GenerationError, OSError, ValueError, KeyError, TypeError) as exc:
         print("ERROR: " + str(exc), file=sys.stderr)

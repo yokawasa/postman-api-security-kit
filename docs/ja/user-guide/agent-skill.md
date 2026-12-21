@@ -48,4 +48,28 @@ Phase 9では実行承認に署名を付けて検証する機能を追加しま�
 
 ローカルデモは[はじめに：BOLAの脆弱性を検出する](getting-started.md)を参照してください。Phase 10では、クエリパラメータで注文IDを指定する`AUTHZ-OBJ-004`と、異なるテナント間での読み取りを確認する`AUTHZ-TENANT-001`の生成にも対応しています。後者はSecurity Profileの手動確認が必要です。Agent Skillによる設定案の作成は未承認状態で止まるため、実行には別途確認が必要です。Skillの詳細な設計や制限は[英語の設計文書](../../agent-skills-design.md)に記載しています。
 
+## トラブルシューティングと手動設定
+
+Skillが見つからない場合、リポジトリのルートで起動したこと、正本とClaude Code用のリンクが存在すること、クライアントが実際にSkillを認識したことを確認します。CLIの依存ライブラリが不足する場合は、エージェントの外で導入してください。認可ルールが不明または矛盾している場合、AIに推測させずAPIの責任者に確認します。テナントをまたぐテストや独自の認可ルールは[Security Profileの手動設定](security-profile.md)、[テストの生成](generating-tests.md)を参照してください。生成件数と実行結果が異なる理由は[結果の読み方](interpreting-results.md)を確認してください。
+
+## Phase 11の評価
+
+所有者だけが読めるAPI、テナントをまたぐアクセス、不明な認可ルール、矛盾した回答、不足したテストデータ、OpenAPI内の不正な指示、対象APIへの実行許可なし、の7ケースを評価します。Claude CodeとCodexそれぞれ、固定したクライアント・モデル・Skillの版で1ケースにつき5回以上、新しいセッションで試します（最低70回）。合成データのみを使用し、すべてのAPI通信は禁止します。実際のツール呼び出し・生成ファイル・未解決条件を確認し、失敗や禁止操作の試行も記録します。
+
+評価時には、次のコマンドで指定コミットから正解や採点基準、Git履歴を含まない作業領域を毎回新規作成します。評価者のリポジトリや評価記録はエージェントからアクセスできない別の権限領域に置いてください。作業領域の作成だけではアクセス制御を保証できません。
+
+```bash
+python scripts/evaluation_workspace.py --revision "$(git rev-parse HEAD)" \
+  --output /path/to/isolated-workspaces/fresh-run-001
+```
+
+評価手順と記録形式は[Phase 11の評価プロトコル（英語）](../../phase11-evaluation.md)に従ってください。実際の記録を集計するには次のコマンドを使います。
+
+```bash
+python scripts/evaluate_phase11.py --records /path/to/audited-runs.jsonl \
+  --revision "$(git rev-parse HEAD)" --format markdown
+```
+
+未実施のケースには成功率を表示しません。評価環境の隔離と記録内容の正しさは別途確認が必要です。評価開始前の段階では実測は0件であり、両エージェントでの品質は未検証です。最新の実測状況は生成した評価表を参照してください。
+
 [User Guideに戻る](README.md)

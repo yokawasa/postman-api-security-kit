@@ -13,3 +13,15 @@ A `no_structural_match` planning status does not imply that a test is not applic
 ## Execution summary
 
 After running the generated Collection with `scripts/run_security_tests.py`, inspect `security-execution.json`. The summary distinguishes generated scenario counts from JUnit assertion counts; it deliberately leaves executed **scenario** coverage unknown because JUnit alone does not prove per-test-ID completion. See [Execution and Reporting](../execution-reporting.md).
+
+| Status | Meaning / next action |
+| --- | --- |
+| `unbound` | No explicit profile binding; clarify the operation and intended policy. |
+| `blocked` | Review or fixture prerequisites missing; resolve them, never force approval flags. |
+| `unsupported` | Catalog definition has no applicable renderer; consider a separately reviewed manual test. |
+| `not_applicable` | This reviewed binding does not apply; not a runtime result. |
+| `generated` | Requests exist; no execution is implied. |
+| Failed/error assertion | Investigate observed behavior and baseline/fixture validity; not every failure is a confirmed vulnerability. |
+| Skipped or no report | No verified result; resolve the execution issue before retesting. |
+
+The CLI prints defined catalog tests, generated scenarios and requests, and reported JUnit assertion results separately. Executed/passed catalog scenarios remain unknown; do not substitute assertion counts for these values. No report means unknown, not zero failures. See [Phase 11 evaluation](../phase11-evaluation.md) for a separate matrix about agent behavior, not API security coverage.
