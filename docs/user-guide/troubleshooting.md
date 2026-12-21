@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Collection contains `"item": []` | The profile is unapproved or its fixture metadata is incomplete | Inspect `coverage-manifest.json` and `unmet_requirements`; use the local demo for a generated example |
 | `blocked` status | Target authorization, actor/resource fixture verification or policy review is missing | Complete the appropriate Security Profile review; do not set flags blindly |
-| `unsupported` status | The scenario is cataloged but does not have a generator template | Check `supported_test_ids` (currently AUTHZ-OBJ-001 only) |
+| `unsupported` status | The scenario is cataloged but does not have a generator template | Check `supported_test_ids` (currently AUTHZ-OBJ-001, AUTHZ-OBJ-004 and AUTHZ-TENANT-001) |
 | Output directory already exists | Generator refuses to overwrite existing reports | Choose a new output directory |
 | Demo preparation says server unavailable | Local demo is not running or port differs | Start `python examples/demo/server.py --mode secure --port 8765` in another terminal |
 | Demo preparation says wrong service | Another process occupies the port | Stop it, or use `--port` consistently for server and prepare |

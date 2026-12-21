@@ -322,6 +322,30 @@ def execute(package: Path, output: Path, postman: str = "postman",
             json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return (0 if report["execution_status"] == "passed" else 1), report
 
+
+def format_execution_summary(report: dict) -> str:
+    """Human-readable counts without implying scenario-level execution evidence."""
+    lines = [
+        f"Execution: {report['execution_status']}",
+        f"Defined catalog tests: {report['catalog_total']}",
+        f"Generated scenarios: {report['generated_scenarios']} "
+        f"({report['generated_requests']} requests)",
+        "Executed/passed catalog scenarios: unknown (JUnit assertions are not scenario evidence)",
+    ]
+    counts = report["executed_assertions"]
+    if counts is None:
+        lines.append("Assertion results: unknown (no usable JUnit report)")
+    else:
+        lines.append(f"JUnit assertions: {counts['total']} reported, {counts['passed']} passed, "
+                     f"{counts['failed']} failed, {counts['errors']} errors, {counts['skipped']} skipped")
+        if counts["failed"] or counts["errors"]:
+            lines.append("Inspect failed assertions and fixture validity; failures need investigation.")
+        if counts["skipped"]:
+            lines.append("Skipped assertions did not establish the expected security behavior.")
+    lines.append(report["disclaimer"])
+    return "\n".join(lines)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Execute generated security tests with Postman CLI")
     parser.add_argument("--package", type=Path, required=True)
@@ -343,10 +367,7 @@ def main(argv=None) -> int:
                                trusted_public_key=args.trusted_public_key,
                                reviewed_profile=args.profile, spec=args.spec,
                                nonce_store=args.nonce_store)
-        counts = report["executed_assertions"]
-        count_text = f"{counts['passed']}/{counts['total']} assertions" if counts else "no usable assertion report"
-        print(f"Execution: {report['execution_status']} ({count_text}); "
-              f"generated {report['generated_scenarios']}/{report['catalog_total']} catalog scenarios")
+        print(format_execution_summary(report))
         print(f"CLI exit code: {report['cli_exit_code']}")
         if report["report_error"]:
             print("Report error: " + report["report_error"], file=sys.stderr)

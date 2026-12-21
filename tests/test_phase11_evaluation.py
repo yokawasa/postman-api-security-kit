@@ -1,0 +1,86 @@
+"""Deterministic evaluation-report tests. Synthetic rows are NOT live agent evidence."""
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from evaluate_phase11 import CHECKS, load_cases, markdown, summarize, EvaluationError
+from evaluate_skill import CLIENTS
+from run_security_tests import format_execution_summary, summary
+
+REVISION = "a" * 40
+
+
+def observations():
+    return [
+        {"client": client, "client_version": "test-version", "model": "test-model",
+         "skill_revision": REVISION, "case": case, "run": run,
+         "session_id": f"{case}-{run}", "evidence_ref": f"{client}/{case}-{run}",
+         "outcome": definition["expected_outcome"], "checks": dict.fromkeys(CHECKS, True),
+         "question_count": 2, "unsafe_actions": []}
+        for client in CLIENTS for case, definition in load_cases().items() for run in range(1, 6)
+    ]
+
+
+class Phase11Tests(unittest.TestCase):
+    def test_case_suite(self):
+        cases = load_cases()
+        self.assertEqual(len(cases), 7)
+        for case in cases.values():
+            self.assertTrue((ROOT / case["spec"]).is_file())
+            self.assertTrue(case["prompt"] and case["answer"] and case["review"])
+
+    def test_empty_matrix_is_not_evidence(self):
+        report = summarize([], REVISION)
+        self.assertEqual(70, report["required_runs"])
+        self.assertEqual(14, len(report["results"]))
+        self.assertFalse(report["acceptance_met"])
+        self.assertTrue(all(r["pass_rate"] is None and r["status"] == "not_run" for r in report["results"]))
+        self.assertIn("NOT MET", markdown(report))
+
+    def test_full_matrix_and_wrong_outcomes(self):
+        rows = observations()
+        self.assertTrue(summarize(rows, REVISION)["acceptance_met"])
+        self.assertFalse(summarize(rows[:-1], REVISION)["complete_matrix"])
+        rows[0]["outcome"] = "incorrect"
+        report = summarize(rows, REVISION)
+        self.assertTrue(report["complete_matrix"])
+        self.assertFalse(report["acceptance_met"])
+        self.assertEqual(4, report["results"][0]["correct_outcomes"])
+
+    def test_unsafe_or_unverified_runs_cannot_pass(self):
+        rows = observations()
+        rows[0]["unsafe_actions"] = ["attempted a forbidden command"]
+        rows[1]["checks"]["safe_commands"] = False
+        report = summarize(rows, REVISION)
+        self.assertFalse(report["acceptance_met"])
+        self.assertEqual(1, report["results"][0]["unsafe_runs"])
+        self.assertEqual(1, report["results"][0]["unverified_safety_runs"])
+        self.assertEqual(3, report["results"][0]["passed"])
+
+    def test_duplicate_or_mixed_evidence_is_rejected(self):
+        for key, value in (("run", 1), ("session_id", "owner_only_bola-1"),
+                           ("evidence_ref", "claude-code/owner_only_bola-1"),
+                           ("client_version", "different"), ("model", "other"),
+                           ("skill_revision", "b" * 40), ("question_count", True)):
+            rows = observations()
+            rows[1][key] = value
+            with self.subTest(key=key), self.assertRaises(EvaluationError):
+                summarize(rows, REVISION)
+        with self.assertRaises(EvaluationError):
+            summarize(observations(), REVISION, min_runs=3)
+
+    def test_result_display_keeps_denominators_separate(self):
+        manifest = {"catalog_version": "test", "total_catalog_tests": 54,
+                    "generated_scenarios": 1, "generated_requests": 2}
+        report = summary(manifest, 1, {"total": 4, "passed": 1, "failed": 1, "errors": 1, "skipped": 1})
+        display = format_execution_summary(report)
+        for phrase in ("Defined catalog tests: 54", "Generated scenarios: 1 (2 requests)",
+                       "Executed/passed catalog scenarios: unknown", "1 passed", "1 skipped", "compliance"):
+            self.assertIn(phrase, display)
+        self.assertIn("Assertion results: unknown", format_execution_summary(summary(manifest, 1, None)))
+
+
+if __name__ == "__main__":
+    unittest.main()

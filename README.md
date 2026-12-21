@@ -6,7 +6,7 @@ The project combines an OpenAPI specification, a framework-neutral security test
 
 ## Agent Skill (early implementation)
 
-[API Security Testing Agent Skill](docs/agent-skill-usage.md) guides Claude Code or Codex through OpenAPI candidates and **unapproved** Security Profile drafts. Only the synthetic localhost demo may be run through the Skill; remote approval enforcement and verified cross-agent model evaluations are future work.
+[API Security Testing Agent Skill](docs/agent-skill-usage.md) guides Claude Code or Codex through OpenAPI candidates and **unapproved** Security Profile drafts. Only the synthetic localhost demo may be run through the Skill; remote approval enforcement and verified cross-agent model evaluations are pending. The [Phase 11 evaluation protocol and matrix](docs/phase11-evaluation.md) defines the live acceptance criteria.
 
 ## Get started
 
