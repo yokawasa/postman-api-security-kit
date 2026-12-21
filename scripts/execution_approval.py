@@ -19,6 +19,9 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from plan_applicability import parse_yaml
+from security_profile import refine, validate_profile
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -94,15 +97,79 @@ def assert_profile_target(package: Path, profile: Path) -> None:
         raise ApprovalError("Invalid reviewed Security Profile") from exc
 
 
-def build_request(package: Path, profile: Path, *, expires_minutes: int = 30) -> dict:
-    if not 1 <= expires_minutes <= 1440:
-        raise ApprovalError("Validity must be 1..1440 minutes")
+def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
+    """Fail closed unless the signed policy matches one ready generated BOLA test."""
+    root = Path(__file__).resolve().parents[1]
+    try:
+        contract, policy = parse_yaml(spec), parse_yaml(profile)
+        problems = validate_profile(policy, contract, root)
+        if problems:
+            raise ApprovalError("Invalid reviewed profile: " + "; ".join(problems))
+        report = refine(contract, policy, root)
+        ready = [a for row in report["results"] if row["test_id"] == "AUTHZ-OBJ-001"
+                 for a in row["profile_assessments"] if a["status"] == "ready"]
+        manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
+        generated = [r for r in manifest["outcomes"]
+                     if r["test_id"] == "AUTHZ-OBJ-001" and r["status"] == "generated"]
+        if (len(ready) != 1 or len(generated) != 1 or
+                ready[0]["operation"] != generated[0]["operation"] or
+                manifest["generated_scenarios"] != 1 or
+                manifest["generated_requests"] != 2):
+            raise ApprovalError("No matching ready BOLA profile binding")
+        return ready[0]["operation"]
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, ApprovalError):
+            raise
+        raise ApprovalError("Could not validate reviewed BOLA profile") from exc
+
+
+def review_summary(package: Path, operation: dict) -> dict:
+    """Human-readable signed view, excluding secret values and raw scripts."""
+    try:
+        collection = json.loads((package / FILES[0]).read_text(encoding="utf-8"))
+        folders = collection["item"]
+        if len(folders) != 1 or len(folders[0]["item"]) != 2:
+            raise ApprovalError("Only one two-request BOLA scenario is supported")
+        requests = []
+        assertions = 0
+        for item in folders[0]["item"]:
+            req = item["request"]
+            if (req["method"] != "GET" or
+                    not isinstance(req["url"], str) or
+                    not req["url"].startswith("{{base_url}}/") or
+                    "://" in req["url"].replace("{{base_url}}", "")):
+                raise ApprovalError("Out-of-scope request in reviewed Collection")
+            requests.append({"method": req["method"], "url": req["url"]})
+            for event in item.get("event", []):
+                if event.get("listen") == "test":
+                    assertions += sum(line.count("pm.test(")
+                                      for line in event["script"]["exec"])
+        if assertions < 3:
+            raise ApprovalError("Expected BOLA assertions missing")
+        return {"target_origin": package_target(package),
+                "profile_operation": operation,
+                "requests": requests,
+                "declared_assertion_count": assertions,
+                "notice": "Review exact Collection scripts separately before signing."}
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, ApprovalError):
+            raise
+        raise ApprovalError("Could not summarize Collection") from exc
+
+
+def build_request(package: Path, profile: Path, spec: Path, *, expires_minutes: int = 10) -> dict:
+    if not 1 <= expires_minutes <= 30:
+        raise ApprovalError("Validity must be 1..30 minutes")
     assert_profile_target(package, profile)
+    operation = approved_readiness(package, profile, spec)
+    reviewed = review_summary(package, operation)
     now = datetime.now(timezone.utc)
     return {
         "version": VERSION,
         "package_hashes": package_fingerprint(package),
         "reviewed_profile_sha256": sha256_file(profile),
+        "openapi_sha256": sha256_file(spec),
+        "review_summary": reviewed,
         "target_origin": package_target(package),
         "allowed_methods": ["GET"],
         "authorized_fixture_scope": "operator-reviewed isolated BOLA fixtures",
@@ -126,7 +193,8 @@ def _parse_utc(value: object) -> datetime:
 
 def validate_request(request: dict) -> None:
     if not isinstance(request, dict) or set(request) != {
-        "version", "package_hashes", "reviewed_profile_sha256", "target_origin", "allowed_methods",
+        "version", "package_hashes", "reviewed_profile_sha256", "openapi_sha256",
+        "review_summary", "target_origin", "allowed_methods",
         "authorized_fixture_scope", "issued_at", "expires_at", "nonce"
     }:
         raise ApprovalError("Unexpected approval request fields")
@@ -139,6 +207,11 @@ def validate_request(request: dict) -> None:
     ):
         raise ApprovalError("Invalid package hashes")
     digest = request["reviewed_profile_sha256"]
+    spec_digest = request["openapi_sha256"]
+    if not isinstance(spec_digest, str) or len(spec_digest) != 64 or any(c not in "0123456789abcdef" for c in spec_digest):
+        raise ApprovalError("Invalid OpenAPI digest")
+    if not isinstance(request["review_summary"], dict):
+        raise ApprovalError("Missing execution review summary")
     if (not isinstance(digest, str) or len(digest) != 64 or
             any(c not in "0123456789abcdef" for c in digest)):
         raise ApprovalError("Invalid reviewed profile digest")
@@ -170,7 +243,7 @@ def sign_request(request: dict, private_pem: bytes) -> dict:
     return {"request": request, "signature": base64.b64encode(signature).decode("ascii")}
 
 
-def verify(package: Path, profile: Path, approval: dict, public_pem: bytes, *, now: datetime | None = None) -> dict:
+def verify(package: Path, profile: Path, spec: Path, approval: dict, public_pem: bytes, *, now: datetime | None = None) -> dict:
     if not isinstance(approval, dict) or set(approval) != {"request", "signature"}:
         raise ApprovalError("Malformed signed approval")
     request = approval["request"]
@@ -189,9 +262,14 @@ def verify(package: Path, profile: Path, approval: dict, public_pem: bytes, *, n
     instant = instant.astimezone(timezone.utc)
     if not _parse_utc(request["issued_at"]) <= instant < _parse_utc(request["expires_at"]):
         raise ApprovalError("Approval is not yet valid or has expired")
+    if request["openapi_sha256"] != sha256_file(spec):
+        raise ApprovalError("OpenAPI changed since approval")
     if request["reviewed_profile_sha256"] != sha256_file(profile):
         raise ApprovalError("Reviewed profile was modified after approval")
     assert_profile_target(package, profile)
+    operation = approved_readiness(package, profile, spec)
+    if request["review_summary"] != review_summary(package, operation):
+        raise ApprovalError("Execution review summary changed")
     if request["package_hashes"] != package_fingerprint(package):
         raise ApprovalError("Package was modified after approval")
     if request["target_origin"] != package_target(package):
@@ -215,6 +293,7 @@ def main(argv=None) -> int:
     req = subs.add_parser("request", help="Generate an unsigned request for human review")
     req.add_argument("--package", type=Path, required=True)
     req.add_argument("--profile", type=Path, required=True)
+    req.add_argument("--spec", type=Path, required=True)
     req.add_argument("--output", type=Path, required=True)
     sign = subs.add_parser("sign", help="Run ONLY in an isolated human-controlled signing environment")
     sign.add_argument("--request", type=Path, required=True)
@@ -223,16 +302,17 @@ def main(argv=None) -> int:
     ver = subs.add_parser("verify")
     ver.add_argument("--package", type=Path, required=True)
     ver.add_argument("--profile", type=Path, required=True)
+    ver.add_argument("--spec", type=Path, required=True)
     ver.add_argument("--approval", type=Path, required=True)
     ver.add_argument("--trusted-public-key", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.action == "request":
-            data = build_request(args.package, args.profile)
+            data = build_request(args.package, args.profile, args.spec)
         elif args.action == "sign":
             data = sign_request(_json(args.request), args.private_key.read_bytes())
         else:
-            verify(args.package, args.profile, _json(args.approval), args.trusted_public_key.read_bytes())
+            verify(args.package, args.profile, args.spec, _json(args.approval), args.trusted_public_key.read_bytes())
             print("Signed approval: valid for this exact package and origin")
             return 0
         with args.output.open("x", encoding="utf-8") as file:

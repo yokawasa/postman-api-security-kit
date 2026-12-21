@@ -66,10 +66,18 @@ class SignedApprovalTests(unittest.TestCase):
             .replace("https://example.invalid", "https://api.example.test"),
             encoding="utf-8"
         )
-        self.approval = sign_request(build_request(self.package, self.profile), self.private_pem)
+        self.spec = ROOT / "examples/openapi/orders.yaml"
+        reviewed = parse_yaml(self.profile)
+        reviewed["target"]["authorization_confirmed"] = True
+        reviewed["target"]["isolated_environment"] = True
+        for group in ("actors", "resources"):
+            for fixture in reviewed[group].values():
+                fixture["fixture_status"] = "verified"
+        self.profile.write_text(__import__("yaml").safe_dump(reviewed), encoding="utf-8")
+        self.approval = sign_request(build_request(self.package, self.profile, self.spec), self.private_pem)
 
     def test_valid_signed_package_and_origin(self):
-        result = verify(self.package, self.profile, self.approval, self.public_pem)
+        result = verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
         self.assertEqual("https://api.example.test:443", result["target_origin"])
         self.assertEqual(set(package_fingerprint(self.package)),
                          set(result["package_hashes"]))
@@ -78,12 +86,12 @@ class SignedApprovalTests(unittest.TestCase):
         bad = deepcopy(self.approval)
         bad["request"]["target_origin"] = "https://other.example:443"
         with self.assertRaises(ApprovalError):
-            verify(self.package, self.profile, bad, self.public_pem)
+            verify(self.package, self.profile, self.spec, bad, self.public_pem)
         other = Ed25519PrivateKey.generate().public_key().public_bytes(
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
         )
         with self.assertRaises(ApprovalError):
-            verify(self.package, self.profile, self.approval, other)
+            verify(self.package, self.profile, self.spec, self.approval, other)
 
     def test_profile_target_mismatch_rejected(self):
         mismatched = self.root / "mismatched.yaml"
@@ -91,17 +99,31 @@ class SignedApprovalTests(unittest.TestCase):
             self.profile.read_text().replace("https://api.example.test", "https://wrong.example.test")
         )
         with self.assertRaisesRegex(ApprovalError, "profile target differs"):
-            build_request(self.package, mismatched)
+            build_request(self.package, mismatched, self.spec)
+
+    def test_unready_signed_profile_is_rejected(self):
+        blocked = parse_yaml(self.profile)
+        blocked["target"]["authorization_confirmed"] = False
+        self.profile.write_text(__import__("yaml").safe_dump(blocked))
+        with self.assertRaisesRegex(ApprovalError, "ready BOLA"):
+            build_request(self.package, self.profile, self.spec)
+        with self.assertRaises(ApprovalError):
+            verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
+
+    def test_review_summary_contains_methods_paths_and_count(self):
+        summary = self.approval["request"]["review_summary"]
+        self.assertEqual(2, len(summary["requests"]))
+        self.assertGreaterEqual(summary["declared_assertion_count"], 3)
 
     def test_package_mutation_and_expiration_rejected(self):
         env = self.package / "security.environment.json"
         env.write_text(env.read_text() + " ", encoding="utf-8")
         with self.assertRaisesRegex(ApprovalError, "modified"):
-            verify(self.package, self.profile, self.approval, self.public_pem)
+            verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
         env.write_text(env.read_text()[:-1], encoding="utf-8")
         future = datetime.now(timezone.utc) + timedelta(days=2)
         with self.assertRaisesRegex(ApprovalError, "expired"):
-            verify(self.package, self.profile, self.approval, self.public_pem, now=future)
+            verify(self.package, self.profile, self.spec, self.approval, self.public_pem, now=future)
 
     def test_runner_requires_signed_approval_before_cli(self):
         with patch("run_security_tests.subprocess.run") as cli:
@@ -126,7 +148,7 @@ class SignedApprovalTests(unittest.TestCase):
             with self.assertRaisesRegex(ExecutionError, "mismatched"):
                 execute(self.package, self.root / "report",
                         approval=signed, trusted_public_key=pub,
-                        reviewed_profile=self.profile)
+                        reviewed_profile=self.profile, spec=self.spec)
             cli.assert_not_called()
 
     def test_demo_local_rejects_collection_script_injection(self):
@@ -178,7 +200,7 @@ class SignedApprovalTests(unittest.TestCase):
         changed = self.profile.read_text() + "\n# modified after approval\n"
         self.profile.write_text(changed)
         with self.assertRaisesRegex(ApprovalError, "profile was modified"):
-            verify(self.package, self.profile, self.approval, self.public_pem)
+            verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
 
     def test_noncanonical_target_rejected(self):
         for bad in ("http://user:pass@example.com", "https://example.com/path",
