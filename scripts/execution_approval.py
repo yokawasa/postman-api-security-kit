@@ -108,7 +108,7 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
         if problems:
             raise ApprovalError("Invalid reviewed profile: " + "; ".join(problems))
         report = refine(contract, policy, root)
-        supported = {"AUTHZ-OBJ-001", "AUTHZ-OBJ-004"}
+        supported = {"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"}
         ready = [(row["test_id"], a) for row in report["results"] if row["test_id"] in supported
                  for a in row["profile_assessments"] if a["status"] == "ready"]
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))

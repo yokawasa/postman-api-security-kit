@@ -47,8 +47,14 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
     if not isinstance(environment.get("values"), list):
         raise ExecutionError("Missing environment values")
     values = {x["key"]: x.get("value") for x in environment["values"] if isinstance(x, dict) and "key" in x}
-    required = ["base_url", "actor_owner_token", "actor_non_owner_token",
-                "fixture_owner_resource_id", "canary_owner_resource"]
+    generated_ids = {row.get("test_id") for row in manifest.get("outcomes", [])
+                     if row.get("status") == "generated"}
+    if generated_ids == {"AUTHZ-TENANT-001"}:
+        required = ["base_url", "actor_owner_token", "actor_foreign_tenant_user_token",
+                    "fixture_tenant_resource_id", "canary_tenant_resource"]
+    else:
+        required = ["base_url", "actor_owner_token", "actor_non_owner_token",
+                    "fixture_owner_resource_id", "canary_owner_resource"]
     missing = [k for k in required if not isinstance(values.get(k), str) or not values[k].strip()]
     if missing:
         raise ExecutionError("Required runtime environment values missing: " + ", ".join(missing))
@@ -81,7 +87,10 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
             raise ExecutionError("Demo mode allows only http://127.0.0.1:<port>")
         if values["actor_owner_token"] not in ("demo-owner-token", "fake-owner"):
             raise ExecutionError("Demo mode requires a synthetic owner token")
-        if values["actor_non_owner_token"] not in ("demo-peer-token", "fake-peer"):
+        if "actor_foreign_tenant_user_token" in values:
+            if values["actor_foreign_tenant_user_token"] != "demo-foreign-token":
+                raise ExecutionError("Demo mode requires a synthetic foreign-tenant token")
+        elif values["actor_non_owner_token"] not in ("demo-peer-token", "fake-peer"):
             raise ExecutionError("Demo mode requires a synthetic peer token")
         # Regenerate the trusted fixture Collection and compare the entire
         # executable payload, including pre-request/test JavaScript. A merely
@@ -92,6 +101,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         templates = [
             ("examples/security-profile.example.yaml", "examples/openapi/orders.yaml"),
             ("examples/security-profile-query.example.yaml", "examples/openapi/orders-query.yaml"),
+            ("examples/security-profile-tenant.example.yaml", "examples/openapi/orders-tenant.yaml"),
         ]
         trusted = []
         for profile_name, spec_name in templates:
@@ -109,7 +119,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         requests = folder["item"]
         if len(requests) != 2 or any(
             item["request"]["method"] != "GET" or
-            not item["request"]["url"].startswith("{{base_url}}/orders/") or
+            not item["request"]["url"].startswith(("{{base_url}}/orders/", "{{base_url}}/tenant-orders/")) or
             "://" in item["request"]["url"].replace("{{base_url}}", "")
             for item in requests
         ):

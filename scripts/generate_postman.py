@@ -17,7 +17,7 @@ import tempfile
 from plan_applicability import PlanningError, parse_yaml, operations
 from security_profile import ProfileError, catalog, refine, valid_base_url
 
-SUPPORTED_IDS = frozenset({"AUTHZ-OBJ-001", "AUTHZ-OBJ-004"})
+SUPPORTED_IDS = frozenset({"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"})
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -38,7 +38,7 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     if not path.startswith("/") or "?" in path or "#" in path:
         raise GenerationError(f"{ident}: request path must be a plain OpenAPI path")
     placeholders = PLACEHOLDER.findall(path)
-    if ident == "AUTHZ-OBJ-001":
+    if ident in ("AUTHZ-OBJ-001", "AUTHZ-TENANT-001"):
         if len(placeholders) != 1 or not all("{" + part + "}" in path for part in placeholders):
             raise GenerationError(f"{ident}: exactly one OpenAPI path identifier is required")
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", placeholders[0]):

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from generate_postman import generate, write_package, GenerationError
 from plan_applicability import parse_yaml
-from server import DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN
+from server import DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -45,10 +45,16 @@ def assert_demo(port: int) -> str:
     return base
 
 
-def prepare(port: int, output: Path, *, query_id: bool = False) -> dict:
+def prepare(port: int, output: Path, *, query_id: bool = False,
+            tenant_id: bool = False) -> dict:
     base = assert_demo(port)
-    profile_name = "security-profile-query.example.yaml" if query_id else "security-profile.example.yaml"
-    spec_name = "orders-query.yaml" if query_id else "orders.yaml"
+    if query_id and tenant_id:
+        raise ValueError("Select only one demo scenario")
+    profile_name = ("security-profile-tenant.example.yaml" if tenant_id else
+                    "security-profile-query.example.yaml" if query_id else
+                    "security-profile.example.yaml")
+    spec_name = ("orders-tenant.yaml" if tenant_id else
+                 "orders-query.yaml" if query_id else "orders.yaml")
     profile = deepcopy(parse_yaml(ROOT / "examples" / profile_name))
     profile["target"].update(
         base_url=base, authorization_confirmed=True, isolated_environment=True,
@@ -67,6 +73,9 @@ def prepare(port: int, output: Path, *, query_id: bool = False) -> dict:
         "actor_non_owner_token": PEER_TOKEN,
         "fixture_owner_resource_id": DEMO_ORDER_ID,
         "canary_owner_resource": DEMO_CANARY,
+        "actor_foreign_tenant_user_token": FOREIGN_TENANT_TOKEN,
+        "fixture_tenant_resource_id": DEMO_ORDER_ID,
+        "canary_tenant_resource": DEMO_CANARY,
     }
     for entry in environment["values"]:
         entry["value"] = values[entry["key"]]
@@ -80,10 +89,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Prepare a local-only BOLA demonstration Collection")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--query-id", action="store_true", help="Use AUTHZ-OBJ-004 query-ID scenario")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--query-id", action="store_true", help="Use AUTHZ-OBJ-004 query-ID scenario")
+    group.add_argument("--tenant-id", action="store_true", help="Use AUTHZ-TENANT-001 cross-tenant scenario")
     args = parser.parse_args()
     try:
-        result = prepare(args.port, args.output, query_id=args.query_id)
+        result = prepare(args.port, args.output, query_id=args.query_id,
+                         tenant_id=args.tenant_id)
     except (ValueError, GenerationError, OSError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

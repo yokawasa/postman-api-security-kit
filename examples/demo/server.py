@@ -15,6 +15,7 @@ DEMO_ORDER_ID = "order-1001"
 DEMO_CANARY = "DEMO-OWNER-CANARY-DO-NOT-SHARE"
 OWNER_TOKEN = "demo-owner-token"
 PEER_TOKEN = "demo-peer-token"
+FOREIGN_TENANT_TOKEN = "demo-foreign-token"
 
 
 class DemoHandler(BaseHTTPRequestHandler):
@@ -29,21 +30,26 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.respond(200, {"service": "postman-api-security-kit-demo",
                                "mode": self.server.demo_mode})
             return
+        cross_tenant_endpoint = parsed.path == f"/tenant-orders/{DEMO_ORDER_ID}" and not parsed.query
         if parsed.path == "/orders/by-id":
             values = parse_qs(parsed.query, keep_blank_values=True)
             if values != {"orderId": [DEMO_ORDER_ID]}:
                 self.respond(404, {"error": "not found"})
                 return
-        elif parsed.path == f"/orders/{DEMO_ORDER_ID}" and not parsed.query:
+        elif cross_tenant_endpoint or (parsed.path == f"/orders/{DEMO_ORDER_ID}" and not parsed.query):
             pass
         else:
             self.respond(404, {"error": "not found"})
             return
         authorization = self.headers.get("Authorization", "")
-        if authorization not in (f"Bearer {OWNER_TOKEN}", f"Bearer {PEER_TOKEN}"):
+        if authorization not in (f"Bearer {OWNER_TOKEN}", f"Bearer {PEER_TOKEN}",
+                                 f"Bearer {FOREIGN_TENANT_TOKEN}"):
             self.respond(401, {"error": "unauthenticated"})
             return
-        if authorization == f"Bearer {PEER_TOKEN}" and self.server.demo_mode == "secure":
+        if self.server.demo_mode == "secure" and (
+            (cross_tenant_endpoint and authorization == f"Bearer {FOREIGN_TENANT_TOKEN}")
+            or (not cross_tenant_endpoint and authorization != f"Bearer {OWNER_TOKEN}")
+        ):
             self.respond(403, {"error": "forbidden"})
             return
         self.respond(200, {
