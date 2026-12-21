@@ -15,6 +15,7 @@ on:
       - "examples/security-profile.example.yaml"
       - "requirements-dev.txt"
       - "tests/test_execution_report.py"
+      - "tests/test_execution_approval.py"
       - ".github/workflows/bola-demo.yml"
   push:
     branches: [main]

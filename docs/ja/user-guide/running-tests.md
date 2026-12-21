@@ -28,10 +28,12 @@ postman collection run /tmp/my-security-tests/security.collection.json \
 ## 実行レポートの作成
 
 ```bash
-python scripts/run_security_tests.py \
+python scripts/run_security_tests.py --demo-local \
   --package /tmp/my-security-tests \
   --output /tmp/my-security-results
 ```
+
+上記の `--demo-local` は**架空データの127.0.0.1専用**です。実際のAPIに対しては[署名付きの実行承認（英語）](../../execution-reporting.md)を使い、AIエージェントから隔離された実行環境で検証してください。現時点の仕組みは、エージェントがPostman CLIを直接実行することまでは防げません。
 
 このコマンドはPostman CLIでテストを実行し、集計用の `security-execution.json` とJUnit形式のXMLファイルを生成します。[実行・レポートの仕様（英語）](../../execution-reporting.md)も参照してください。
 

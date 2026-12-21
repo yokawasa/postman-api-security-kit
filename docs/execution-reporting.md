@@ -2,15 +2,48 @@
 
 The execution runner runs an **already generated** Postman v2.1 Collection with the real Postman CLI, and keeps execution evidence separate from the generated coverage manifest.
 
-## Execute an authorized package
+## Signed approvals and the execution trust boundary
 
-After setting environment variables in a *local, untracked* generated environment, and verifying that the target is authorized and isolated:
+The runner now **refuses real-target execution by default**. Set up the required package and environment, then create an **unsigned approval request** without contacting the API:
+
+```bash
+python scripts/execution_approval.py request --package /tmp/my-security-tests --output /tmp/approval-request.json
+```
+
+A human operator must review the **exact** Postman Collection, target origin, fixture isolation and approved actions. In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
+
+```bash
+python scripts/execution_approval.py sign --request /tmp/approval-request.json \
+  --private-key /secure/operator-private.pem \
+  --output /tmp/signed-approval.json
+```
+
+The private key must **never** be placed in the repository, agent workspace, container, accessible environment variables or chat. Provision a trusted public verification key **independently** in the protected execution environment. Then run:
 
 ```bash
 python scripts/run_security_tests.py \
   --package /tmp/my-security-tests \
+  --approval /tmp/signed-approval.json \
+  --trusted-public-key /protected/operator-public.pem \
   --output /tmp/my-security-results
 ```
+
+The signature binds the exact bytes of the Collection, populated environment and generation manifest to the approved target origin, GET-only operation class, fixture scope and expiration. Any change invalidates the approval. An expired or forged approval blocks the Postman launch.
+
+**Critical limitation:** signature verification is enforced **inside this runner**, not at the network layer. An agent with unrestricted shell access can invoke `postman` directly, choose its own trusted public key, or otherwise bypass the runner. Merely passing `--trusted-public-key` from an agent-controlled shell is **not independent human approval**. For real targets, run the verifier and Postman CLI in a separately permissioned execution service or CI worker where the agent **cannot control the trusted key or bypass the verifier**. This implementation establishes a signed artifact format and runner check; a fully isolated executor, replay protection and identity-bound approval issuance remain integration work. Do not claim it protects against a fully compromised execution environment.
+
+For the synthetic sample API only, the explicit `--demo-local` switch permits unsigned loopback execution with synthetic token checks. It does not grant authorization for any real API, even on localhost:
+
+```bash
+python scripts/run_security_tests.py --demo-local \
+  --package /tmp/bola-package --output /tmp/bola-secure-results
+```
+
+The signed approval also does not validate whether the configured tokens are genuinely authorized identities or whether the target's network redirects, DNS, proxies or scripts can reach other origins. Restrict runner network egress to the approved target in the isolated execution environment.
+
+## Structured Security Profile checks
+
+Use `python scripts/profile_review.py status --spec your-openapi.yaml --profile /tmp/your-profile.yaml` for a machine-readable per-test list of `blocked/ready` states and missing prerequisites. The `ready` status is **declarative**, not evidence of verified human consent. The optional `merge-proposals` action creates a **new file only**, preserving existing reviewed bindings, verified fixture data and target flags; it rejects conflicting changes rather than silently updating policy.
 
 Postman CLI must be installed on `PATH`; the runner invokes:
 
@@ -47,7 +80,7 @@ Follow [Getting Started](user-guide/getting-started.md). The CI workflow [BOLA d
 python examples/demo/server.py --mode secure --port 8765
 # In another terminal:
 python examples/demo/prepare.py --port 8765 --output /tmp/bola-package
-python scripts/run_security_tests.py --package /tmp/bola-package --output /tmp/bola-secure-results
+python scripts/run_security_tests.py --demo-local --package /tmp/bola-package --output /tmp/bola-secure-results
 ```
 
 Stop the server, restart with `--mode vulnerable`, then run the same package with a **different** report output directory. A nonzero exit now demonstrates that the BOLA assertions detected the intentionally exposed owner canary.
@@ -60,7 +93,7 @@ The reporting and CI foundation is in place; only AUTHZ-OBJ-001 has a rendering 
 
 ## Current validation boundaries
 
-The runner warns before execution to recheck the environment target and Collection requests. This is an operator check, not a target allowlist or an integrity guarantee: editing a generated package can change the destination. Run only trusted packages against explicitly authorized targets.
+The runner verifies signatures and exact package hashes for its signed-approval mode. An operator check remains necessary: signature validation cannot establish authorization authenticity if the private key or trusted verifier is accessible to the agent, nor can the runner prevent direct CLI invocation outside a protected executor.
 
 Runtime environment requirements currently belong to the single BOLA template. Before adding templates, move their requirements into a versioned manifest contract and validate request counts and per-scenario assertion evidence. The current runner checks scenario counts but cannot prove that every expected assertion ran; even an all-pass report is limited to emitted assertions.
 

@@ -59,7 +59,7 @@ The draft is schema-valid but **always blocked**: no human approval provenance, 
 
 ## Local demo only
 
-The Skill can explain and, **after separate user approval**, prepare and execute the existing synthetic localhost BOLA API through `scripts/run_security_tests.py` (not a bare Postman CLI invocation) as described in [Getting Started](user-guide/getting-started.md). The localhost demo has fake credentials and an intentionally vulnerable switch. There is no independently enforced approval mechanism for arbitrary remote targets yet. The Skill must **not** run HTTP requests against real APIs or enable profile flags merely to make a test generate.
+The Skill can explain and, **after separate user approval**, prepare and execute the existing synthetic localhost BOLA API through `scripts/run_security_tests.py` (not a bare Postman CLI invocation) as described in [Getting Started](user-guide/getting-started.md). The localhost demo has fake credentials and an intentionally vulnerable switch. The Phase 9 runner supports a signed approval artifact, but an independent signing authority and a network-restricted execution environment are **not provisioned automatically**. The Skill continues to allow only synthetic demo execution. See [Execution and Reporting](execution-reporting.md) for the requirements. The Skill must **not** run HTTP requests against real APIs or enable profile flags merely to make a test generate.
 
 ### Recommended agent permissions
 
