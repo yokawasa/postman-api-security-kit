@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 DEMO_ORDER_ID = "order-1001"
 DEMO_CANARY = "DEMO-OWNER-CANARY-DO-NOT-SHARE"
@@ -22,14 +22,21 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
-        if parsed.query or parsed.fragment:
+        if parsed.fragment:
             self.respond(404, {"error": "not found"})
             return
-        if parsed.path == "/health":
+        if parsed.path == "/health" and not parsed.query:
             self.respond(200, {"service": "postman-api-security-kit-demo",
                                "mode": self.server.demo_mode})
             return
-        if parsed.path != f"/orders/{DEMO_ORDER_ID}":
+        if parsed.path == "/orders/by-id":
+            values = parse_qs(parsed.query, keep_blank_values=True)
+            if values != {"orderId": [DEMO_ORDER_ID]}:
+                self.respond(404, {"error": "not found"})
+                return
+        elif parsed.path == f"/orders/{DEMO_ORDER_ID}" and not parsed.query:
+            pass
+        else:
             self.respond(404, {"error": "not found"})
             return
         authorization = self.headers.get("Authorization", "")
