@@ -25,6 +25,6 @@ for row in p["outcomes"]:
 PY
 ```
 
-Only `AUTHZ-OBJ-001` currently has an executable template. The other 53 catalog scenarios remain descriptions; the manifest reports them as unbound or unsupported. The generated **environment template contains no secrets, base URL, or fixture IDs**.
+Only `AUTHZ-OBJ-001` (path identifier) and `AUTHZ-OBJ-004` (query identifier) currently have executable GET templates. The other 52 catalog scenarios remain descriptions; the manifest reports them as unbound or unsupported. The generated **environment template contains no secrets, base URL, or fixture IDs**.
 
-To see a **populated, runnable localhost-only example**, follow [Getting Started](getting-started.md). Do not copy its demo-only approval settings into a real-world profile.
+To see a **populated, runnable localhost-only example**, follow [Getting Started](getting-started.md) or the [query-identifier BOLA demo](../phase10-query-bola.md). Do not copy its demo-only approval settings into a real-world profile.

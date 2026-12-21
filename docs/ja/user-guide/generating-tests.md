@@ -27,8 +27,8 @@ for row in p["outcomes"]:
 PY
 ```
 
-現在Postmanテストを生成できるのは **`AUTHZ-OBJ-001` のみ**です。ほかの53件はカタログ上の定義であり、マニフェストには `unbound` や `unsupported` などが記録されます。生成された環境変数ファイルにはトークン、ベースURL、実際のリソースIDは入っていません。
+現在Postmanテストを生成できるのは **`AUTHZ-OBJ-001`（パスの識別子）と`AUTHZ-OBJ-004`（クエリの識別子）**の2種類です。ほかの52件はカタログ上の定義であり、マニフェストには `unbound` や `unsupported` などが記録されます。生成された環境変数ファイルにはトークン、ベースURL、実際のリソースIDは入っていません。
 
-**すぐにリクエスト入りのCollectionを確認したい場合は、[はじめに](getting-started.md)のローカル専用デモを使ってください。** デモ用の承認設定を実際のAPIへコピーしないでください。
+**すぐにリクエスト入りのCollectionを確認したい場合は、[はじめに](getting-started.md)のローカル専用デモ、または[クエリパラメータのBOLAデモ（英語）](../../phase10-query-bola.md)を使ってください。** デモ用の承認設定を実際のAPIへコピーしないでください。
 
 [結果の読み方](interpreting-results.md) ／ [User Guideへ戻る](README.md)

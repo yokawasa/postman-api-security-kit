@@ -4,9 +4,9 @@
 
 The generator creates a **Postman Collection v2.1**, an **empty runtime environment template**, and a **coverage manifest** from an OpenAPI 3.x specification, a Security Profile, and the versioned Security Test Catalog.
 
-The first executable template supports **AUTHZ-OBJ-001: Cross-user resource read** only, with a reviewed GET operation containing exactly one path resource identifier. All other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in the Security Profile is *not* automatically a supported Postman template.
+Two executable templates are supported: **AUTHZ-OBJ-001** (GET with exactly one path identifier) and **AUTHZ-OBJ-004** (GET with exactly one unambiguous query identifier). Other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in the Security Profile is *not* automatically a supported Postman template.
 
-The package is produced **offline**: this command never calls the API or reads credentials. Generation and actual execution are separate operations.
+The package is produced **offline**: this command never calls the API or reads credentials. Query-ID generation uses only explicitly declared OpenAPI query parameters, rejects ambiguous query identifiers, and never assumes owner-only permissions from the parameter name. Generation and actual execution are separate operations.
 
 ## Generate
 
@@ -20,7 +20,7 @@ python scripts/generate_postman.py \
 
 The checked-in example is intentionally **blocked** (target authorization and isolation flags are false). This produces an empty Collection and a manifest explaining why. Do not set these flags to true unless the target is explicitly authorized and a disposable environment has been verified.
 
-An operator-provided profile with a `confirmed` `AUTHZ-OBJ-001` binding, valid deny policy, verified owner/non-owner actors, verified owner resource fixture, and the two target safety gates can generate the BOLA scenario. No other family silently falls back to a generic request.
+An operator-provided profile with a `confirmed` `AUTHZ-OBJ-001` or `AUTHZ-OBJ-004` binding, valid deny policy, verified owner/non-owner actors, verified owner resource fixture, and the two target safety gates can generate the BOLA scenario. No other family silently falls back to a generic request.
 
 The command refuses to overwrite an existing output directory. Use a new output path to preserve prior reports and generated artifacts.
 
@@ -66,7 +66,7 @@ The generated environment is intentionally empty and this command will fail unti
 
 ## Security boundaries
 
-Only non-mutating GET denial tests with a reviewed profile, explicit ownership, configured fixture aliases and allowed denial status codes are rendered. The output contains no real tokens, no request body mutations, no outbound calls by the generator, and no URL from the profile copied into the generated environment. Runtime pre-request scripts fail when required variables are missing.
+Only two non-mutating GET denial tests with a reviewed profile, explicit ownership, configured fixture aliases and allowed denial status codes are rendered. The output contains no real tokens, no request body mutations, no outbound calls by the generator, and no URL from the profile copied into the generated environment. Runtime pre-request scripts fail when required variables are missing.
 
 Security Profile `verified` flags and `authorization_confirmed` are operator assertions. The generator checks their presence but cannot validate the operator's authorization or the truth of fixture ownership. Never run the package against public or production targets without separate authorization and suitable safeguards.
 

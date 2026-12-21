@@ -25,6 +25,7 @@ Other languages: [日本語](ja/README.md)
 - [OpenAPI Applicability and Inference](openapi-applicability.md)
 - [Security Profile format and validation](security-profile.md)
 - [Postman Collection Generator](postman-generator.md)
+- [Phase 10 query-identifier BOLA demo](phase10-query-bola.md)
 - [Postman CLI Execution, signed approvals and reporting](execution-reporting.md)
 
 ## Machine-readable reference

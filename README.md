@@ -2,7 +2,7 @@
 
 An independent open-source API security testing toolkit using Postman, focused on authorization and business-logic vulnerabilities. **Not an official Postman product.**
 
-The project combines an OpenAPI specification, a framework-neutral security test catalog, and an explicit Security Profile to generate and run targeted tests. Currently, one cross-user BOLA scenario has an executable Postman template. The remaining catalog cases are declarative definitions, **not** runnable tests.
+The project combines an OpenAPI specification, a framework-neutral security test catalog, and an explicit Security Profile to generate and run targeted tests. Currently, two cross-user BOLA GET scenarios have executable Postman templates (one path identifier, one query identifier). The other 52 catalog cases remain declarative definitions, **not** runnable tests.
 
 ## Agent Skill (early implementation)
 
@@ -28,7 +28,7 @@ postman collection run /tmp/postman-bola-secure/security.collection.json \
   --no-report-events --ignore-redirects
 ```
 
-For the complete walkthrough, including the deliberately vulnerable mode and expected failed test, follow [Getting Started](docs/user-guide/getting-started.md).
+For the complete walkthrough, including the deliberately vulnerable mode and expected failed test, follow [Getting Started](docs/user-guide/getting-started.md). For the new query-identifier BOLA scenario, see [Phase 10 query-ID demo](docs/phase10-query-bola.md).
 
 ## Documentation
 

@@ -94,4 +94,4 @@ The script separates **`complete_matrix`** (enough independent observations of a
 
 ## Current limits
 
-Only `AUTHZ-OBJ-001` has a generated Postman template; the other 53 catalog cases are declarative definitions. The proposal helper is intentionally restricted to structural GET BOLA candidates and does not support tenant-isolation or arbitrary custom authorization policies. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](agent-skills-design.md) describe Phase 9's required independent approval architecture.
+Only `AUTHZ-OBJ-001` (path ID) and `AUTHZ-OBJ-004` (query ID) have generated standalone GET Postman templates; the other 52 catalog cases are declarative definitions. The proposal helper is intentionally restricted to structural GET BOLA candidates and does not support tenant-isolation or arbitrary custom authorization policies. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](agent-skills-design.md) describe Phase 9's required independent approval architecture.
