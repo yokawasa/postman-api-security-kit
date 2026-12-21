@@ -1,6 +1,6 @@
 # Security Test Catalog
 
-The project now contains **54 published declarative attack cases**. These are *policy-driven test definitions*, **not 54 executable Postman tests**. Only `AUTHZ-OBJ-001` and `AUTHZ-OBJ-004` currently have supported, non-mutating standalone GET renderers. Catalog publication is not an assertion of vulnerability detection, test execution or compliance certification.
+The project now contains **54 published declarative attack cases**. These are *policy-driven test definitions*, **not 54 executable Postman tests**. Only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004` and `AUTHZ-TENANT-001` currently have supported, non-mutating standalone GET renderers. Catalog publication is not an assertion of vulnerability detection, test execution or compliance certification.
 
 ## Inventory
 

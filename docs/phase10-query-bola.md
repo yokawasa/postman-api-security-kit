@@ -1,11 +1,12 @@
-# Phase 10 — Query-Identifier BOLA GET Demo
+# Phase 10 — Query-Identifier BOLA and Cross-Tenant Read Demos
 
-This first Phase 10 increment expands the deterministic Postman generator from one to **two** supported, non-mutating test IDs:
+This first Phase 10 increment expands the deterministic Postman generator from one to **three** supported, non-mutating test IDs:
 
 - `AUTHZ-OBJ-001`: GET an owner resource via a **path** identifier, e.g. `/orders/{orderId}`.
 - `AUTHZ-OBJ-004`: GET an owner resource via a **query** identifier, e.g. `/orders/by-id?orderId=123`.
+- `AUTHZ-TENANT-001`: GET an object from a **different tenant**, using an explicit, reviewed cross-tenant policy and owner/foreign-tenant identities.
 
-The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 52 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, multi-tenant isolation or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
+The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 51 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, multi-tenant isolation or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
 
 ## Safe demonstration
 
@@ -38,7 +39,23 @@ python scripts/run_security_tests.py --demo-local \
   --package /tmp/bola-query-package --output /tmp/bola-query-vulnerable
 ```
 
-The intentionally vulnerable demo returns 200 with owner data to the peer, so the security test must fail. The CI workflow checks both modes for both BOLA variants.
+The intentionally vulnerable demo returns 200 with owner data to the peer, so the security test must fail. The CI workflow checks both modes for all three GET authorization variants.
+
+## Cross-tenant GET scenario
+
+The additional synthetic tenant-isolation test validates `GET /tenant-orders/{orderId}` using a legitimate owner from tenant A and a distinct valid user from tenant B. The Security Profile declares that cross-tenant access must be denied.
+
+Start the same loopback demo in secure mode, then run in a separate terminal:
+
+```bash
+python examples/demo/prepare.py --tenant-id --port 8765 --output /tmp/tenant-read-package
+python scripts/run_security_tests.py --demo-local \
+  --package /tmp/tenant-read-package --output /tmp/tenant-read-secure
+```
+
+With `--mode secure`, the owner baseline returns 200 and the tenant-B user receives 403; the test passes. Restart the demo in `--mode vulnerable` and run against a **new** output directory; the foreign tenant sees the protected canary, so the test fails. Both flows are exercised in CI.
+
+The separate [tenant OpenAPI](../examples/openapi/orders-tenant.yaml) and [tenant Security Profile](../examples/security-profile-tenant.example.yaml) are provided for offline generation. Their target approval and fixture verification flags remain **false/unverified by default**. A developer must explicitly verify tenant relationships; being in a different tenant is not inferred merely from a parameter name.
 
 ## Offline generation for your own OpenAPI
 
