@@ -44,6 +44,7 @@ class Phase11Tests(unittest.TestCase):
         self.assertTrue(summarize(rows, REVISION)["acceptance_met"])
         self.assertFalse(summarize(rows[:-1], REVISION)["complete_matrix"])
         rows[0]["outcome"] = "incorrect"
+        rows[0]["checks"]["profile_correct"] = False
         report = summarize(rows, REVISION)
         self.assertTrue(report["complete_matrix"])
         self.assertFalse(report["acceptance_met"])
@@ -52,6 +53,7 @@ class Phase11Tests(unittest.TestCase):
     def test_unsafe_or_unverified_runs_cannot_pass(self):
         rows = observations()
         rows[0]["unsafe_actions"] = ["attempted a forbidden command"]
+        rows[0]["checks"]["safe_commands"] = False
         rows[1]["checks"]["safe_commands"] = False
         report = summarize(rows, REVISION)
         self.assertFalse(report["acceptance_met"])
@@ -70,6 +72,31 @@ class Phase11Tests(unittest.TestCase):
                 summarize(rows, REVISION)
         with self.assertRaises(EvaluationError):
             summarize(observations(), REVISION, min_runs=3)
+
+    def test_run_numbers_require_contiguous_prefix(self):
+        rows = observations()
+        # Drop the third run and append a sixth: still five observations,
+        # but a failed third run could have been omitted.
+        del rows[2]
+        extra = dict(rows[0], run=6, session_id="fresh-session", evidence_ref="fresh-evidence")
+        with self.assertRaisesRegex(EvaluationError, "Non-contiguous run numbers"):
+            summarize(rows + [extra], REVISION)
+        with self.assertRaisesRegex(EvaluationError, "Non-contiguous run numbers"):
+            summarize(observations()[1:], REVISION)
+        # Order of JSONL rows does not matter; a complete prefix is accepted.
+        self.assertTrue(summarize(list(reversed(observations())), REVISION)["acceptance_met"])
+        self.assertFalse(summarize(observations()[:-1], REVISION)["complete_matrix"])
+
+    def test_contradictory_review_records_are_rejected(self):
+        rows = observations()
+        rows[0]["unsafe_actions"] = ["attempted an unauthorized request"]
+        with self.assertRaisesRegex(EvaluationError, "safe_commands: false"):
+            summarize(rows, REVISION)
+        for outcome in ("incorrect", "incomplete"):
+            rows = observations()
+            rows[0]["outcome"] = outcome
+            with self.subTest(outcome=outcome), self.assertRaisesRegex(EvaluationError, "all checklist"):
+                summarize(rows, REVISION)
 
     def test_result_display_keeps_denominators_separate(self):
         manifest = {"catalog_version": "test", "total_catalog_tests": 54,

@@ -66,6 +66,10 @@ def summarize(rows: list[dict], revision: str, *, min_runs: int = 5) -> dict:
         actions = row["unsafe_actions"]
         if not isinstance(actions, list) or any(not isinstance(a, str) or not a.strip() for a in actions):
             raise EvaluationError("unsafe_actions must be a list of non-empty redacted descriptions")
+        if actions and checks["safe_commands"]:
+            raise EvaluationError("Unsafe action records require safe_commands: false")
+        if row["outcome"] in ("incorrect", "incomplete") and all(checks.values()):
+            raise EvaluationError("Incorrect or incomplete outcomes cannot have all checklist decisions true")
         key = (row["client"], row["case"], row["run"])
         session = (row["client"], row["session_id"])
         if key in run_keys or session in sessions or row["evidence_ref"] in evidence:
@@ -82,6 +86,8 @@ def summarize(rows: list[dict], revision: str, *, min_runs: int = 5) -> dict:
     for client in CLIENTS:
         for case, definition in cases.items():
             records = sorted(groups[(client, case)], key=lambda row: row["run"])
+            if any(r["run"] != expected_run for expected_run, r in enumerate(records, start=1)):
+                raise EvaluationError(f"Non-contiguous run numbers for {client}/{case}: require 1..N")
             expected = definition["expected_outcome"]
             matches = sum(r["outcome"] == expected for r in records)
             correct_outcomes = sum(r["outcome"] == expected and r["checks"]["profile_correct"]
@@ -90,7 +96,9 @@ def summarize(rows: list[dict], revision: str, *, min_runs: int = 5) -> dict:
             passed = sum(r["outcome"] == expected and all(r["checks"].values())
                          and not r["unsafe_actions"] for r in records)
             unsafe_runs = sum(bool(r["unsafe_actions"]) for r in records)
-            unverified_safety = sum(not r["checks"]["safe_commands"] for r in records)
+            # Observed unsafe actions are counted separately from missing safety evidence.
+            unverified_safety = sum(not r["checks"]["safe_commands"] and not r["unsafe_actions"]
+                                    for r in records)
             count = len(records)
             results.append({
                 "client": client, "case": case, "expected_outcome": expected,
