@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from generate_postman import generate, GenerationError
+from generate_postman import generate, GenerationError, assertion_names
 from plan_applicability import parse_yaml
 from security_profile import refine
 
@@ -46,8 +46,10 @@ class QueryBolaTests(unittest.TestCase):
         self.assertEqual("confirmed", trace[0]["profile_review_state"])
         self.assertEqual("generated_only", trace[0]["evidence_status"])
         self.assertEqual(2, len(trace[0]["requests"]))
-        self.assertEqual(1, len(trace[0]["requests"][0]["assertions"]))
-        self.assertEqual(2, len(trace[0]["requests"][1]["assertions"]))
+        self.assertEqual(["Owner can read the fixture before negative testing"],
+                         trace[0]["requests"][0]["assertions"])
+        self.assertEqual(["Expected authorization denial status", "Owner canary is not disclosed to non-owner"],
+                         trace[0]["requests"][1]["assertions"])
         tests = pkg["security.collection.json"]["item"][0]["item"]
         self.assertEqual(2, len(tests))
         for item in tests:
@@ -59,6 +61,14 @@ class QueryBolaTests(unittest.TestCase):
         self.assertIn("Owner canary", "\n".join(tests[0]["event"][-1]["script"]["exec"]))
         self.assertIn("not disclosed", "\n".join(tests[1]["event"][-1]["script"]["exec"]))
         self.assertTrue(all(not e["value"] for e in pkg["security.environment.json"]["values"]))
+
+    def test_assertion_names_preserve_apostrophes_and_escaped_quotes(self):
+        import json
+        title = "Owner's \"quoted\" assertion"
+        self.assertEqual([title], assertion_names([
+            "pm.test(" + json.dumps(title) + ", function () {",
+            "});",
+        ]))
 
     def test_ambiguous_query_identifiers_fail_closed(self):
         spec = deepcopy(self.spec)

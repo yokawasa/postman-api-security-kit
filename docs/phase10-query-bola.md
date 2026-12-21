@@ -6,7 +6,7 @@ This first Phase 10 increment expands the deterministic Postman generator from o
 - `AUTHZ-OBJ-004`: GET an owner resource via a **query** identifier, e.g. `/orders/by-id?orderId=123`.
 - `AUTHZ-TENANT-001`: GET an object from a **different tenant**, using an explicit, reviewed cross-tenant policy and owner/foreign-tenant identities.
 
-The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 51 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, multi-tenant isolation or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
+The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 51 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, comprehensive tenant-isolation coverage or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
 
 ## Safe demonstration
 
@@ -53,7 +53,7 @@ python scripts/run_security_tests.py --demo-local \
   --package /tmp/tenant-read-package --output /tmp/tenant-read-secure
 ```
 
-With `--mode secure`, the owner baseline returns 200 and the tenant-B user receives 403; the test passes. Restart the demo in `--mode vulnerable` and run against a **new** output directory; the foreign tenant sees the protected canary, so the test fails. Both flows are exercised in CI.
+With `--mode secure`, the owner baseline returns 200 and the tenant-B user receives 403; the test passes. Restart the demo in `--mode vulnerable` and run against a **new** output directory; the foreign tenant sees the protected canary, so the test fails. Both flows are exercised in CI. The template tests the declared cross-tenant denial policy for one pair of identities and one object, not general tenant semantics. The secure demo allows the same-tenant peer; the generated test checks only owner access and foreign-tenant denial.
 
 The separate [tenant OpenAPI](../examples/openapi/orders-tenant.yaml) and [tenant Security Profile](../examples/security-profile-tenant.example.yaml) are provided for offline generation. Their target approval and fixture verification flags remain **false/unverified by default**. A developer must explicitly verify tenant relationships; being in a different tenant is not inferred merely from a parameter name.
 
@@ -74,4 +74,4 @@ The Agent Skill can run `scripts/skill_workflow.py inspect --spec examples/opena
 
 ## Deliberate limitations
 
-Only one explicit safe query parameter matching the identifier rules can be selected; multiple candidate query identifiers are marked unsupported. A status code alone is insufficient: the positive owner baseline and data-disclosure canary are required. This template does not assess all sensitive response fields or full API security.
+Only one explicit safe query parameter matching the identifier rules can be selected; multiple candidate query identifiers are marked unsupported. Runtime fixture IDs must consist only of ASCII letters, digits, and `._~-` (excluding the complete values `.` and `..`); this prevents delimiters or dot segments from changing the requested URL. The runner rejects unsafe IDs before launching Postman, and the template also checks them in its pre-request script. A status code alone is insufficient: the positive owner baseline and data-disclosure canary are required. This template does not assess all sensitive response fields or full API security.

@@ -47,7 +47,7 @@ fixture_owner_resource_id
 canary_owner_resource
 ```
 
-Provide credentials, a valid owner object ID and an owner-visible response canary **only at runtime** using secure CI variables or a local environment not checked into Git. Verify that the canary appears in the authorized owner's response. Neither credentials nor real IDs are embedded in the catalog, profile or generated Collection.
+Provide credentials, a valid owner object ID and an owner-visible response canary **only at runtime** using secure CI variables or a local environment not checked into Git. Fixture IDs must contain only ASCII letters, digits, and `._~-` (excluding `.` and `..` as complete values); identifiers requiring URL encoding are not yet supported. Verify that the canary appears in the authorized owner's response. Neither credentials nor real IDs are embedded in the catalog, profile or generated Collection.
 
 ## Running generated Collection
 

@@ -36,6 +36,110 @@ class ExecutionTests(unittest.TestCase):
             entry["value"]=values[entry["key"]]
         return package
 
+    def generated_package(self, variant, *, custom_aliases=False):
+        suffix = "-" + variant if variant else ""
+        profile = parse_yaml(ROOT / f"examples/security-profile{suffix}.example.yaml")
+        spec = parse_yaml(ROOT / f"examples/openapi/orders{suffix}.yaml")
+        profile["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for group in ("actors", "resources"):
+            for label, fixture in profile[group].items():
+                fixture["fixture_status"] = "verified"
+                if custom_aliases:
+                    fixture["fixture"] = "custom_" + label
+        return generate(spec, profile, ROOT)
+
+    def populate(self, package):
+        # Populate only the actual generated keys, including custom aliases.
+        for entry in package["security.environment.json"]["values"]:
+            entry["value"] = "http://127.0.0.1:8765" if entry["key"] == "base_url" else "fixture-1"
+        return package
+
+    def test_preflight_accepts_custom_aliases_for_each_template(self):
+        for variant in ("", "query", "tenant"):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "package"
+                package = self.populate(self.generated_package(variant, custom_aliases=True))
+                self.assertEqual(1, package["coverage-manifest.json"]["generated_scenarios"])
+                write_package(package, path)
+                inspect_package(path)
+                # Removing a custom required key must fail, rather than silently
+                # accepting the union of entries present in the environment.
+                env = package["security.environment.json"]
+                key = next(v["key"] for v in env["values"] if v["key"].startswith("fixture_custom_"))
+                env["values"] = [v for v in env["values"] if v["key"] != key]
+                (path / "security.environment.json").write_text(json.dumps(env))
+                with self.assertRaisesRegex(ExecutionError, key):
+                    inspect_package(path)
+
+    def test_preflight_requires_union_for_mixed_scenarios(self):
+        package = self.populate(self.generated_package(""))
+        tenant = self.populate(self.generated_package("tenant", custom_aliases=True))
+        package["security.collection.json"]["item"].extend(tenant["security.collection.json"]["item"])
+        manifest = package["coverage-manifest.json"]
+        manifest["generated_scenarios"] = 2
+        manifest["generated_requests"] = 4
+        manifest["outcomes"].extend(r for r in tenant["coverage-manifest.json"]["outcomes"]
+                                    if r["status"] == "generated")
+        env = package["security.environment.json"]
+        env["values"].extend(v for v in tenant["security.environment.json"]["values"] if v["key"] != "base_url")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "package"
+            write_package(package, path)
+            inspect_package(path)
+            key = "actor_custom_foreign_tenant_user_token"
+            next(v for v in env["values"] if v["key"] == key)["value"] = ""
+            (path / "security.environment.json").write_text(json.dumps(env))
+            with self.assertRaisesRegex(ExecutionError, key):
+                inspect_package(path)
+
+    def test_preflight_rejects_disabled_and_duplicate_required_keys(self):
+        for case in ("disabled", "duplicate"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                package = self.demo_package("http://127.0.0.1:8765")
+                values = package["security.environment.json"]["values"]
+                actor = next(v for v in values if v["key"] == "actor_non_owner_token")
+                if case == "disabled":
+                    actor["enabled"] = False
+                else:
+                    values.append(dict(actor))
+                path = Path(tmp) / "package"
+                write_package(package, path)
+                with self.assertRaises(ExecutionError):
+                    inspect_package(path)
+
+    def test_demo_checks_used_tokens_even_with_extra_variant_keys(self):
+        for variant, used, unused, extra_value in (
+            ("", "actor_non_owner_token", "actor_foreign_tenant_user_token", "demo-foreign-token"),
+            ("query", "actor_non_owner_token", "actor_foreign_tenant_user_token", "demo-foreign-token"),
+            ("tenant", "actor_foreign_tenant_user_token", "actor_non_owner_token", "demo-peer-token"),
+        ):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                package = self.populate(self.generated_package(variant))
+                values = package["security.environment.json"]["values"]
+                next(v for v in values if v["key"] == "actor_owner_token")["value"] = "demo-owner-token"
+                next(v for v in values if v["key"] == used)["value"] = "not-a-demo-token"
+                values.append({"key": unused, "value": extra_value, "enabled": True})
+                path = Path(tmp) / "package"
+                write_package(package, path)
+                with patch("run_security_tests.subprocess.run") as call:
+                    with self.assertRaisesRegex(ExecutionError, "synthetic token"):
+                        execute(path, Path(tmp) / "report", demo_local=True)
+                    call.assert_not_called()
+
+    def test_fixture_delimiters_are_rejected_before_launch(self):
+        for variant in ("", "query", "tenant"):
+            for invalid in ("id&other=1", "id#fragment", "id%26", "id/other", "id?other", ".", "..", "id\n"):
+                with self.subTest(variant=variant, invalid=invalid), tempfile.TemporaryDirectory() as tmp:
+                    package = self.populate(self.generated_package(variant))
+                    values = package["security.environment.json"]["values"]
+                    next(v for v in values if v["key"].startswith("fixture_"))["value"] = invalid
+                    path = Path(tmp) / "package"
+                    write_package(package, path)
+                    with patch("run_security_tests.subprocess.run") as call:
+                        with self.assertRaisesRegex(ExecutionError, "Unsafe runtime fixture identifier"):
+                            execute(path, Path(tmp) / "report", demo_local=True)
+                        call.assert_not_called()
+
     def test_junit_counts(self):
         with tempfile.TemporaryDirectory() as folder:
             file=Path(folder)/"run.xml"

@@ -67,7 +67,7 @@ postman collection run <collection.json> -e <environment.json> --no-report-event
 
 The runner never echoes the CLI's raw stdout or stderr: these may contain response data. It writes `postman-junit.xml` and a sanitized `security-execution.json` summary. The JUnit report may itself contain sensitive values in error messages: protect or discard it according to your data handling policy. Use CI secret storage for real tokens and avoid committing a populated environment.
 
-The runner refuses an empty generated Collection or missing required runtime environment values. It refuses to overwrite an existing output directory. It exits 0 only when the CLI succeeds and all emitted JUnit assertions pass. Failure to launch the CLI, a missing or empty JUnit report, a nonzero CLI exit, and any failed/skipped assertion result in nonzero exit.
+The runner refuses an empty generated Collection, missing or disabled required runtime environment values, duplicate environment keys, or unsafe fixture identifiers. Use the generated environment keys, which follow the fixture aliases in the reviewed profile. Fixture IDs must contain only ASCII letters, digits, and `._~-` (excluding `.` and `..` as complete values). It refuses to overwrite an existing output directory. It exits 0 only when the CLI succeeds and all emitted JUnit assertions pass. Failure to launch the CLI, a missing or empty JUnit report, a nonzero CLI exit, and any failed/skipped assertion result in nonzero exit.
 
 ## Separate denominators
 
@@ -109,7 +109,7 @@ The reporting and CI foundation supports AUTHZ-OBJ-001, AUTHZ-OBJ-004 and AUTHZ-
 
 The runner verifies signatures, reviewed profile readiness and exact package hashes for its signed-approval mode; it stages approved packages into private temporary files before executing. An operator check remains necessary: signature validation cannot establish authorization authenticity if the private key or trusted verifier is accessible to the agent, nor can the runner prevent direct CLI invocation outside a protected executor.
 
-Runtime environment requirements are currently selected for the two cross-user BOLA GET templates and the cross-tenant GET template. Before adding more families, move these requirements into a versioned, per-scenario manifest contract and validate request counts and per-scenario assertion evidence. The current runner checks scenario counts but cannot prove that every expected assertion ran; even an all-pass report is limited to emitted assertions.
+The runner derives runtime requirements from the generated Collection’s per-request declarations, including the union of variables for all emitted scenarios. This does not widen the single-scenario limit of signed approvals or demo mode. Before adding more families, move these requirements into a versioned, per-scenario manifest contract and validate request counts and per-scenario assertion evidence. The current runner checks scenario counts but cannot prove that every expected assertion ran; even an all-pass report is limited to emitted assertions.
 
 JUnit input is capped at 10 MiB. Launch and timeout failures retain their diagnostic reason alongside report parsing errors. Console diagnostics show the CLI exit code and report error without printing raw CLI output. Filesystem errors return exit code 2.
 

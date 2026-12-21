@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate an offline Postman Collection from explicitly reviewed BOLA bindings.
 
-Supports reviewed GET cross-user BOLA with one path or query identifier.
+Supports reviewed GET cross-user BOLA and cross-tenant reads.
 No HTTP requests are sent; unsupported and blocked tests are reported separately.
 """
 from __future__ import annotations
@@ -96,10 +96,14 @@ def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None 
         "    throw new Error('Required runtime variable is missing: ' + key);",
         "  }",
         "}",
+        "const objectId = pm.environment.get(" + json.dumps(object_var) + ");",
+        "if (/[^A-Za-z0-9._~-]/.test(objectId) || objectId === '.' || objectId === '..') {",
+        "  throw new Error('Unsafe runtime fixture identifier');",
+        "}",
     ]
     baseline_script = [
         "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
-        "pm.test('Owner can read the fixture before negative testing', function () {",
+        "pm.test(" + json.dumps("Owner can read the fixture before negative testing") + ", function () {",
         "  pm.expect(pm.response.code).to.be.within(200, 299);",
         "  pm.expect(pm.response.text(), 'Owner canary must appear in the baseline body').to.include(canary);",
         "});",
@@ -107,10 +111,10 @@ def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None 
     test_script = [
         "const accepted = " + allowed + ";",
         "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
-        "pm.test('Expected authorization denial status', function () {",
+        "pm.test(" + json.dumps("Expected authorization denial status") + ", function () {",
         "  pm.expect(accepted).to.include(pm.response.code);",
         "});",
-        "pm.test('Owner canary is not disclosed to non-owner', function () {",
+        "pm.test(" + json.dumps("Owner canary is not disclosed to non-owner") + ", function () {",
         "  pm.expect(canary, 'Missing owner canary').to.be.a('string').and.not.empty;",
         "  pm.expect(pm.response.text()).not.to.include(canary);",
         "});",
@@ -152,6 +156,14 @@ def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None 
         {"key": canary_var, "value": "", "type": "secret", "enabled": True},
     ]
     return item, variables
+
+
+def assertion_names(test_lines: list[str]) -> list[str]:
+    """Decode the JSON string titles emitted by our own test templates."""
+    return [
+        json.JSONDecoder().raw_decode(line[len("pm.test("):])[0]
+        for line in test_lines if line.startswith("pm.test(")
+    ]
 
 
 def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
@@ -202,11 +214,10 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                         "method": request["request"]["method"],
                         "url": request["request"]["url"],
                         "assertions": [
-                            line.split("'", 2)[1]
+                            name
                             for event in request["event"]
                             if event["listen"] == "test"
-                            for line in event["script"]["exec"]
-                            if line.startswith("pm.test('")
+                            for name in assertion_names(event["script"]["exec"])
                         ],
                     }
                     for request in item["item"]
