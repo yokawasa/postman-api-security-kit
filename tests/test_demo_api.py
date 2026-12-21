@@ -14,7 +14,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples/demo"))
-from server import create_server, DEMO_CANARY, OWNER_TOKEN, PEER_TOKEN
+from server import create_server, DEMO_CANARY, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
 from prepare import assert_demo, prepare
 from generate_postman import GenerationError
 
@@ -127,6 +127,27 @@ class DemoAPITests(unittest.TestCase):
                     item["request"]["url"].endswith("?orderId={{fixture_owner_resource_id}}")
                     for item in collection["item"][0]["item"]
                 ))
+
+    def test_cross_tenant_demo_denies_foreign_identity(self):
+        from urllib.request import Request
+        for mode, status_expected in (("secure", 403), ("vulnerable", 200)):
+            with self.subTest(mode=mode), demo(mode) as port, tempfile.TemporaryDirectory() as tmp:
+                url = f"http://127.0.0.1:{port}/tenant-orders/order-1001"
+                req = Request(url, headers={"Authorization": f"Bearer {FOREIGN_TENANT_TOKEN}"})
+                try:
+                    with build_opener(ProxyHandler({})).open(req, timeout=3) as response:
+                        code, body = response.status, response.read().decode()
+                except HTTPError as exc:
+                    code, body = exc.code, exc.read().decode()
+                self.assertEqual(status_expected, code)
+                self.assertEqual(mode == "vulnerable", DEMO_CANARY in body)
+                dest = Path(tmp) / "tenant"
+                manifest = prepare(port, dest, tenant_id=True)
+                self.assertEqual(1, manifest["generated_scenarios"])
+                self.assertEqual(2, manifest["generated_requests"])
+                environment = json.loads((dest / "security.environment.json").read_text())
+                values = {v["key"]: v["value"] for v in environment["values"]}
+                self.assertEqual(FOREIGN_TENANT_TOKEN, values["actor_foreign_tenant_user_token"])
 
     def test_prepare_rejects_invalid_port(self):
         for port in (-1, 0, 65536):
