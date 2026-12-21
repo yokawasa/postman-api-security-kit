@@ -81,13 +81,14 @@ def package_fingerprint(package: Path) -> dict:
     return {name: sha256_file(package / name) for name in FILES}
 
 
-def build_request(package: Path, *, expires_minutes: int = 30) -> dict:
+def build_request(package: Path, profile: Path, *, expires_minutes: int = 30) -> dict:
     if not 1 <= expires_minutes <= 1440:
         raise ApprovalError("Validity must be 1..1440 minutes")
     now = datetime.now(timezone.utc)
     return {
         "version": VERSION,
         "package_hashes": package_fingerprint(package),
+        "reviewed_profile_sha256": sha256_file(profile),
         "target_origin": package_target(package),
         "allowed_methods": ["GET"],
         "authorized_fixture_scope": "operator-reviewed isolated BOLA fixtures",
@@ -111,7 +112,7 @@ def _parse_utc(value: object) -> datetime:
 
 def validate_request(request: dict) -> None:
     if not isinstance(request, dict) or set(request) != {
-        "version", "package_hashes", "target_origin", "allowed_methods",
+        "version", "package_hashes", "reviewed_profile_sha256", "target_origin", "allowed_methods",
         "authorized_fixture_scope", "issued_at", "expires_at", "nonce"
     }:
         raise ApprovalError("Unexpected approval request fields")
@@ -123,6 +124,10 @@ def validate_request(request: dict) -> None:
         all(c in "0123456789abcdef" for c in v) for v in hashes.values()
     ):
         raise ApprovalError("Invalid package hashes")
+    digest = request["reviewed_profile_sha256"]
+    if (not isinstance(digest, str) or len(digest) != 64 or
+            any(c not in "0123456789abcdef" for c in digest)):
+        raise ApprovalError("Invalid reviewed profile digest")
     if canonical_origin(request["target_origin"]) != request["target_origin"]:
         raise ApprovalError("Non-canonical target origin")
     if request["allowed_methods"] != ["GET"]:
@@ -151,7 +156,7 @@ def sign_request(request: dict, private_pem: bytes) -> dict:
     return {"request": request, "signature": base64.b64encode(signature).decode("ascii")}
 
 
-def verify(package: Path, approval: dict, public_pem: bytes, *, now: datetime | None = None) -> dict:
+def verify(package: Path, profile: Path, approval: dict, public_pem: bytes, *, now: datetime | None = None) -> dict:
     if not isinstance(approval, dict) or set(approval) != {"request", "signature"}:
         raise ApprovalError("Malformed signed approval")
     request = approval["request"]
@@ -170,6 +175,8 @@ def verify(package: Path, approval: dict, public_pem: bytes, *, now: datetime | 
     instant = instant.astimezone(timezone.utc)
     if not _parse_utc(request["issued_at"]) <= instant < _parse_utc(request["expires_at"]):
         raise ApprovalError("Approval is not yet valid or has expired")
+    if request["reviewed_profile_sha256"] != sha256_file(profile):
+        raise ApprovalError("Reviewed profile was modified after approval")
     if request["package_hashes"] != package_fingerprint(package):
         raise ApprovalError("Package was modified after approval")
     if request["target_origin"] != package_target(package):
@@ -192,6 +199,7 @@ def main(argv=None) -> int:
     subs = parser.add_subparsers(dest="action", required=True)
     req = subs.add_parser("request", help="Generate an unsigned request for human review")
     req.add_argument("--package", type=Path, required=True)
+    req.add_argument("--profile", type=Path, required=True)
     req.add_argument("--output", type=Path, required=True)
     sign = subs.add_parser("sign", help="Run ONLY in an isolated human-controlled signing environment")
     sign.add_argument("--request", type=Path, required=True)
@@ -199,16 +207,17 @@ def main(argv=None) -> int:
     sign.add_argument("--output", type=Path, required=True)
     ver = subs.add_parser("verify")
     ver.add_argument("--package", type=Path, required=True)
+    ver.add_argument("--profile", type=Path, required=True)
     ver.add_argument("--approval", type=Path, required=True)
     ver.add_argument("--trusted-public-key", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.action == "request":
-            data = build_request(args.package)
+            data = build_request(args.package, args.profile)
         elif args.action == "sign":
             data = sign_request(_json(args.request), args.private_key.read_bytes())
         else:
-            verify(args.package, _json(args.approval), args.trusted_public_key.read_bytes())
+            verify(args.package, args.profile, _json(args.approval), args.trusted_public_key.read_bytes())
             print("Signed approval: valid for this exact package and origin")
             return 0
         with args.output.open("x", encoding="utf-8") as file:

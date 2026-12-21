@@ -7,7 +7,7 @@ The execution runner runs an **already generated** Postman v2.1 Collection with 
 The runner now **refuses real-target execution by default**. Set up the required package and environment, then create an **unsigned approval request** without contacting the API:
 
 ```bash
-python scripts/execution_approval.py request --package /tmp/my-security-tests --output /tmp/approval-request.json
+python scripts/execution_approval.py request --package /tmp/my-security-tests \\\n  --profile /tmp/reviewed-security-profile.yaml --output /tmp/approval-request.json
 ```
 
 A human operator must review the **exact** Postman Collection, target origin, fixture isolation and approved actions. In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
@@ -28,7 +28,7 @@ python scripts/run_security_tests.py \
   --output /tmp/my-security-results
 ```
 
-The signature binds the exact bytes of the Collection, populated environment and generation manifest to the approved target origin, GET-only operation class, fixture scope and expiration. Any change invalidates the approval. An expired or forged approval blocks the Postman launch.
+The signature binds the exact bytes of the **reviewed Security Profile**, Collection, populated environment and generation manifest to the approved target origin, GET-only operation class, fixture scope and expiration. Any change invalidates the approval. An expired or forged approval blocks the Postman launch.
 
 **Critical limitation:** signature verification is enforced **inside this runner**, not at the network layer. An agent with unrestricted shell access can invoke `postman` directly, choose its own trusted public key, or otherwise bypass the runner. Merely passing `--trusted-public-key` from an agent-controlled shell is **not independent human approval**. For real targets, run the verifier and Postman CLI in a separately permissioned execution service or CI worker where the agent **cannot control the trusted key or bypass the verifier**. This implementation establishes a signed artifact format and runner check; a fully isolated executor, replay protection and identity-bound approval issuance remain integration work. Do not claim it protects against a fully compromised execution environment.
 
