@@ -82,6 +82,22 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
             raise ExecutionError("Demo mode requires a synthetic owner token")
         if values["actor_non_owner_token"] not in ("demo-peer-token", "fake-peer"):
             raise ExecutionError("Demo mode requires a synthetic peer token")
+        # Regenerate the trusted fixture Collection and compare the entire
+        # executable payload, including pre-request/test JavaScript. A merely
+        # loopback URL check would allow malicious pm.sendRequest() scripts.
+        from generate_postman import generate
+        from plan_applicability import parse_yaml
+        root = Path(__file__).resolve().parents[1]
+        sample = parse_yaml(root / "examples/security-profile.example.yaml")
+        sample["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for group in ("actors", "resources"):
+            for fixture in sample[group].values():
+                fixture["fixture_status"] = "verified"
+        reference = generate(
+            parse_yaml(root / "examples/openapi/orders.yaml"), sample, root
+        )["security.collection.json"]
+        if collection != reference:
+            raise ExecutionError("Demo mode requires the unmodified trusted synthetic Collection")
         if len(collection.get("item", [])) != 1:
             raise ExecutionError("Demo mode requires one BOLA scenario")
         folder = collection["item"][0]
