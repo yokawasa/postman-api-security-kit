@@ -57,6 +57,19 @@ class ProfileReviewTests(unittest.TestCase):
         again = deepcopy(current)
         self.assertEqual(current, safe_merge(current, again, self.spec, ROOT))
 
+    def test_target_and_workflow_changes_explicitly_rejected(self):
+        current = self.draft()
+        target_edit = self.draft()
+        target_edit["target"]["notes"] = "Attempt to change target"
+        with self.assertRaisesRegex(ReviewError, "target changes"):
+            safe_merge(current, target_edit, self.spec, ROOT)
+        workflow_edit = self.draft()
+        workflow_edit["workflows"]["example"] = {
+            "states": ["draft"], "transitions": [], "review_state": "proposed"
+        }
+        with self.assertRaisesRegex(ReviewError, "workflows changes"):
+            safe_merge(current, workflow_edit, self.spec, ROOT)
+
     def test_identical_proposals_are_idempotent(self):
         original = self.draft()
         merged = safe_merge(original, deepcopy(original), self.spec, ROOT)

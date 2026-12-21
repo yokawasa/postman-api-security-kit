@@ -50,6 +50,9 @@ def safe_merge(current: dict, proposed: dict, spec: dict, root: Path) -> dict:
             raise ReviewError("Invalid input profile: " + "; ".join(problems))
     if current["schema_version"] != proposed["schema_version"]:
         raise ReviewError("Cannot merge different schema versions")
+    for section in ("target", "workflows"):
+        if current[section] != proposed[section]:
+            raise ReviewError(f"Proposed {section} changes are not supported; review them separately")
     # Untrusted proposals cannot change the existing target or workflows.
     result = deepcopy(current)
     for group in ("actors", "resources"):

@@ -57,7 +57,7 @@ The signed approval also does not validate whether the configured tokens are gen
 
 ## Structured Security Profile checks
 
-Use `python scripts/profile_review.py status --spec your-openapi.yaml --profile /tmp/your-profile.yaml` for a machine-readable per-test list of `blocked/ready` states and missing prerequisites. The `ready` status is **declarative**, not evidence of verified human consent. The optional `merge-proposals` action creates a **new file only**, preserving existing reviewed bindings, verified fixture data and target flags; it rejects conflicting changes rather than silently updating policy.
+Use `python scripts/profile_review.py status --spec your-openapi.yaml --profile /tmp/your-profile.yaml` for a machine-readable per-test list of `blocked/ready` states and missing prerequisites. The `ready` status is **declarative**, not evidence of verified human consent. The optional `merge-proposals` action creates a **new file only**, preserving existing reviewed bindings, verified fixture data and target flags; it rejects conflicting changes rather than silently updating policy. Changes to `target` or `workflows` are explicitly rejected rather than silently ignored.
 
 Postman CLI must be installed on `PATH`; the runner invokes:
 
