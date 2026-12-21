@@ -820,6 +820,8 @@ These are **new development phases after the historical Phase 0–7 foundation**
 
 ## Phase 9 — Deterministic Context and Safety Interfaces
 
+**Implementation checkpoint:** Signed Ed25519 package/profile/target approvals, pre-Postman runner verification, structured profile readiness reports, safe proposal merging and synthetic-only unsigned demo mode have been implemented in PR #14. **Remaining acceptance work:** independently administered signing/verification identity, a protected runner that cannot be bypassed with direct network tools, network egress restrictions, approval replay policy and verification against an unrestricted-agent threat model. These primitives are not a complete end-to-end human consent enforcement system.
+
 **Goal:** Make the CLI an effective and secure backend for LLM-based assistants without moving enforcement into prompts.
 
 **Deliverables:**

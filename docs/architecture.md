@@ -129,11 +129,14 @@ The Skill should separate three kinds of evidence: facts inferred from OpenAPI s
 
 See the [Agent Skills design contract](./agent-skills-design.md) for the proposed workflow, integration points, evaluation cases, and security boundaries.
 
-### 3.6 Human approval and execution enforcement (planned)
+### 3.6 Human approval and execution enforcement (Phase 9 primitives implemented)
 
-Currently `authorization_confirmed` and `fixture_status` are editable Security Profile fields. The schema/semantic validator cannot prove who set them. The Postman runner validates input shapes and reports assertions but does **not** independently verify that a human approved executing against the exact target. This is a known gap, not a claim of enforced user consent.
+`authorization_confirmed` and `fixture_status` remain editable declarations; the schema/semantic validator cannot establish who entered them. Phase 9 adds two **separate** interfaces:
 
-A proposed approval artifact should be issued using a **human-controlled authority inaccessible to the agent**, binding an exact profile digest, canonical target/scope, allowed test actions, fixture context and expiration. The runner or a separately permissioned execution service must check that artifact immediately before any network request. File hashes without identity-bound approval are insufficient, and no effective protection exists if the agent can read the signing secret or bypass the only enforcement entry point. Until implemented, Skill demonstrations should stay within the synthetic localhost API.
+- `scripts/profile_review.py` reports declarative readiness and safely merges only non-conflicting proposed additions into a **new** file, preserving existing confirmed rules and verified fixtures.
+- `scripts/execution_approval.py` builds an unsigned review request containing the reviewed Security Profile digest, exact Collection/environment/manifest digests, canonical target origin, GET-only scope, fixture scope and expiry. An operator-controlled Ed25519 signing service can sign the request. The runner verifies signatures and matching bytes **before** launching Postman, rejecting unsigned real-target invocations by default.
+
+**This is not yet an independent authorization boundary against an unrestricted agent.** A shell-enabled agent could bypass the runner by invoking Postman directly, or sign its own request if it can control the signing private key or trusted verifier. The signer and trusted public-key configuration must therefore be protected **outside the agent's permissions**, and outbound network access must be restricted to a separately controlled execution worker. That deployment, identity-bound approval issuance and replay protection are still outstanding. The Agent Skill remains limited to the synthetic localhost demonstration for execution.
 
 ### 3.7 Applicability planner and generator
 
@@ -151,10 +154,10 @@ A test that passes establishes only the tested observation, not absence of all v
 
 ```text
 postman-api-security-kit/
-├── .agents/skills/api-security-testing/  # PLANNED canonical Agent Skill
+├── .agents/skills/api-security-testing/  # CURRENT canonical Agent Skill
 │   ├── SKILL.md
 │   └── references/
-├── .claude/skills/                    # PLANNED Claude Code discovery bridge
+├── .claude/skills/                    # CURRENT Claude Code discovery bridge
 ├── catalog/                           # CURRENT framework-neutral test definitions
 ├── frameworks/                        # CURRENT versioned framework registry
 ├── mappings/                          # CURRENT framework/test mappings
