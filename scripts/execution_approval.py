@@ -12,6 +12,8 @@ import base64
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import os
+import stat
 from pathlib import Path
 import secrets
 import sys
@@ -275,6 +277,34 @@ def verify(package: Path, profile: Path, spec: Path, approval: dict, public_pem:
     if request["target_origin"] != package_target(package):
         raise ApprovalError("Target differs from approved origin")
     return request
+
+
+def consume_nonce(request: dict, store: Path) -> None:
+    """Single-use approval in a separately controlled, persistent ledger.
+
+    The directory must be owned and writable only by the trusted executor.
+    Agents must not be able to remove, alter or select this directory.
+    """
+    nonce = request["nonce"]
+    if not isinstance(nonce, str) or len(nonce) != 32 or any(c not in "0123456789abcdef" for c in nonce):
+        raise ApprovalError("Invalid execution nonce")
+    try:
+        info = store.stat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise ApprovalError("Nonce store must be a private trusted directory")
+        if info.st_uid != os.geteuid():
+            raise ApprovalError("Nonce store must be owned by the executing identity")
+        entry = store / nonce
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        descriptor = os.open(entry, flags, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(request["expires_at"] + "\n")
+    except FileExistsError as exc:
+        raise ApprovalError("Approval nonce already consumed; obtain a fresh signed approval") from exc
+    except OSError as exc:
+        raise ApprovalError("Trusted nonce store unavailable") from exc
 
 
 def _json(path: Path) -> dict:

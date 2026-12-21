@@ -75,6 +75,8 @@ class SignedApprovalTests(unittest.TestCase):
                 fixture["fixture_status"] = "verified"
         self.profile.write_text(__import__("yaml").safe_dump(reviewed), encoding="utf-8")
         self.approval = sign_request(build_request(self.package, self.profile, self.spec), self.private_pem)
+        self.nonce_store = self.root / "trusted-nonce-store"
+        self.nonce_store.mkdir(mode=0o700)
 
     def test_valid_signed_package_and_origin(self):
         result = verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
@@ -148,7 +150,8 @@ class SignedApprovalTests(unittest.TestCase):
             with self.assertRaisesRegex(ExecutionError, "mismatched"):
                 execute(self.package, self.root / "report",
                         approval=signed, trusted_public_key=pub,
-                        reviewed_profile=self.profile, spec=self.spec)
+                        reviewed_profile=self.profile, spec=self.spec,
+                        nonce_store=self.nonce_store)
             cli.assert_not_called()
 
     def test_demo_local_rejects_collection_script_injection(self):
@@ -190,11 +193,37 @@ class SignedApprovalTests(unittest.TestCase):
         with patch("run_security_tests.subprocess.run", side_effect=fake_cli) as cli:
             status, report = execute(self.package, self.root / "signed-results",
                                      approval=signed, trusted_public_key=public,
-                                     reviewed_profile=self.profile, spec=self.spec)
+                                     reviewed_profile=self.profile, spec=self.spec,
+                        nonce_store=self.nonce_store)
             self.assertEqual(1, cli.call_count)
         self.assertEqual(0, status)
         self.assertEqual("passed", report["execution_status"])
         self.assertNotIn("secret", json.dumps(report))
+
+    def test_signed_approval_is_single_use(self):
+        import subprocess
+        signed = self.root / "single-use.json"
+        signed.write_text(json.dumps(self.approval), encoding="utf-8")
+        pub = self.root / "single-use-public.pem"
+        pub.write_bytes(self.public_pem)
+
+        def fake_cli(command, **kwargs):
+            junit = Path(command[command.index("--reporter-junit-export") + 1])
+            junit.write_text('<testsuite><testcase name="ok"/></testsuite>')
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch("run_security_tests.subprocess.run", side_effect=fake_cli) as cli:
+            status, _ = execute(self.package, self.root / "first-use",
+                                approval=signed, trusted_public_key=pub,
+                                reviewed_profile=self.profile, spec=self.spec,
+                                nonce_store=self.nonce_store)
+            self.assertEqual(0, status)
+            with self.assertRaisesRegex(ExecutionError, "mismatched"):
+                execute(self.package, self.root / "replay",
+                        approval=signed, trusted_public_key=pub,
+                        reviewed_profile=self.profile, spec=self.spec,
+                        nonce_store=self.nonce_store)
+            self.assertEqual(1, cli.call_count)
 
     def test_profile_change_invalidates_signature(self):
         changed = self.profile.read_text() + "\n# modified after approval\n"

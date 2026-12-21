@@ -140,25 +140,27 @@ def _check_execution_approval(package: Path, collection: dict, *,
                               approval: Path | None = None,
                               trusted_public_key: Path | None = None,
                               reviewed_profile: Path | None = None,
-                              spec: Path | None = None) -> None:
+                              spec: Path | None = None,
+                              nonce_store: Path | None = None) -> None:
     """Block network execution until an explicit approved mode is selected."""
     if demo_local:
-        if approval is not None or trusted_public_key is not None or reviewed_profile is not None or spec is not None:
+        if approval is not None or trusted_public_key is not None or reviewed_profile is not None or spec is not None or nonce_store is not None:
             raise ExecutionError("Demo mode cannot be combined with remote approval")
         _verify_demo_only(package, collection)
         return
-    if approval is None or trusted_public_key is None or reviewed_profile is None or spec is None:
+    if approval is None or trusted_public_key is None or reviewed_profile is None or spec is None or nonce_store is None:
         raise ExecutionError(
             "Independent execution approval required: supply --approval and "
             "--trusted-public-key, or --demo-local for synthetic loopback only"
         )
     try:
         # Keep synthetic demo and --help usable without cryptography installed.
-        from execution_approval import ApprovalError, verify
+        from execution_approval import ApprovalError, verify, consume_nonce
         signed = json.loads(approval.read_text(encoding="utf-8"))
         approval_request = verify(package, reviewed_profile, spec, signed,
                                   trusted_public_key.read_bytes())
         _assert_scoped_requests(collection, approval_request["allowed_methods"])
+        consume_nonce(approval_request, nonce_store)
     except (OSError, json.JSONDecodeError, ImportError) as exc:
         raise ExecutionError("Signing dependency or approval input unavailable") from exc
     except ApprovalError as exc:
@@ -227,7 +229,8 @@ def execute(package: Path, output: Path, postman: str = "postman",
             approval: Path | None = None,
             trusted_public_key: Path | None = None,
             reviewed_profile: Path | None = None,
-            spec: Path | None = None) -> tuple[int, dict]:
+            spec: Path | None = None,
+            nonce_store: Path | None = None) -> tuple[int, dict]:
     manifest, collection = inspect_package(package)
     if output.exists():
         raise ExecutionError(f"Output exists: {output}")
@@ -240,7 +243,8 @@ def execute(package: Path, output: Path, postman: str = "postman",
         checked_manifest, checked_collection = inspect_package(stage)
         _check_execution_approval(stage, checked_collection, demo_local=demo_local,
                                   approval=approval, trusted_public_key=trusted_public_key,
-                                  reviewed_profile=reviewed_profile, spec=spec)
+                                  reviewed_profile=reviewed_profile, spec=spec,
+                                  nonce_store=nonce_store)
         output.mkdir(parents=True, mode=0o700)
         junit = output / "postman-junit.xml"
         command = [postman, "collection", "run", str(stage / "security.collection.json"),
@@ -275,6 +279,7 @@ def main(argv=None) -> int:
     parser.add_argument("--trusted-public-key", type=Path, help="Trusted verifier key from an isolated executor")
     parser.add_argument("--profile", type=Path, help="Exact human-reviewed Security Profile")
     parser.add_argument("--spec", type=Path, help="Exact reviewed OpenAPI specification")
+    parser.add_argument("--nonce-store", type=Path, help="Trusted persistent directory for single-use approvals")
     args = parser.parse_args(argv)
     try:
         if args.timeout < 1 or args.timeout > 3600:
@@ -282,7 +287,8 @@ def main(argv=None) -> int:
         code, report = execute(args.package, args.output, args.postman, args.timeout,
                                demo_local=args.demo_local, approval=args.approval,
                                trusted_public_key=args.trusted_public_key,
-                               reviewed_profile=args.profile, spec=args.spec)
+                               reviewed_profile=args.profile, spec=args.spec,
+                               nonce_store=args.nonce_store)
         counts = report["executed_assertions"]
         count_text = f"{counts['passed']}/{counts['total']} assertions" if counts else "no usable assertion report"
         print(f"Execution: {report['execution_status']} ({count_text}); "

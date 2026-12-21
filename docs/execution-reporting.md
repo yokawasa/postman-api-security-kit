@@ -19,7 +19,7 @@ openssl genpkey -algorithm Ed25519 -out /secure/operator-private.pem
 openssl pkey -in /secure/operator-private.pem -pubout -out /protected/operator-public.pem
 ```
 
-The example paths represent **different protected machines or permission domains**, not accessible paths in the agent's workspace. Deliver only the public key to the trusted executor. Signing keys must never be generated or used by an agent.
+Create `/trusted/executor-nonces` as a persistent directory owned by the executor with mode `0700`. Do not permit the agent to choose or change its path. The example paths represent **different protected machines or permission domains**, not accessible paths in the agent's workspace. Deliver only the public key to the trusted executor. Signing keys must never be generated or used by an agent.
 
 In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
 
@@ -36,12 +36,13 @@ python scripts/run_security_tests.py \
   --package /tmp/my-security-tests \
   --profile /tmp/reviewed-security-profile.yaml \
   --spec your-openapi.yaml \
+  --nonce-store /trusted/executor-nonces \
   --approval /tmp/signed-approval.json \
   --trusted-public-key /protected/operator-public.pem \
   --output /tmp/my-security-results
 ```
 
-The approval request refuses blocked profiles, includes a human-readable method/path and assertion-count summary (not raw script text), and should be reviewed alongside the actual Collection before signing. The signature binds the exact bytes of the **reviewed OpenAPI and Security Profile**, Collection, populated environment and generation manifest to the approved target origin, GET-only operation class, fixture scope and expiration (10 minutes by default, up to 30 minutes). A nonce is present but **is not single-use**: replays remain possible during the validity window unless an independent executor implements a protected nonce register. Any change invalidates the approval. An expired or forged approval blocks the Postman launch.
+The approval request refuses blocked profiles, includes a human-readable method/path and assertion-count summary (not raw script text), and should be reviewed alongside the actual Collection before signing. The signature binds the exact bytes of the **reviewed OpenAPI and Security Profile**, Collection, populated environment and generation manifest to the approved target origin, GET-only operation class, fixture scope and expiration (10 minutes by default, up to 30 minutes). The runner atomically consumes each nonce in a persistent, private `--nonce-store` directory; a second use is refused. This only prevents replay when the directory is controlled by the independent executor, is not cleared between runs, and cannot be altered or replaced by the agent. Any change invalidates the approval. An expired or forged approval blocks the Postman launch.
 
 **Critical limitation:** signature verification is enforced **inside this runner**, not at the network layer. An agent with unrestricted shell access can invoke `postman` directly, choose its own trusted public key, or otherwise bypass the runner. Merely passing `--trusted-public-key` from an agent-controlled shell is **not independent human approval**. For real targets, run the verifier and Postman CLI in a separately permissioned execution service or CI worker where the agent **cannot control the trusted key or bypass the verifier**. This implementation establishes a signed artifact format and runner check; a fully isolated executor, replay protection and identity-bound approval issuance remain integration work. Do not claim it protects against a fully compromised execution environment.
 
