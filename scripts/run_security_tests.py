@@ -89,15 +89,19 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         from generate_postman import generate
         from plan_applicability import parse_yaml
         root = Path(__file__).resolve().parents[1]
-        sample = parse_yaml(root / "examples/security-profile.example.yaml")
-        sample["target"].update(authorization_confirmed=True, isolated_environment=True)
-        for group in ("actors", "resources"):
-            for fixture in sample[group].values():
-                fixture["fixture_status"] = "verified"
-        reference = generate(
-            parse_yaml(root / "examples/openapi/orders.yaml"), sample, root
-        )["security.collection.json"]
-        if collection != reference:
+        templates = [
+            ("examples/security-profile.example.yaml", "examples/openapi/orders.yaml"),
+            ("examples/security-profile-query.example.yaml", "examples/openapi/orders-query.yaml"),
+        ]
+        trusted = []
+        for profile_name, spec_name in templates:
+            sample = parse_yaml(root / profile_name)
+            sample["target"].update(authorization_confirmed=True, isolated_environment=True)
+            for group in ("actors", "resources"):
+                for fixture in sample[group].values():
+                    fixture["fixture_status"] = "verified"
+            trusted.append(generate(parse_yaml(root / spec_name), sample, root)["security.collection.json"])
+        if collection not in trusted:
             raise ExecutionError("Demo mode requires the unmodified trusted synthetic Collection")
         if len(collection.get("item", [])) != 1:
             raise ExecutionError("Demo mode requires one BOLA scenario")

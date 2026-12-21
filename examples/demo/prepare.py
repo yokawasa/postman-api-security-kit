@@ -45,9 +45,11 @@ def assert_demo(port: int) -> str:
     return base
 
 
-def prepare(port: int, output: Path) -> dict:
+def prepare(port: int, output: Path, *, query_id: bool = False) -> dict:
     base = assert_demo(port)
-    profile = deepcopy(parse_yaml(ROOT / "examples/security-profile.example.yaml"))
+    profile_name = "security-profile-query.example.yaml" if query_id else "security-profile.example.yaml"
+    spec_name = "orders-query.yaml" if query_id else "orders.yaml"
+    profile = deepcopy(parse_yaml(ROOT / "examples" / profile_name))
     profile["target"].update(
         base_url=base, authorization_confirmed=True, isolated_environment=True,
         notes="Approved exclusively for the operator-started synthetic loopback demonstration."
@@ -55,7 +57,7 @@ def prepare(port: int, output: Path) -> dict:
     for group in ("actors", "resources"):
         for fixture in profile[group].values():
             fixture["fixture_status"] = "verified"
-    package = generate(parse_yaml(ROOT / "examples/openapi/orders.yaml"), profile, ROOT)
+    package = generate(parse_yaml(ROOT / "examples/openapi" / spec_name), profile, ROOT)
     if package["coverage-manifest.json"]["generated_scenarios"] != 1:
         raise ValueError("Expected exactly one demo BOLA scenario")
     environment = deepcopy(package["security.environment.json"])
@@ -78,9 +80,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Prepare a local-only BOLA demonstration Collection")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--query-id", action="store_true", help="Use AUTHZ-OBJ-004 query-ID scenario")
     args = parser.parse_args()
     try:
-        result = prepare(args.port, args.output)
+        result = prepare(args.port, args.output, query_id=args.query_id)
     except (ValueError, GenerationError, OSError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

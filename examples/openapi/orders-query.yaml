@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Synthetic query identifier BOLA API
+  version: 1.0.0
+servers:
+  - url: https://example.invalid
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - bearerAuth: []
+paths:
+  /orders/by-id:
+    get:
+      operationId: findOrderById
+      parameters:
+        - name: orderId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Owner's synthetic order
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
