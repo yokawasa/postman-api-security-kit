@@ -67,7 +67,7 @@ postman collection run <collection.json> -e <environment.json> --no-report-event
 
 The runner never echoes the CLI's raw stdout or stderr: these may contain response data. It writes `postman-junit.xml` and a sanitized `security-execution.json` summary. The JUnit report may itself contain sensitive values in error messages: protect or discard it according to your data handling policy. Use CI secret storage for real tokens and avoid committing a populated environment.
 
-The runner refuses an empty generated Collection or missing required runtime environment values. It refuses to overwrite an existing output directory. It exits 0 only when the CLI succeeds and all emitted JUnit assertions pass. Failure to launch the CLI, a missing or empty JUnit report, a nonzero CLI exit, and any failed/skipped assertion result in nonzero exit.
+The runner refuses an empty generated Collection, missing or disabled required runtime environment values, duplicate environment keys, or unsafe fixture identifiers. Use the generated environment keys, which follow the fixture aliases in the reviewed profile. Fixture IDs must contain only ASCII letters, digits, and `._~-` (excluding `.` and `..` as complete values). It refuses to overwrite an existing output directory. It exits 0 only when the CLI succeeds and all emitted JUnit assertions pass. Failure to launch the CLI, a missing or empty JUnit report, a nonzero CLI exit, and any failed/skipped assertion result in nonzero exit.
 
 ## Separate denominators
 
@@ -78,7 +78,7 @@ The execution summary reports independently:
 | Item | Meaning |
 | --- | --- |
 | `catalog_total` | All defined catalog attack tests (currently 54) |
-| `generated_scenarios` | Scenarios compiled into Postman Collections (currently one BOLA template) |
+| `generated_scenarios` | Scenarios compiled into Postman Collections (three standalone GET templates currently supported) |
 | `generated_requests` | Requests in the generated Collection (two for current BOLA) |
 | `executed_assertions` | JUnit test-case results (total, passed, failed, skipped, errors) |
 | `execution_status` | passed, failed or incomplete; not a security grade |
@@ -88,7 +88,7 @@ No overall "security coverage percentage" is inferred from `passed/total` assert
 
 ## Local end-to-end demo
 
-Follow [Getting Started](user-guide/getting-started.md). The CI workflow [BOLA demo](../.github/workflows/bola-demo.yml) installs Postman CLI, starts the secure loopback API, prepares a synthetic Collection, and checks that the run passes. It then restarts the server in vulnerable mode and verifies that **the test fails**. Both outcomes are expected.
+Follow [Getting Started](user-guide/getting-started.md). The CI workflow [BOLA demo](../.github/workflows/bola-demo.yml) installs Postman CLI, starts the secure loopback API, prepares synthetic Collections for path BOLA, query BOLA and cross-tenant read, and checks that each run passes. It then restarts the server in vulnerable mode and verifies that **the test fails**. Both outcomes are expected.
 
 ```bash
 python examples/demo/server.py --mode secure --port 8765
@@ -103,13 +103,13 @@ No external API is used, no real credentials are involved, and no cloud-reportin
 
 ## Roadmap
 
-The reporting and CI foundation is in place; only AUTHZ-OBJ-001 has a rendering template. The other 53 catalog scenarios remain unimplemented for execution. Expand renderers and per-test traceability before claiming broader coverage. Test failure is evidence of the particular observed security invariant, not proof that every form of authorization weakness was detected.
+The reporting and CI foundation supports AUTHZ-OBJ-001, AUTHZ-OBJ-004 and AUTHZ-TENANT-001 standalone GET templates. The other 51 catalog scenarios remain unimplemented for execution. Expand renderers and per-test traceability before claiming broader coverage. Test failure is evidence of the particular observed security invariant, not proof that every form of authorization weakness was detected.
 
 ## Current validation boundaries
 
 The runner verifies signatures, reviewed profile readiness and exact package hashes for its signed-approval mode; it stages approved packages into private temporary files before executing. An operator check remains necessary: signature validation cannot establish authorization authenticity if the private key or trusted verifier is accessible to the agent, nor can the runner prevent direct CLI invocation outside a protected executor.
 
-Runtime environment requirements currently belong to the single BOLA template. Before adding templates, move their requirements into a versioned manifest contract and validate request counts and per-scenario assertion evidence. The current runner checks scenario counts but cannot prove that every expected assertion ran; even an all-pass report is limited to emitted assertions.
+The runner derives runtime requirements from the generated Collection’s per-request declarations, including the union of variables for all emitted scenarios. This does not widen the single-scenario limit of signed approvals or demo mode. Before adding more families, move these requirements into a versioned, per-scenario manifest contract and validate request counts and per-scenario assertion evidence. The current runner checks scenario counts but cannot prove that every expected assertion ran; even an all-pass report is limited to emitted assertions.
 
 JUnit input is capped at 10 MiB. Launch and timeout failures retain their diagnostic reason alongside report parsing errors. Console diagnostics show the CLI exit code and report error without printing raw CLI output. Filesystem errors return exit code 2.
 

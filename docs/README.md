@@ -25,6 +25,7 @@ Other languages: [日本語](ja/README.md)
 - [OpenAPI Applicability and Inference](openapi-applicability.md)
 - [Security Profile format and validation](security-profile.md)
 - [Postman Collection Generator](postman-generator.md)
+- [Phase 10 query-identifier BOLA demo](phase10-query-bola.md)
 - [Postman CLI Execution, signed approvals and reporting](execution-reporting.md)
 
 ## Machine-readable reference
@@ -39,4 +40,4 @@ Other languages: [日本語](ja/README.md)
 
 - [Roadmap and implementation milestones](roadmap.md)
 
-**Current implementation limit:** only `AUTHZ-OBJ-001` has a Postman execution template. The other catalog scenarios are definitions and do not represent executed test coverage.
+**Current implementation limit:** only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, and `AUTHZ-TENANT-001` have standalone GET Postman execution templates. The other 51 catalog scenarios are definitions and do not represent executed test coverage.

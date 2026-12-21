@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -25,6 +26,33 @@ MAX_JUNIT_BYTES = 10 * 1024 * 1024
 
 class ExecutionError(ValueError):
     """Unsafe, missing, or inconsistent execution inputs."""
+
+
+def required_runtime_keys(collection: dict) -> set[str]:
+    """Read the generator's required-variable declarations; union all requests."""
+    required = set()
+    try:
+        for folder in collection["item"]:
+            for item in folder["item"]:
+                scripts = [event["script"]["exec"] for event in item["event"]
+                           if event["listen"] == "prerequest"]
+                if len(scripts) != 1:
+                    raise ValueError("Expected one pre-request script")
+                declaration = scripts[0][0]
+                prefix = "const required = "
+                if not declaration.startswith(prefix) or not declaration.endswith(";"):
+                    raise ValueError("Missing required-variable declaration")
+                keys = json.loads(declaration[len(prefix):-1])
+                if (not isinstance(keys, list) or "base_url" not in keys or
+                        not all(isinstance(key, str) and re.fullmatch(r"[a-z][a-z0-9_]*", key)
+                                for key in keys)):
+                    raise ValueError("Invalid required-variable declaration")
+                required.update(keys)
+        if not required:
+            raise ValueError("No required variables")
+        return required
+    except (KeyError, TypeError, IndexError, AttributeError, ValueError) as exc:
+        raise ExecutionError("Invalid Collection runtime requirements") from exc
 
 
 def inspect_package(package: Path) -> tuple[dict, dict]:
@@ -46,12 +74,27 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
         raise ExecutionError("Manifest scenario count differs from Collection")
     if not isinstance(environment.get("values"), list):
         raise ExecutionError("Missing environment values")
-    values = {x["key"]: x.get("value") for x in environment["values"] if isinstance(x, dict) and "key" in x}
-    required = ["base_url", "actor_owner_token", "actor_non_owner_token",
-                "fixture_owner_resource_id", "canary_owner_resource"]
-    missing = [k for k in required if not isinstance(values.get(k), str) or not values[k].strip()]
+    values = {}
+    seen = set()
+    for entry in environment["values"]:
+        if not isinstance(entry, dict) or not isinstance(entry.get("key"), str):
+            raise ExecutionError("Invalid environment variable entry")
+        key = entry["key"]
+        if key in seen:
+            raise ExecutionError("Duplicate environment variable key")
+        seen.add(key)
+        if entry.get("enabled", True) is True:
+            values[key] = entry.get("value")
+    required = required_runtime_keys(collection)
+    missing = sorted(k for k in required if not isinstance(values.get(k), str) or not values[k].strip())
     if missing:
         raise ExecutionError("Required runtime environment values missing: " + ", ".join(missing))
+    # Identifiers are substituted into URLs. Restrict them to unreserved
+    # characters so a populated environment cannot introduce URL delimiters.
+    for key in sorted(required):
+        if key.startswith("fixture_") and key.endswith("_id"):
+            if not re.fullmatch(r"[A-Za-z0-9._~-]+", values[key]) or values[key] in (".", ".."):
+                raise ExecutionError("Unsafe runtime fixture identifier: " + key)
     url = values["base_url"]
     try:
         target = urlsplit(url)
@@ -79,33 +122,44 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
                 target.username or target.password or target.query or target.fragment or
                 target.path not in ("", "/")):
             raise ExecutionError("Demo mode allows only http://127.0.0.1:<port>")
-        if values["actor_owner_token"] not in ("demo-owner-token", "fake-owner"):
-            raise ExecutionError("Demo mode requires a synthetic owner token")
-        if values["actor_non_owner_token"] not in ("demo-peer-token", "fake-peer"):
-            raise ExecutionError("Demo mode requires a synthetic peer token")
         # Regenerate the trusted fixture Collection and compare the entire
         # executable payload, including pre-request/test JavaScript. A merely
         # loopback URL check would allow malicious pm.sendRequest() scripts.
         from generate_postman import generate
         from plan_applicability import parse_yaml
         root = Path(__file__).resolve().parents[1]
-        sample = parse_yaml(root / "examples/security-profile.example.yaml")
-        sample["target"].update(authorization_confirmed=True, isolated_environment=True)
-        for group in ("actors", "resources"):
-            for fixture in sample[group].values():
-                fixture["fixture_status"] = "verified"
-        reference = generate(
-            parse_yaml(root / "examples/openapi/orders.yaml"), sample, root
-        )["security.collection.json"]
-        if collection != reference:
+        templates = [
+            ("examples/security-profile.example.yaml", "examples/openapi/orders.yaml"),
+            ("examples/security-profile-query.example.yaml", "examples/openapi/orders-query.yaml"),
+            ("examples/security-profile-tenant.example.yaml", "examples/openapi/orders-tenant.yaml"),
+        ]
+        trusted = []
+        for profile_name, spec_name in templates:
+            sample = parse_yaml(root / profile_name)
+            sample["target"].update(authorization_confirmed=True, isolated_environment=True)
+            for group in ("actors", "resources"):
+                for fixture in sample[group].values():
+                    fixture["fixture_status"] = "verified"
+            trusted.append(generate(parse_yaml(root / spec_name), sample, root)["security.collection.json"])
+        if collection not in trusted:
             raise ExecutionError("Demo mode requires the unmodified trusted synthetic Collection")
+        # Only validate tokens actually used by this trusted Collection;
+        # an unrelated environment entry must not select a different check.
+        synthetic_tokens = {
+            "actor_owner_token": ("demo-owner-token", "fake-owner"),
+            "actor_non_owner_token": ("demo-peer-token", "fake-peer"),
+            "actor_foreign_tenant_user_token": ("demo-foreign-token",),
+        }
+        for key in required_runtime_keys(collection):
+            if key in synthetic_tokens and values[key] not in synthetic_tokens[key]:
+                raise ExecutionError("Demo mode requires a synthetic token: " + key)
         if len(collection.get("item", [])) != 1:
             raise ExecutionError("Demo mode requires one BOLA scenario")
         folder = collection["item"][0]
         requests = folder["item"]
         if len(requests) != 2 or any(
             item["request"]["method"] != "GET" or
-            not item["request"]["url"].startswith("{{base_url}}/orders/") or
+            not item["request"]["url"].startswith(("{{base_url}}/orders/", "{{base_url}}/tenant-orders/")) or
             "://" in item["request"]["url"].replace("{{base_url}}", "")
             for item in requests
         ):

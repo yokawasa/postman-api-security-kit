@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate an offline Postman Collection from explicitly reviewed BOLA bindings.
 
-Only AUTHZ-OBJ-001 (GET, single path identifier) is implemented in this phase.
+Supports reviewed GET cross-user BOLA and cross-tenant reads.
 No HTTP requests are sent; unsupported and blocked tests are reported separately.
 """
 from __future__ import annotations
@@ -14,10 +14,10 @@ import shutil
 import sys
 import tempfile
 
-from plan_applicability import PlanningError, parse_yaml
+from plan_applicability import PlanningError, parse_yaml, operations
 from security_profile import ProfileError, catalog, refine, valid_base_url
 
-SUPPORTED_IDS = frozenset({"AUTHZ-OBJ-001"})
+SUPPORTED_IDS = frozenset({"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"})
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -38,10 +38,13 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     if not path.startswith("/") or "?" in path or "#" in path:
         raise GenerationError(f"{ident}: request path must be a plain OpenAPI path")
     placeholders = PLACEHOLDER.findall(path)
-    if len(placeholders) != 1 or not all("{" + part + "}" in path for part in placeholders):
-        raise GenerationError(f"{ident}: exactly one OpenAPI path identifier is required")
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", placeholders[0]):
-        raise GenerationError(f"{ident}: unsafe OpenAPI identifier name")
+    if ident in ("AUTHZ-OBJ-001", "AUTHZ-TENANT-001"):
+        if len(placeholders) != 1 or not all("{" + part + "}" in path for part in placeholders):
+            raise GenerationError(f"{ident}: exactly one OpenAPI path identifier is required")
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", placeholders[0]):
+            raise GenerationError(f"{ident}: unsafe OpenAPI identifier name")
+    elif ident == "AUTHZ-OBJ-004" and placeholders:
+        raise GenerationError(f"{ident}: query BOLA requires a path without placeholders")
     if len(binding["resources"]) != 1:
         raise GenerationError(f"{ident}: exactly one bound owner resource is required")
     resource = profile["resources"][binding["resources"][0]]
@@ -64,11 +67,24 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     return token_var, owner_var, object_var, canary_var
 
 
-def make_item(binding: dict, definition: dict, profile: dict) -> tuple[dict, list[dict]]:
+def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None = None) -> tuple[dict, list[dict]]:
     token_var, owner_token_var, object_var, canary_var = require_supported_binding(binding, definition, profile)
     path = binding["operation"]["path"]
-    placeholder = PLACEHOLDER.findall(path)[0]
-    relative = path.replace("{" + placeholder + "}", "{{" + object_var + "}}")
+    if definition["id"] == "AUTHZ-OBJ-004":
+        if spec is None:
+            raise GenerationError("Query BOLA requires the original OpenAPI specification")
+        matches = [
+            op for op in operations(spec)
+            if op["method"] == binding["operation"]["method"] and op["path"] == path
+        ]
+        identifiers = matches[0]["identifier_evidence"].get("query", []) if len(matches) == 1 else []
+        if (len(identifiers) != 1 or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", identifiers[0])
+                or any(char in path for char in "?#")):
+            raise GenerationError("Query BOLA requires exactly one unambiguous, safe query identifier")
+        relative = path + "?" + identifiers[0] + "={{" + object_var + "}}"
+    else:
+        placeholder = PLACEHOLDER.findall(path)[0]
+        relative = path.replace("{" + placeholder + "}", "{{" + object_var + "}}")
     # Do not render any arbitrary profile content inside the JavaScript.
     allowed = json.dumps(binding["allowed_statuses"])
     required_variables = ["base_url", token_var, owner_token_var, object_var, canary_var]
@@ -80,10 +96,14 @@ def make_item(binding: dict, definition: dict, profile: dict) -> tuple[dict, lis
         "    throw new Error('Required runtime variable is missing: ' + key);",
         "  }",
         "}",
+        "const objectId = pm.environment.get(" + json.dumps(object_var) + ");",
+        "if (/[^A-Za-z0-9._~-]/.test(objectId) || objectId === '.' || objectId === '..') {",
+        "  throw new Error('Unsafe runtime fixture identifier');",
+        "}",
     ]
     baseline_script = [
         "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
-        "pm.test('Owner can read the fixture before negative testing', function () {",
+        "pm.test(" + json.dumps("Owner can read the fixture before negative testing") + ", function () {",
         "  pm.expect(pm.response.code).to.be.within(200, 299);",
         "  pm.expect(pm.response.text(), 'Owner canary must appear in the baseline body').to.include(canary);",
         "});",
@@ -91,10 +111,10 @@ def make_item(binding: dict, definition: dict, profile: dict) -> tuple[dict, lis
     test_script = [
         "const accepted = " + allowed + ";",
         "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
-        "pm.test('Expected authorization denial status', function () {",
+        "pm.test(" + json.dumps("Expected authorization denial status") + ", function () {",
         "  pm.expect(accepted).to.include(pm.response.code);",
         "});",
-        "pm.test('Owner canary is not disclosed to non-owner', function () {",
+        "pm.test(" + json.dumps("Owner canary is not disclosed to non-owner") + ", function () {",
         "  pm.expect(canary, 'Missing owner canary').to.be.a('string').and.not.empty;",
         "  pm.expect(pm.response.text()).not.to.include(canary);",
         "});",
@@ -138,6 +158,14 @@ def make_item(binding: dict, definition: dict, profile: dict) -> tuple[dict, lis
     return item, variables
 
 
+def assertion_names(test_lines: list[str]) -> list[str]:
+    """Decode the JSON string titles emitted by our own test templates."""
+    return [
+        json.JSONDecoder().raw_decode(line[len("pm.test("):])[0]
+        for line in test_lines if line.startswith("pm.test(")
+    ]
+
+
 def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
     if not valid_base_url(profile.get("target", {}).get("base_url")):
         raise GenerationError("Invalid target base URL")
@@ -148,6 +176,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
     emitted = []
     variables: dict[str, dict] = {}
     outcomes = []
+    traceability = []
     for row in plan["results"]:
         assessments = row["profile_assessments"]
         if not assessments:
@@ -166,15 +195,39 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
             binding = bindings[(row["test_id"], op["method"], op["path"])]
             definition = definitions[row["test_id"]]
             try:
-                item, required_variables = make_item(binding, definition, profile)
+                item, required_variables = make_item(binding, definition, profile, spec)
             except GenerationError as exc:
                 outcomes.append({**label, "status": "unsupported", "reason": str(exc)})
                 continue
             emitted.append(item)
+            # Explicitly track how a reviewed binding becomes a generated
+            # Collection request and assertion. No execution is implied.
+            traceability.append({
+                "test_id": row["test_id"],
+                "operation": op,
+                "profile_review_state": binding["review_state"],
+                "expected_decision": binding["decision"],
+                "collection_folder": item["name"],
+                "requests": [
+                    {
+                        "name": request["name"],
+                        "method": request["request"]["method"],
+                        "url": request["request"]["url"],
+                        "assertions": [
+                            name
+                            for event in request["event"]
+                            if event["listen"] == "test"
+                            for name in assertion_names(event["script"]["exec"])
+                        ],
+                    }
+                    for request in item["item"]
+                ],
+                "evidence_status": "generated_only",
+            })
             for entry in required_variables:
                 variables.setdefault(entry["key"], entry)
             outcomes.append({**label, "status": "generated",
-                             "reason": "Safe GET denial template rendered; runtime values remain unset"})
+                             "reason": "Reviewed GET denial template rendered; runtime values remain unset"})
     collection = {
         "info": {"name": "API Security — generated authorization tests",
                  "description": "Generated from reviewed profile bindings; do not use without target authorization.",
@@ -189,8 +242,9 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
         "profile_version": profile["schema_version"],
         "total_catalog_tests": len(plan["results"]),
         "generated_scenarios": len(emitted),
-        "generated_requests": 2 * len(emitted),
+        "generated_requests": sum(len(scenario["item"]) for scenario in emitted),
         "supported_test_ids": sorted(SUPPORTED_IDS),
+        "generation_traceability": traceability,
         "outcomes": outcomes,
         "notice": ("Generated does not mean executed, passed or safe for production. "
                    "All environment values are deliberately blank. "

@@ -108,17 +108,19 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
         if problems:
             raise ApprovalError("Invalid reviewed profile: " + "; ".join(problems))
         report = refine(contract, policy, root)
-        ready = [a for row in report["results"] if row["test_id"] == "AUTHZ-OBJ-001"
+        supported = {"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"}
+        ready = [(row["test_id"], a) for row in report["results"] if row["test_id"] in supported
                  for a in row["profile_assessments"] if a["status"] == "ready"]
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         generated = [r for r in manifest["outcomes"]
-                     if r["test_id"] == "AUTHZ-OBJ-001" and r["status"] == "generated"]
+                     if r["test_id"] in supported and r["status"] == "generated"]
         if (len(ready) != 1 or len(generated) != 1 or
-                ready[0]["operation"] != generated[0]["operation"] or
+                ready[0][0] != generated[0]["test_id"] or
+                ready[0][1]["operation"] != generated[0]["operation"] or
                 manifest["generated_scenarios"] != 1 or
                 manifest["generated_requests"] != 2):
             raise ApprovalError("No matching ready BOLA profile binding")
-        return ready[0]["operation"]
+        return ready[0][1]["operation"]
     except (OSError, KeyError, TypeError, ValueError) as exc:
         if isinstance(exc, ApprovalError):
             raise

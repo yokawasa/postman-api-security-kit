@@ -239,6 +239,45 @@ class SignedApprovalTests(unittest.TestCase):
         with self.assertRaisesRegex(ApprovalError, "Out-of-scope request"):
             build_request(self.package, self.profile, self.spec)
 
+    def test_phase10_get_variants_support_signed_ready_approval(self):
+        for suffix in ("query", "tenant"):
+            with self.subTest(suffix=suffix):
+                spec_path = ROOT / "examples/openapi" / ("orders-" + suffix + ".yaml")
+                spec = parse_yaml(spec_path)
+                profile = parse_yaml(
+                    ROOT / "examples" / ("security-profile-" + suffix + ".example.yaml")
+                )
+                profile["target"].update(
+                    base_url="https://api.example.test",
+                    authorization_confirmed=True, isolated_environment=True,
+                )
+                for group in ("actors", "resources"):
+                    for entry in profile[group].values():
+                        entry["fixture_status"] = "verified"
+                pkg = generate(spec, profile, ROOT)
+                self.assertEqual(1, pkg["coverage-manifest.json"]["generated_scenarios"])
+                runtime = {
+                    "base_url": "https://api.example.test",
+                    "actor_owner_token": "synthetic-owner",
+                    "actor_non_owner_token": "synthetic-peer",
+                    "fixture_owner_resource_id": "synthetic-id",
+                    "canary_owner_resource": "synthetic-canary",
+                    "actor_foreign_tenant_user_token": "synthetic-foreign",
+                    "fixture_tenant_resource_id": "synthetic-id",
+                    "canary_tenant_resource": "synthetic-canary",
+                }
+                for entry in pkg["security.environment.json"]["values"]:
+                    entry["value"] = runtime[entry["key"]]
+                folder = self.root / ("package-" + suffix)
+                write_package(pkg, folder)
+                profile_file = self.root / ("review-" + suffix + ".yaml")
+                profile_file.write_text(__import__("yaml").safe_dump(profile))
+                request = build_request(folder, profile_file, spec_path)
+                signed = sign_request(request, self.private_pem)
+                validated = verify(folder, profile_file, spec_path, signed, self.public_pem)
+                self.assertEqual(request["review_summary"], validated["review_summary"])
+                self.assertEqual(2, len(validated["review_summary"]["requests"]))
+
     def test_noncanonical_target_rejected(self):
         for bad in ("http://user:pass@example.com", "https://example.com/path",
                     "https://example.com/?a=1", "file:///etc/passwd"):

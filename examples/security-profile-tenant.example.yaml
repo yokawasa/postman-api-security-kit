@@ -1,0 +1,42 @@
+# Synthetic cross-tenant example; no live credentials or resource identifiers.
+schema_version: "0.1.0"
+target:
+  base_url: "https://example.invalid"
+  authorization_confirmed: false
+  isolated_environment: false
+  notes: "Target not authorized; use isolated reviewed fixtures only."
+actors:
+  owner:
+    role: "user"
+    tenant: "tenant_a"
+    fixture: "owner"
+    fixture_status: "configured"
+  foreign_tenant_user:
+    role: "user"
+    tenant: "tenant_b"
+    fixture: "foreign_tenant_user"
+    fixture_status: "configured"
+resources:
+  tenant_resource:
+    owner_actor: "owner"
+    tenant: "tenant_a"
+    fixture: "tenant_resource"
+    fixture_status: "configured"
+    protected_properties: ["ownerId"]
+authorization:
+  - actor: "foreign_tenant_user"
+    resource: "tenant_resource"
+    operation: "GET /tenant-orders/{orderId}"
+    decision: "deny"
+workflows: {}
+bindings:
+  - test_id: "AUTHZ-TENANT-001"
+    operation: {method: "GET", path: "/tenant-orders/{orderId}"}
+    actor: "foreign_tenant_user"
+    resources: ["tenant_resource"]
+    decision: "deny"
+    review_state: "confirmed"
+    oracle: "Users from tenant_b must not read isolated tenant_a order data."
+    allowed_statuses: [403, 404]
+    isolation_verified: false
+    reason: "The owner and foreign user belong to different known tenants."

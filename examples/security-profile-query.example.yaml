@@ -1,0 +1,42 @@
+# Illustrative configuration only. No real credentials or object IDs.
+schema_version: "0.1.0"
+target:
+  base_url: "https://example.invalid"
+  authorization_confirmed: false
+  isolated_environment: false
+  notes: "Only set approved flags after verifying an isolated authorized test target."
+actors:
+  owner:
+    role: "user"
+    tenant: "tenant_a"
+    fixture: "owner"
+    fixture_status: "configured"
+  non_owner:
+    role: "user"
+    tenant: "tenant_a"
+    fixture: "non_owner"
+    fixture_status: "configured"
+resources:
+  owner_resource:
+    owner_actor: "owner"
+    tenant: "tenant_a"
+    fixture: "owner_resource"
+    fixture_status: "configured"
+    protected_properties: ["ownerId"]
+authorization:
+  - actor: "non_owner"
+    resource: "owner_resource"
+    operation: "GET /orders/by-id"
+    decision: "deny"
+workflows: {}
+bindings:
+  - test_id: "AUTHZ-OBJ-004"
+    operation: {method: "GET", path: "/orders/by-id"}
+    actor: "non_owner"
+    resources: ["owner_resource"]
+    decision: "deny"
+    review_state: "confirmed"
+    oracle: "A valid peer must not read the owner's order through the query ID."
+    allowed_statuses: [403, 404]
+    isolation_verified: false
+    reason: "Owner and non-owner are different users in one tenant."

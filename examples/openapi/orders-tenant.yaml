@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Synthetic cross-tenant GET API
+  version: 1.0.0
+servers:
+  - url: https://example.invalid
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - bearerAuth: []
+paths:
+  /tenant-orders/{orderId}:
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: readTenantOrder
+      responses:
+        "200":
+          description: Authorized owner
+        "403":
+          description: Foreign tenant access denied
+        "404":
+          description: Not found

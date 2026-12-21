@@ -13,9 +13,13 @@ on:
       - "schema/**"
       - "examples/openapi/**"
       - "examples/security-profile.example.yaml"
+      - "examples/security-profile-query.example.yaml"
+      - "examples/security-profile-tenant.example.yaml"
       - "requirements-dev.txt"
       - "tests/test_execution_report.py"
       - "tests/test_execution_approval.py"
+      - "tests/test_phase10_query_bola.py"
+      - "tests/test_phase10_tenant_bola.py"
       - ".github/workflows/bola-demo.yml"
   push:
     branches: [main]
@@ -67,6 +71,10 @@ jobs:
 
           start_demo secure
           python examples/demo/prepare.py --port 8765 --output /tmp/bola-demo-package
+          python examples/demo/prepare.py --query-id --port 8765 --output /tmp/bola-query-package
+          python examples/demo/prepare.py --tenant-id --port 8765 --output /tmp/bola-tenant-package
+          python scripts/run_security_tests.py --demo-local --package /tmp/bola-query-package --output /tmp/bola-demo-reports/secure-query
+          python scripts/run_security_tests.py --demo-local --package /tmp/bola-tenant-package --output /tmp/bola-demo-reports/secure-tenant
           python scripts/run_security_tests.py --demo-local --package /tmp/bola-demo-package --output /tmp/bola-demo-reports/secure
           python - <<'PY'
           import json
@@ -75,14 +83,29 @@ jobs:
           assert r['generated_scenarios']==1
           assert r['executed_assertions']['total']>=3
           PY
+          python - <<'PY'
+          import json
+          r=json.load(open('/tmp/bola-demo-reports/secure-query/security-execution.json'))
+          assert r['execution_status']=='passed',r
+          assert r['generated_scenarios']==1
+          assert r['executed_assertions']['total']>=3
+          tenant=json.load(open('/tmp/bola-demo-reports/secure-tenant/security-execution.json'))
+          assert tenant['execution_status']=='passed',tenant
+          assert tenant['generated_scenarios']==1
+          assert tenant['executed_assertions']['total']>=3
+          PY
           stop_demo
 
           start_demo vulnerable
           set +e
           python scripts/run_security_tests.py --demo-local --package /tmp/bola-demo-package --output /tmp/bola-demo-reports/vulnerable
           code=$?
+          python scripts/run_security_tests.py --demo-local --package /tmp/bola-query-package --output /tmp/bola-demo-reports/vulnerable-query
+          query_code=$?
+          python scripts/run_security_tests.py --demo-local --package /tmp/bola-tenant-package --output /tmp/bola-demo-reports/vulnerable-tenant
+          tenant_code=$?
           set -e
-          if [[ "$code" -eq 0 ]]; then
+          if [[ "$code" -eq 0 || "$query_code" -eq 0 || "$tenant_code" -eq 0 ]]; then
             echo "ERROR: vulnerable demo incorrectly passed"
             exit 1
           fi
@@ -91,6 +114,12 @@ jobs:
           r=json.load(open('/tmp/bola-demo-reports/vulnerable/security-execution.json'))
           assert r['execution_status']=='failed',r
           assert r['executed_assertions']['failed']>=1
+          q=json.load(open('/tmp/bola-demo-reports/vulnerable-query/security-execution.json'))
+          assert q['execution_status']=='failed',q
+          assert q['executed_assertions']['failed']>=1
+          t=json.load(open('/tmp/bola-demo-reports/vulnerable-tenant/security-execution.json'))
+          assert t['execution_status']=='failed',t
+          assert t['executed_assertions']['failed']>=1
           PY
       - name: Upload synthetic demo reports
         if: always()

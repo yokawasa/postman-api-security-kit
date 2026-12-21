@@ -837,6 +837,8 @@ These are **new development phases after the historical Phase 0–7 foundation**
 
 ## Phase 10 — Broaden Test Generation by Risk and Supportability
 
+**Implementation checkpoint (first increment):** `AUTHZ-OBJ-004` query-identifier GET BOLA and `AUTHZ-TENANT-001` cross-tenant GET renderers, explicit Security Profile examples, Agent Skill path/query BOLA candidate questions, isolated local secure/vulnerable demo endpoints and Postman CLI CI checks are implemented in PR #17. These are **three** executable catalog templates total, not 54; mutation, property/function/tenant isolation, cleanup/fixture policy enforcement and complete per-assertion traceability remain future increments of Phase 10. Phase 8 live cross-agent acceptance is still pending.
+
 **Goal:** Expand beyond `AUTHZ-OBJ-001` in a sequence that keeps correctness and usability ahead of catalog size.
 
 **Deliverables:**
