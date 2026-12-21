@@ -1,0 +1,11 @@
+# Explain results without overclaiming
+
+`inspect` lists **structural candidates** inferred from OpenAPI. It does not know the actual access-control policy.
+
+`propose` outputs a **draft** Security Profile, with policy suggestions but no execution approval.
+
+`refine` reports whether a test is `blocked`, `ready`, `not_applicable`, `flow_required`, etc. Current readiness is based on profile declarations; it does not authenticate the developer's approval.
+
+`generate_postman.py` emits a **generated** Collection only for supported, reviewed inputs. One BOLA read scenario is currently supported; 54 catalog definitions are not 54 runnable tests.
+
+Postman CLI results are **observed assertions**, not a proof of universal safety or OWASP compliance. A positive owner baseline and an explicit 403/404 denial both matter; a 401 is not a BOLA pass. Explain the API operation, expected rule, observed outcome and untested risks without revealing tokens or sensitive response bodies.
