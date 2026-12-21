@@ -97,7 +97,7 @@ class SignedApprovalTests(unittest.TestCase):
         env = self.package / "security.environment.json"
         env.write_text(env.read_text() + " ", encoding="utf-8")
         with self.assertRaisesRegex(ApprovalError, "modified"):
-            verify(self.package, self.approval, self.public_pem)
+            verify(self.package, self.profile, self.approval, self.public_pem)
         env.write_text(env.read_text()[:-1], encoding="utf-8")
         future = datetime.now(timezone.utc) + timedelta(days=2)
         with self.assertRaisesRegex(ApprovalError, "expired"):
