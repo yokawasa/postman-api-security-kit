@@ -1,0 +1,125 @@
+"""Signed target/package approvals and fail-closed runner tests."""
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from execution_approval import (
+    ApprovalError, build_request, canonical_origin, sign_request, verify,
+    package_fingerprint,
+)
+from run_security_tests import ExecutionError, execute
+from generate_postman import generate, write_package
+from plan_applicability import parse_yaml
+
+
+class SignedApprovalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
+        profile["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for group in ("actors", "resources"):
+            for fixture in profile[group].values():
+                fixture["fixture_status"] = "verified"
+        cls.generated = generate(
+            parse_yaml(ROOT / "examples/openapi/orders.yaml"), profile, ROOT
+        )
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.package = self.root / "package"
+        generated = deepcopy(self.generated)
+        values = {
+            "base_url": "https://api.example.test",
+            "actor_owner_token": "synthetic-owner",
+            "actor_non_owner_token": "synthetic-peer",
+            "fixture_owner_resource_id": "test-order",
+            "canary_owner_resource": "synthetic-canary",
+        }
+        for value in generated["security.environment.json"]["values"]:
+            value["value"] = values[value["key"]]
+        write_package(generated, self.package)
+        self.private = Ed25519PrivateKey.generate()
+        self.private_pem = self.private.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption()
+        )
+        self.public_pem = self.private.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        self.approval = sign_request(build_request(self.package), self.private_pem)
+
+    def test_valid_signed_package_and_origin(self):
+        result = verify(self.package, self.approval, self.public_pem)
+        self.assertEqual("https://api.example.test:443", result["target_origin"])
+        self.assertEqual(set(package_fingerprint(self.package)),
+                         set(result["package_hashes"]))
+
+    def test_forged_signature_and_wrong_key_rejected(self):
+        bad = deepcopy(self.approval)
+        bad["request"]["target_origin"] = "https://other.example:443"
+        with self.assertRaises(ApprovalError):
+            verify(self.package, bad, self.public_pem)
+        other = Ed25519PrivateKey.generate().public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        with self.assertRaises(ApprovalError):
+            verify(self.package, self.approval, other)
+
+    def test_package_mutation_and_expiration_rejected(self):
+        env = self.package / "security.environment.json"
+        env.write_text(env.read_text() + " ", encoding="utf-8")
+        with self.assertRaisesRegex(ApprovalError, "modified"):
+            verify(self.package, self.approval, self.public_pem)
+        env.write_text(env.read_text()[:-1], encoding="utf-8")
+        future = datetime.now(timezone.utc) + timedelta(days=2)
+        with self.assertRaisesRegex(ApprovalError, "expired"):
+            verify(self.package, self.approval, self.public_pem, now=future)
+
+    def test_runner_requires_signed_approval_before_cli(self):
+        with patch("run_security_tests.subprocess.run") as cli:
+            with self.assertRaisesRegex(ExecutionError, "Independent execution approval"):
+                execute(self.package, self.root / "report")
+            with self.assertRaisesRegex(ExecutionError, "synthetic owner"):
+                execute(self.package, self.root / "report", demo_local=True)
+            cli.assert_not_called()
+
+    def test_signed_runner_denies_modified_package_before_cli(self):
+        signed = self.root / "approval.json"
+        signed.write_text(json.dumps(self.approval), encoding="utf-8")
+        pub = self.root / "public.pem"
+        pub.write_bytes(self.public_pem)
+        with patch("run_security_tests.subprocess.run") as cli:
+            with self.assertRaises(ExecutionError):
+                execute(self.package, self.root / "report", approval=signed)
+            cli.assert_not_called()
+        package_collection = self.package / "security.collection.json"
+        package_collection.write_text(package_collection.read_text() + " ")
+        with patch("run_security_tests.subprocess.run") as cli:
+            with self.assertRaisesRegex(ExecutionError, "mismatched"):
+                execute(self.package, self.root / "report",
+                        approval=signed, trusted_public_key=pub)
+            cli.assert_not_called()
+
+    def test_noncanonical_target_rejected(self):
+        for bad in ("http://user:pass@example.com", "https://example.com/path",
+                    "https://example.com/?a=1", "file:///etc/passwd"):
+            with self.subTest(target=bad), self.assertRaises(ApprovalError):
+                canonical_origin(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
