@@ -4,9 +4,9 @@
 
 ## 1. Purpose and product boundary
 
-`postman-api-security-kit` aims to make API security testing accessible to **API developers without specialized authorization expertise**. The proposed primary experience uses a portable **Agent Skill** with Claude Code or Codex. The LLM explains candidate risks and asks for missing facts; existing deterministic tools validate declared policy fields and render tests. **Human-approval provenance and target-bound execution permission are not currently enforced independently of the agent.** The Skill itself is planned, not implemented.
+`postman-api-security-kit` aims to make API security testing accessible to **API developers without specialized authorization expertise**. The proposed primary experience uses a portable **Agent Skill** with Claude Code or Codex. The LLM explains candidate risks and asks for missing facts; existing deterministic tools validate declared policy fields and render tests. **Human-approval provenance and target-bound execution permission are not currently enforced independently of the agent.** The initial Agent Skill package and structured proposal interface are implemented; repeated real-client evaluation remains outstanding.
 
-The project's security focus is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations and state-dependent actions. The current foundation supports OpenAPI planning, Security Profile validation, one executable BOLA scenario, Postman CLI and CI reporting.
+The project's security focus is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations and state-dependent actions. The current foundation supports OpenAPI planning, Security Profile validation, three executable standalone authorization GET scenarios (path/query BOLA and cross-tenant read), Postman CLI and CI reporting.
 
 The project is an **independent, unofficial Postman-related open-source package**. It is not an official Postman product or supported by Postman.
 
@@ -117,7 +117,7 @@ OpenAPI provides the machine-readable API surface (paths, operations, parameters
 
 A **Security Profile** supplies that policy intent (actors, roles, ownership, tenant scopes, protected properties and allowed state changes). Fixtures or setup/cleanup instructions supply concrete test identities and resources. Credentials must be loaded at runtime from secrets/environment variables, **never committed to the repository or embedded in a generated Collection**.
 
-### 3.5 LLM agent and portable Agent Skill (planned)
+### 3.5 LLM agent and portable Agent Skill (initial implementation)
 
 The **Agent Skill** is the default beginner-facing integration. It supplies *procedural instructions* to an existing coding agent (Claude Code or Codex): discover OpenAPI candidates, ask developers targeted plain-language questions, draft a Security Profile, require explicit human review, invoke existing validation/generation commands, and explain observed results. It is **not a new authorization authority** and does not need a custom UI or MCP server to function.
 
@@ -142,7 +142,7 @@ See the [Agent Skills design contract](./agent-skills-design.md) for the propose
 
 The planner reports current structural statuses such as `candidate`, `context_required`, `flow_required`, and `no_structural_match`. After an operator-reviewed Security Profile is provided, the refinement tool reports per-binding `blocked`, `ready`, or explicitly reviewed `not_applicable`. These are distinct from execution success. The Skill cannot turn structural guesses into verified policy or claim unsupported cases are applicable.
 
-For selected, supported tests, the generator produces a Postman Collection, blank environment **template**, and generation manifest; today the executable template covers `AUTHZ-OBJ-001` only. Generated requests need deterministic setup, unambiguous expectations, cleanup where possible, and safe defaults. Mutating, resource-heavy, or potentially disruptive checks are disabled by default until explicitly enabled against an authorized environment.
+For selected, supported tests, the generator produces a Postman Collection, blank environment **template**, and generation manifest; the executable templates cover `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004` and `AUTHZ-TENANT-001`. Generated requests need deterministic setup, unambiguous expectations, cleanup where possible, and safe defaults. Mutating, resource-heavy, or potentially disruptive checks are disabled by default until explicitly enabled against an authorized environment.
 
 ### 3.8 Execution and reports
 
