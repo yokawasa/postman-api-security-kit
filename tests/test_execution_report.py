@@ -12,7 +12,7 @@ import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"scripts"))
-from run_security_tests import summarize_junit, summary, execute, main, ExecutionError
+from run_security_tests import summarize_junit, summary, execute, main, ExecutionError, inspect_package
 from generate_postman import generate, write_package
 from plan_applicability import parse_yaml
 
@@ -65,7 +65,7 @@ class ExecutionTests(unittest.TestCase):
                 output.write_text('<testsuite><testcase name="a"/><testcase name="b"/></testsuite>')
                 return subprocess.CompletedProcess(cmd,0,stdout=b"token-not-to-save",stderr=b"")
             with patch("run_security_tests.subprocess.run",side_effect=fake_cli):
-                status,report=execute(package,folder/"passed")
+                status,report=execute(package,folder/"passed", demo_local=True)
             self.assertEqual(0,status)
             self.assertEqual("passed",report["execution_status"])
             content=(folder/"passed/security-execution.json").read_text()
@@ -75,7 +75,7 @@ class ExecutionTests(unittest.TestCase):
                 output.write_text('<testsuite><testcase name="a"><failure message="secret"/></testcase></testsuite>')
                 return subprocess.CompletedProcess(cmd,1,stdout=b"",stderr=b"")
             with patch("run_security_tests.subprocess.run",side_effect=failing_cli):
-                status,report=execute(package,folder/"failed")
+                status,report=execute(package,folder/"failed", demo_local=True)
             self.assertEqual(1,status)
             self.assertEqual("failed",report["execution_status"])
             self.assertNotIn("secret",json.dumps(report))
@@ -88,7 +88,7 @@ class ExecutionTests(unittest.TestCase):
             write_package(blocked,package)
             with patch("run_security_tests.subprocess.run") as call:
                 with self.assertRaises(ExecutionError):
-                    execute(package,Path(folder)/"report")
+                    execute(package,Path(folder)/"report", demo_local=True)
                 call.assert_not_called()
 
     def test_failed_cli_missing_report_cannot_pass(self):
@@ -97,7 +97,7 @@ class ExecutionTests(unittest.TestCase):
             package=base/"package"
             write_package(self.demo_package("http://127.0.0.1:8765"),package)
             with patch("run_security_tests.subprocess.run",return_value=subprocess.CompletedProcess([],1,b"",b"")):
-                status,report=execute(package,base/"failed")
+                status,report=execute(package,base/"failed", demo_local=True)
             self.assertEqual(1,status)
             self.assertEqual("incomplete",report["execution_status"])
             self.assertIsNone(report["executed_assertions"])
@@ -107,7 +107,7 @@ class ExecutionTests(unittest.TestCase):
             package=Path(folder)/"package"
             write_package(self.package,package)
             with self.assertRaisesRegex(ExecutionError,"Required runtime"):
-                execute(package,Path(folder)/"report")
+                execute(package,Path(folder)/"report", demo_local=True)
 
 
 
@@ -118,7 +118,7 @@ class ExecutionTests(unittest.TestCase):
                 base = Path(folder)
                 write_package(self.demo_package("http://127.0.0.1:8765"), base / "package")
                 with patch("run_security_tests.subprocess.run", side_effect=error):
-                    status, report = execute(base / "package", base / "report")
+                    status, report = execute(base / "package", base / "report", demo_local=True)
                 self.assertEqual(1, status)
                 self.assertEqual("incomplete", report["execution_status"])
                 self.assertIn(type(error).__name__, report["report_error"])
@@ -134,7 +134,7 @@ class ExecutionTests(unittest.TestCase):
                     Path(cmd[-1]).write_text('<testsuite><testcase>' + child + '</testcase></testsuite>')
                     return subprocess.CompletedProcess(cmd, cli_code)
                 with patch("run_security_tests.subprocess.run", side_effect=fake_cli):
-                    status, report = execute(base / "package", base / "report")
+                    status, report = execute(base / "package", base / "report", demo_local=True)
                 self.assertEqual(1, status)
                 self.assertEqual("failed", report["execution_status"])
 
@@ -145,12 +145,12 @@ class ExecutionTests(unittest.TestCase):
             write_package(package, base / "package")
             with patch("run_security_tests.subprocess.run") as call:
                 with self.assertRaisesRegex(ExecutionError, "Output exists"):
-                    execute(base / "package", base)
+                    execute(base / "package", base, demo_local=True)
                 manifest = package["coverage-manifest.json"]
                 manifest["generated_scenarios"] += 1
                 (base / "package/coverage-manifest.json").write_text(json.dumps(manifest))
                 with self.assertRaisesRegex(ExecutionError, "scenario count"):
-                    execute(base / "package", base / "report")
+                    execute(base / "package", base / "report", demo_local=True)
                 call.assert_not_called()
 
     def test_invalid_and_oversized_junit(self):
@@ -187,7 +187,7 @@ class ExecutionTests(unittest.TestCase):
                 write_package(self.demo_package(target), base / "package")
                 with patch("run_security_tests.subprocess.run") as call:
                     with self.assertRaisesRegex(ExecutionError, "HTTP"):
-                        execute(base / "package", base / "report")
+                        execute(base / "package", base / "report", demo_local=True)
                     call.assert_not_called()
 
     def test_target_warning_does_not_print_environment_secrets(self):
@@ -195,8 +195,8 @@ class ExecutionTests(unittest.TestCase):
             base = Path(folder)
             write_package(self.demo_package("https://example.test"), base / "package")
             err = io.StringIO()
-            with redirect_stderr(err), patch("run_security_tests.subprocess.run", side_effect=FileNotFoundError):
-                execute(base / "package", base / "report")
+            with redirect_stderr(err):
+                inspect_package(base / "package")
             self.assertIn("authorized environment", err.getvalue())
             self.assertNotIn("fake-owner", err.getvalue())
 

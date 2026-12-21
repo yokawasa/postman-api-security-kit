@@ -14,7 +14,7 @@ The helper checks a static local health payload. This **is not authentication**;
 
 Ask the developer **separately** whether to execute the Postman Collection against that specific localhost demo. Only after an explicit yes:
 ```bash
-python scripts/run_security_tests.py \
+python scripts/run_security_tests.py --demo-local \
   --package /tmp/api-security-skill-demo \
   --output /tmp/api-security-demo-secure-results
 ```

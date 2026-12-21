@@ -94,5 +94,9 @@ jobs:
           assert not p["target"]["isolated_environment"]
           assert all(v["fixture_status"] == "missing" for v in p["actors"].values())
           PY
+      - name: Check Phase 9 structured profile readiness
+        run: |
+          python scripts/profile_review.py status --spec examples/openapi/orders.yaml --profile examples/security-profile.example.yaml > /tmp/phase9-readiness.json
+          python -m json.tool /tmp/phase9-readiness.json > /dev/null
       - name: Run validator tests
         run: python -m unittest discover -s tests -v

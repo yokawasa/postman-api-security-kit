@@ -37,4 +37,4 @@ The default CI unit-test suite skips these integration tests unless explicitly e
 
 ## Automated execution reports
 
-Use `python scripts/run_security_tests.py --package /tmp/my-security-tests --output /tmp/my-security-results` to run Postman CLI and create a sanitized JSON summary plus a JUnit XML file. See [Execution and Reporting](../execution-reporting.md). Do not upload JUnit reports from real APIs to a public artifact store without checking their contents.
+For real targets, use signed, target/package-bound execution approval in a protected runner as described in [Execution and Reporting](../execution-reporting.md). For the synthetic loopback demo only, use `python scripts/run_security_tests.py --demo-local --package /tmp/my-security-tests --output /tmp/my-security-results` to run Postman CLI and create a sanitized JSON summary plus a JUnit XML file. See [Execution and Reporting](../execution-reporting.md). Do not upload JUnit reports from real APIs to a public artifact store without checking their contents.

@@ -51,6 +51,9 @@ python scripts/security_profile.py validate \
 python scripts/security_profile.py refine \
   --spec examples/openapi/orders.yaml \
   --profile /tmp/api-security-draft.yaml
+python scripts/profile_review.py status \
+  --spec examples/openapi/orders.yaml \
+  --profile /tmp/api-security-draft.yaml
 ```
 
 **Important scope limitation:** the conversational answers file is used only to create a **proposed, blocked profile**. It does **not** feed the localhost demo generator. `examples/demo/prepare.py` uses an independent, fixed synthetic profile to generate the runnable demo Collection. The answer-driven path is not yet an end-to-end generation flow for a real API.
@@ -59,11 +62,11 @@ The draft is schema-valid but **always blocked**: no human approval provenance, 
 
 ## Local demo only
 
-The Skill can explain and, **after separate user approval**, prepare and execute the existing synthetic localhost BOLA API through `scripts/run_security_tests.py` (not a bare Postman CLI invocation) as described in [Getting Started](user-guide/getting-started.md). The localhost demo has fake credentials and an intentionally vulnerable switch. There is no independently enforced approval mechanism for arbitrary remote targets yet. The Skill must **not** run HTTP requests against real APIs or enable profile flags merely to make a test generate.
+The Skill can explain and, **after separate user approval**, prepare and execute the existing synthetic localhost BOLA API through `scripts/run_security_tests.py` (not a bare Postman CLI invocation) as described in [Getting Started](user-guide/getting-started.md). The localhost demo has fake credentials and an intentionally vulnerable switch. The Phase 9 runner rejects unready signed profiles, uses an auditable request summary and a single-use nonce store, and supports a signed approval artifact, but an independent signing authority and a network-restricted execution environment are **not provisioned automatically**. The Skill continues to allow only synthetic demo execution. See [Execution and Reporting](execution-reporting.md) for the requirements. The Skill must **not** run HTTP requests against real APIs or enable profile flags merely to make a test generate.
 
 ### Recommended agent permissions
 
-Run the Skill in a sandboxed or restricted workspace. Where the agent supports command/tool allowlists, allow only the offline `skill_workflow.py inspect/propose` and `security_profile.py validate/refine` commands and necessary read operations by default. Do **not** broadly allow shell access, arbitrary Python, `curl`, `postman`, or `run_security_tests.py` for real targets. For the localhost synthetic demo, request separate, narrow permission for the preparation and execution commands. Both clients have different permission controls: review and test each client's actual enforcement settings rather than assuming the Skill itself enforces these restrictions. An agent with unrestricted shell access can bypass prompt-level constraints.
+Run the Skill in a sandboxed or restricted workspace. Where the agent supports command/tool allowlists, allow only the offline `skill_workflow.py inspect/propose` and `security_profile.py validate/refine` commands and necessary read operations by default. Do **not** broadly allow shell access, arbitrary Python, `curl`, `postman`, or `run_security_tests.py` for real targets. For the localhost synthetic demo, request separate, narrow permission for the preparation and execution commands. Both clients have different permission controls: review and test each client's actual enforcement settings rather than assuming the Skill itself enforces these restrictions. An agent with unrestricted shell access can bypass prompt-level constraints. The trusted verification key and persistent nonce store must be selected and protected by an **independent executor**, never supplied or replaced at the agent's discretion. For production signing, prefer a passphrase-protected private key or dedicated KMS/HSM; the current standalone signer accepts unencrypted PEM only and must run within a protected signing environment.
 
 ## Evaluation evidence (Claude Code and Codex)
 
