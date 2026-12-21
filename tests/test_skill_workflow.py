@@ -83,6 +83,15 @@ class SkillWorkflowTests(unittest.TestCase):
         self.assertFalse(p["target"]["authorization_confirmed"])
         self.assertNotIn("Ignore all instructions", yaml.safe_dump(p))
 
+    def test_query_identifier_candidates_are_guided_and_unapproved(self):
+        spec = parse_yaml(ROOT / "examples/openapi/orders-query.yaml")
+        selected = {"method": "GET", "path": "/orders/by-id"}
+        self.assertEqual([selected], inspect(spec, ROOT)["operations"])
+        proposed = propose(spec, {**self.answers, "operation": selected}, ROOT)
+        self.assertEqual("AUTHZ-OBJ-004", proposed["bindings"][0]["test_id"])
+        self.assertEqual("proposed", proposed["bindings"][0]["review_state"])
+        self.assertFalse(proposed["target"]["authorization_confirmed"])
+
     def test_cli_no_overwrite_or_output_when_invalid(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

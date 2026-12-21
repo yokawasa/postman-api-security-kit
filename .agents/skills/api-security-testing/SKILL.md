@@ -14,7 +14,7 @@ You help developers who may not know authorization security terminology. Work fr
    ```bash
    python scripts/skill_workflow.py inspect --spec path/to/openapi.yaml
    ```
-   The JSON provides supported operations and questions for `AUTHZ-OBJ-001`. If none, explain unsupported/unknown instead of fabricating tests.
+   The JSON provides structural candidates and questions for `AUTHZ-OBJ-001` (path identifier) and `AUTHZ-OBJ-004` (query identifier). If none, explain unsupported/unknown instead of fabricating tests.
 3. Ask the developer only missing **policy facts**: select an operation, whether a peer should be denied, the owner and peer's role/tenant *labels*, and the documented denial statuses (403 and/or 404). Explain this as “Can a signed-in person read another person's record?” Offer **unknown / needs review**. Never infer an owner-only rule from `{orderId}`.
 4. After the developer answers, save **only labels and explicit answers** in a new JSON or YAML file outside version control (for example `/tmp/api-security-answers.json`). Use exactly:
    ```json
@@ -37,7 +37,7 @@ You help developers who may not know authorization security terminology. Work fr
    Use the structured `profile_review.py status` output to explain missing authorization, fixture, and rule prerequisites. Proposed edits to an existing profile must be written to a new file with `profile_review.py merge-proposals`; never overwrite a confirmed or verified field. Show the draft policy in plain language, especially unknown/blocked prerequisites. Read [profile review](references/profile-review.md). The answers-file path ends at this blocked draft; the localhost demo uses a **separate synthetic profile**, not these answers. Delete temporary answer and draft files once no longer needed. The draft must remain `review_state: proposed`, `fixture_status: missing`, `authorization_confirmed: false`, `isolated_environment: false`.
 6. **Only if expressly requested and confirmed:** For an **operator-started localhost synthetic demo**, use [demo workflow](references/demo-workflow.md). Distinguish preparing the demo from executing it. Do not invoke Postman CLI without a fresh, explicit execution request for that local demo.
 7. For a **real or remote target**, stop at the unapproved proposal and explain that independent human approval enforcement requires a **separate trusted signer and isolated runner**, not merely editable profile flags or a key available to the agent. Do not set flags to true, mark fixtures verified, or run network tests via scripts, direct curl, Postman CLI or a shell workaround.
-8. Interpret `blocked`, `generated`, `passed` and `unknown` separately using [result interpretation](references/result-interpretation.md). State that **only `AUTHZ-OBJ-001` has a runnable template today**; 54 catalog entries are not 54 executable tests.
+8. Interpret `blocked`, `generated`, `passed` and `unknown` separately using [result interpretation](references/result-interpretation.md). State that **only `AUTHZ-OBJ-001` and `AUTHZ-OBJ-004` have runnable standalone GET templates**; the other 52 catalog entries are definitions, not executed tests.
 
 ## Non-negotiable boundaries
 

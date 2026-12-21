@@ -22,17 +22,35 @@ class SkillWorkflowError(ValueError):
 
 
 TEST_ID = "AUTHZ-OBJ-001"
+SUPPORTED_TEST_IDS = ("AUTHZ-OBJ-001", "AUTHZ-OBJ-004")
 FORMAT_VERSION = "0.1.0"
 
 
 def supported_operations(spec: dict, root: Path) -> list[dict]:
     index, _ = catalog(root)
     report = infer(spec, index, root)
-    row = next(r for r in report["results"] if r["test_id"] == TEST_ID)
-    return [
-        {"method": item["method"], "path": item["path"]}
-        for item in row["candidate_operations"]
-    ]
+    seen = set()
+    candidates = []
+    for row in report["results"]:
+        if row["test_id"] not in SUPPORTED_TEST_IDS:
+            continue
+        for item in row["candidate_operations"]:
+            operation = {"method": item["method"], "path": item["path"]}
+            key = (operation["method"], operation["path"])
+            if key not in seen:
+                candidates.append(operation)
+                seen.add(key)
+    return candidates
+
+
+def candidate_test_ids(spec: dict, root: Path, operation: dict) -> list[str]:
+    index, _ = catalog(root)
+    report = infer(spec, index, root)
+    return [row["test_id"] for row in report["results"]
+            if row["test_id"] in SUPPORTED_TEST_IDS and any(
+                {"method": candidate["method"], "path": candidate["path"]} == operation
+                for candidate in row["candidate_operations"]
+            )]
 
 
 def inspect(spec: dict, root: Path) -> dict:
@@ -40,6 +58,7 @@ def inspect(spec: dict, root: Path) -> dict:
     return {
         "format_version": FORMAT_VERSION,
         "test_id": TEST_ID,
+        "supported_test_ids": list(SUPPORTED_TEST_IDS),
         "supported": bool(candidates),
         "operations": candidates,
         "questions": [
@@ -103,6 +122,10 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
     op = answers["operation"]
     if not isinstance(op, dict) or set(op) != {"method", "path"} or op not in candidates:
         raise SkillWorkflowError("Selected operation is not an OpenAPI BOLA candidate")
+    matches = candidate_test_ids(spec, root, op)
+    if len(matches) != 1:
+        raise SkillWorkflowError("Operation is ambiguous across supported BOLA scenarios; review identifier location")
+    test_id = matches[0]
     if answers["policy"] != "owner_only":
         raise SkillWorkflowError(
             "This cross-user denial test requires explicit owner_only intent; "
@@ -149,7 +172,7 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
         ],
         "workflows": {},
         "bindings": [{
-            "test_id": TEST_ID, "operation": op,
+            "test_id": test_id, "operation": op,
             "actor": "non_owner", "resources": ["owner_resource"],
             "decision": "deny", "review_state": "proposed",
             "reason": "Draft from supplied owner-only policy; human review is still required.",
