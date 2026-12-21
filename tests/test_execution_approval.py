@@ -231,6 +231,14 @@ class SignedApprovalTests(unittest.TestCase):
         with self.assertRaisesRegex(ApprovalError, "profile was modified"):
             verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
 
+    def test_out_of_scope_collection_is_not_approvable(self):
+        collection_file = self.package / "security.collection.json"
+        data = json.loads(collection_file.read_text())
+        data["item"][0]["item"][1]["request"]["method"] = "POST"
+        collection_file.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ApprovalError, "Out-of-scope request"):
+            build_request(self.package, self.profile, self.spec)
+
     def test_noncanonical_target_rejected(self):
         for bad in ("http://user:pass@example.com", "https://example.com/path",
                     "https://example.com/?a=1", "file:///etc/passwd"):
