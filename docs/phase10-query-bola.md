@@ -5,7 +5,7 @@ This first Phase 10 increment expands the deterministic Postman generator from o
 - `AUTHZ-OBJ-001`: GET an owner resource via a **path** identifier, e.g. `/orders/{orderId}`.
 - `AUTHZ-OBJ-004`: GET an owner resource via a **query** identifier, e.g. `/orders/by-id?orderId=123`.
 
-The other 52 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, multi-tenant isolation or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
+The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 52 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, multi-tenant isolation or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
 
 ## Safe demonstration
 

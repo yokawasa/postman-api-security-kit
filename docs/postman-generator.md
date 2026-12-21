@@ -62,7 +62,7 @@ The generated environment is intentionally empty and this command will fail unti
 
 ## Coverage manifest
 
-`coverage-manifest.json` records the total catalog count, scenario count, generated **request count** (two per supported BOLA scenario), and an outcome for each test and binding, including reasons for not generating it. It does **not** report executed or passed tests and must not be used to claim guideline compliance.
+`coverage-manifest.json` records the total catalog count, scenario count, generated **request count** (two per supported BOLA scenario), and an outcome for each test and binding, including reasons for not generating it. The `generation_traceability` section links each confirmed binding to its generated Collection requests and assertion names without claiming execution. It does **not** report executed or passed tests and must not be used to claim guideline compliance.
 
 ## Security boundaries
 

@@ -164,6 +164,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
     emitted = []
     variables: dict[str, dict] = {}
     outcomes = []
+    traceability = []
     for row in plan["results"]:
         assessments = row["profile_assessments"]
         if not assessments:
@@ -187,10 +188,35 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 outcomes.append({**label, "status": "unsupported", "reason": str(exc)})
                 continue
             emitted.append(item)
+            # Explicitly track how a reviewed binding becomes a generated
+            # Collection request and assertion. No execution is implied.
+            traceability.append({
+                "test_id": row["test_id"],
+                "operation": op,
+                "profile_review_state": binding["review_state"],
+                "expected_decision": binding["decision"],
+                "collection_folder": item["name"],
+                "requests": [
+                    {
+                        "name": request["name"],
+                        "method": request["request"]["method"],
+                        "url": request["request"]["url"],
+                        "assertions": [
+                            line.split("'", 2)[1]
+                            for event in request["event"]
+                            if event["listen"] == "test"
+                            for line in event["script"]["exec"]
+                            if line.startswith("pm.test('")
+                        ],
+                    }
+                    for request in item["item"]
+                ],
+                "evidence_status": "generated_only",
+            })
             for entry in required_variables:
                 variables.setdefault(entry["key"], entry)
             outcomes.append({**label, "status": "generated",
-                             "reason": "Safe GET denial template rendered; runtime values remain unset"})
+                             "reason": "Reviewed GET denial template rendered; runtime values remain unset"})
     collection = {
         "info": {"name": "API Security — generated authorization tests",
                  "description": "Generated from reviewed profile bindings; do not use without target authorization.",
@@ -207,6 +233,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
         "generated_scenarios": len(emitted),
         "generated_requests": sum(len(scenario["item"]) for scenario in emitted),
         "supported_test_ids": sorted(SUPPORTED_IDS),
+        "generation_traceability": traceability,
         "outcomes": outcomes,
         "notice": ("Generated does not mean executed, passed or safe for production. "
                    "All environment values are deliberately blank. "

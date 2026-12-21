@@ -40,6 +40,14 @@ class QueryBolaTests(unittest.TestCase):
         self.assertEqual(1, manifest["generated_scenarios"])
         self.assertEqual(2, manifest["generated_requests"])
         self.assertIn("AUTHZ-OBJ-004", manifest["supported_test_ids"])
+        trace = manifest["generation_traceability"]
+        self.assertEqual(1, len(trace))
+        self.assertEqual("AUTHZ-OBJ-004", trace[0]["test_id"])
+        self.assertEqual("confirmed", trace[0]["profile_review_state"])
+        self.assertEqual("generated_only", trace[0]["evidence_status"])
+        self.assertEqual(2, len(trace[0]["requests"]))
+        self.assertEqual(1, len(trace[0]["requests"][0]["assertions"]))
+        self.assertEqual(2, len(trace[0]["requests"][1]["assertions"]))
         tests = pkg["security.collection.json"]["item"][0]["item"]
         self.assertEqual(2, len(tests))
         for item in tests:
