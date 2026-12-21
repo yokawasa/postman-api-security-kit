@@ -14,6 +14,8 @@ from pathlib import Path
 import subprocess
 import sys
 from urllib.parse import urlsplit
+
+from execution_approval import ApprovalError, canonical_origin, verify
 import xml.etree.ElementTree as ET
 
 
@@ -60,6 +62,63 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
           "still target your authorized environment; package edits can change the target.",
           file=sys.stderr)
     return manifest, collection
+
+
+def _verify_demo_only(package: Path, collection: dict) -> None:
+    """Permit only clearly synthetic loopback fixtures in unsigned demo mode.
+
+    This is an accidental-misconfiguration guard, not an isolation sandbox
+    against an agent with unrestricted shell or malicious Postman scripts.
+    """
+    try:
+        environment = json.loads((package / "security.environment.json").read_text())
+        values = {x["key"]: x["value"] for x in environment["values"]}
+        target = urlsplit(values["base_url"])
+        if (target.scheme != "http" or target.hostname != "127.0.0.1" or
+                target.username or target.password or target.query or target.fragment or
+                target.path not in ("", "/")):
+            raise ExecutionError("Demo mode allows only http://127.0.0.1:<port>")
+        if values["actor_owner_token"] not in ("demo-owner-token", "fake-owner"):
+            raise ExecutionError("Demo mode requires a synthetic owner token")
+        if values["actor_non_owner_token"] not in ("demo-peer-token", "fake-peer"):
+            raise ExecutionError("Demo mode requires a synthetic peer token")
+        if len(collection.get("item", [])) != 1:
+            raise ExecutionError("Demo mode requires one BOLA scenario")
+        folder = collection["item"][0]
+        requests = folder["item"]
+        if len(requests) != 2 or any(
+            item["request"]["method"] != "GET" or
+            not item["request"]["url"].startswith("{{base_url}}/orders/") or
+            "://" in item["request"]["url"].replace("{{base_url}}", "")
+            for item in requests
+        ):
+            raise ExecutionError("Demo mode requires the expected synthetic GET requests")
+    except (KeyError, TypeError, IndexError, AttributeError, ValueError) as exc:
+        if isinstance(exc, ExecutionError):
+            raise
+        raise ExecutionError("Invalid synthetic demo package") from exc
+
+
+def _check_execution_approval(package: Path, collection: dict, *,
+                              demo_local: bool = False,
+                              approval: Path | None = None,
+                              trusted_public_key: Path | None = None) -> None:
+    """Block network execution until an explicit approved mode is selected."""
+    if demo_local:
+        if approval is not None or trusted_public_key is not None:
+            raise ExecutionError("Demo mode cannot be combined with remote approval")
+        _verify_demo_only(package, collection)
+        return
+    if approval is None or trusted_public_key is None:
+        raise ExecutionError(
+            "Independent execution approval required: supply --approval and "
+            "--trusted-public-key, or --demo-local for synthetic loopback only"
+        )
+    try:
+        signed = json.loads(approval.read_text(encoding="utf-8"))
+        verify(package, signed, trusted_public_key.read_bytes())
+    except (ApprovalError, OSError, json.JSONDecodeError) as exc:
+        raise ExecutionError("Signed execution approval missing, invalid, expired or mismatched") from exc
 
 
 def summarize_junit(path: Path) -> dict:
@@ -120,8 +179,12 @@ def summary(package_manifest: dict, exit_code: int, assertion_counts: dict | Non
 
 
 def execute(package: Path, output: Path, postman: str = "postman",
-            timeout: int = 120) -> tuple[int, dict]:
-    manifest, _ = inspect_package(package)
+            timeout: int = 120, *, demo_local: bool = False,
+            approval: Path | None = None,
+            trusted_public_key: Path | None = None) -> tuple[int, dict]:
+    manifest, collection = inspect_package(package)
+    _check_execution_approval(package, collection, demo_local=demo_local,
+                              approval=approval, trusted_public_key=trusted_public_key)
     if output.exists():
         raise ExecutionError(f"Output exists: {output}")
     output.mkdir(parents=True, mode=0o700)
@@ -157,11 +220,16 @@ def main(argv=None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--postman", default="postman", help="Path to Postman CLI")
     parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--demo-local", action="store_true", help="Synthetic loopback demonstration only")
+    parser.add_argument("--approval", type=Path, help="Operator-signed target/package approval")
+    parser.add_argument("--trusted-public-key", type=Path, help="Trusted verifier key from an isolated executor")
     args = parser.parse_args(argv)
     try:
         if args.timeout < 1 or args.timeout > 3600:
             raise ExecutionError("timeout must be in 1..3600 seconds")
-        code, report = execute(args.package, args.output, args.postman, args.timeout)
+        code, report = execute(args.package, args.output, args.postman, args.timeout,
+                               demo_local=args.demo_local, approval=args.approval,
+                               trusted_public_key=args.trusted_public_key)
         counts = report["executed_assertions"]
         count_text = f"{counts['passed']}/{counts['total']} assertions" if counts else "no usable assertion report"
         print(f"Execution: {report['execution_status']} ({count_text}); "
