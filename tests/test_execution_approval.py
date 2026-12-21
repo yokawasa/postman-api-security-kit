@@ -142,7 +142,7 @@ class SignedApprovalTests(unittest.TestCase):
             cli.assert_not_called()
 
     def test_profile_change_invalidates_signature(self):
-        changed = self.profile.read_text() + "\\n# modified after approval\\n"
+        changed = self.profile.read_text() + "\n# modified after approval\n"
         self.profile.write_text(changed)
         with self.assertRaisesRegex(ApprovalError, "profile was modified"):
             verify(self.package, self.profile, self.approval, self.public_pem)

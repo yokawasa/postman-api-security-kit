@@ -7,7 +7,8 @@ The execution runner runs an **already generated** Postman v2.1 Collection with 
 The runner now **refuses real-target execution by default**. Set up the required package and environment, then create an **unsigned approval request** without contacting the API:
 
 ```bash
-python scripts/execution_approval.py request --package /tmp/my-security-tests \\\n  --profile /tmp/reviewed-security-profile.yaml --output /tmp/approval-request.json
+python scripts/execution_approval.py request --package /tmp/my-security-tests \
+  --profile /tmp/reviewed-security-profile.yaml --output /tmp/approval-request.json
 ```
 
 A human operator must review the **exact** Postman Collection, target origin, fixture isolation and approved actions. In a **separate, human-controlled signing environment**, inaccessible to the AI agent and its shell/filesystem, sign the reviewed request using an **Ed25519 private key**:
@@ -23,6 +24,7 @@ The private key must **never** be placed in the repository, agent workspace, con
 ```bash
 python scripts/run_security_tests.py \
   --package /tmp/my-security-tests \
+  --profile /tmp/reviewed-security-profile.yaml \
   --approval /tmp/signed-approval.json \
   --trusted-public-key /protected/operator-public.pem \
   --output /tmp/my-security-results
