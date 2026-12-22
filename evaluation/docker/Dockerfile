@@ -1,7 +1,9 @@
-FROM node:22-bookworm-slim
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
 ARG CLAUDE_VERSION
 ARG CODEX_VERSION
 RUN test -n "$CLAUDE_VERSION" && test -n "$CODEX_VERSION" \
+ && node --use-env-proxy --version \
  && apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 python3-venv git bubblewrap socat \
  && rm -rf /var/lib/apt/lists/* \
  && npm install -g "@anthropic-ai/claude-code@$CLAUDE_VERSION" "@openai/codex@$CODEX_VERSION" \

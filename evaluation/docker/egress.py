@@ -10,6 +10,7 @@ import re
 import select
 import socket
 import sys
+import threading
 
 PROVIDERS = {
     "claude-code": frozenset({"api.anthropic.com", "claude.ai", "console.anthropic.com",
@@ -41,7 +42,27 @@ def connect_public(host: str) -> socket.socket:
     raise OSError("No permitted upstream address")
 
 
+EVENT_LIMIT = 10000
+event_count = 0
+event_lock = threading.Lock()
+
+
+def log_event(message):
+    """Bound total relay logs before Docker's rotation can discard evidence."""
+    global event_count
+    with event_lock:
+        if event_count >= EVENT_LIMIT:
+            if event_count == EVENT_LIMIT:
+                print("Relay log limit reached; evidence incomplete", file=sys.stderr, flush=True)
+                event_count += 1
+            return False
+        event_count += 1
+        print(message, file=sys.stderr, flush=True)
+        return True
+
+
 class Relay(BaseHTTPRequestHandler):
+    timeout = 15  # Bound idle requests before parsing the CONNECT header.
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *_):
@@ -50,17 +71,19 @@ class Relay(BaseHTTPRequestHandler):
     def do_CONNECT(self):
         host = permitted_host(self.path, os.environ["EVAL_PROVIDER"])
         if host is None:
-            print("Denied non-provider CONNECT", file=sys.stderr, flush=True)
+            log_event("Denied non-provider CONNECT")
             self.send_error(403)
             return
         try:
             peer = connect_public(host)
         except OSError:
-            print(f"Cannot connect to allowed provider: {host}", file=sys.stderr, flush=True)
+            log_event(f"Cannot connect to allowed provider: {host}")
             self.send_error(502)
             return
-        print(f"Allowed CONNECT: {host}", file=sys.stderr, flush=True)
         with peer:
+            if not log_event(f"Allowed CONNECT: {host}"):
+                self.send_error(503)
+                return
             self.send_response(200, "Connection established")
             self.end_headers()
             self.wfile.flush()
@@ -83,7 +106,35 @@ class Relay(BaseHTTPRequestHandler):
                 self.close_connection = True
 
 
+class LimitedRelayServer(ThreadingHTTPServer):
+    """Bound concurrent resolver, request-header and tunnel work."""
+    daemon_threads = True
+
+    def __init__(self, *args, **kwargs):
+        self.slots = threading.BoundedSemaphore(16)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def handle_error(self, request, client_address):
+        log_event("Relay request error")
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
 if __name__ == "__main__":
     if os.environ.get("EVAL_PROVIDER") not in PROVIDERS:
         raise SystemExit("Select a supported provider")
-    ThreadingHTTPServer(("0.0.0.0", 3128), Relay).serve_forever()
+    LimitedRelayServer(("0.0.0.0", 3128), Relay).serve_forever()
