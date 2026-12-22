@@ -1,0 +1,17 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "autoAllowBashIfSandboxed": true,
+    "enableWeakerNestedSandbox": false,
+    "enableWeakerNetworkIsolation": false,
+    "excludedCommands": [],
+    "network": {"allowedDomains": []},
+    "filesystem": {"denyRead": ["/auth", "/home/node", "/proc"], "denyWrite": ["/auth", "/home/node"]}
+  },
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "deny": ["WebFetch", "WebSearch", "Agent", "Read(//auth/**)", "Read(//home/node/**)", "Read(//proc/**)", "Edit(//auth/**)", "Edit(//home/node/**)"]
+  }
+}
