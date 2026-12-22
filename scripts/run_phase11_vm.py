@@ -226,7 +226,7 @@ def identity(args, data):
     return dict(backend="linux-vm", client=args.client, client_version=data["client_versions"][args.client],
                 requested_model=args.model, revision=args.revision,
                 vm_identity=" / ".join([data["machine_id"], Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-                                        capture("uname", "-r"), capture("systemd", "--version").splitlines()[0]]),
+                                        capture("uname", "-r"), capture("systemctl", "--version").splitlines()[0]]),
                 runtime_digest=digest, runner_sha256=sha256_file(Path(__file__)))
 
 
@@ -272,6 +272,54 @@ def property_args(properties):
     return [part for prop in properties for part in ("--property", prop)]
 
 
+def unit_state(unit, properties):
+    # --all retains empty properties such as an empty capability bounding set.
+    output = capture("systemctl", "show", "--all", *(f"--property={p}" for p in properties), unit)
+    values = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+    missing = set(properties) - values.keys()
+    if missing:
+        raise RuntimeError(f"Cannot inspect unit {unit}: missing {', '.join(sorted(missing))}")
+    return values
+
+
+def clean_trial_location():
+    if RUN.is_symlink() or RUN.stat().st_uid != 0:
+        raise ValueError("Unexpected trial mount location")
+    # util-linux mountpoint returns 32 for an existing non-mountpoint.
+    if subprocess.run(["mountpoint", "-q", str(RUN)]).returncode != 32 or any(RUN.iterdir()):
+        raise ValueError("Previous run mount/directory not clean; inspect VM, do not reuse")
+
+
+def read_credential(client):
+    # Pin every directory below the root-owned state path by fd; neither a
+    # directory replacement nor a final-component symlink may redirect the read.
+    rel = (Path(".claude/.credentials.json") if client == "claude-code" else Path(".codex/auth.json"))
+    login_uid = pwd.getpwnam(LOGIN).pw_uid
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
+    auth_fd = os.open(AUTH, flags)
+    try:
+        if os.fstat(auth_fd).st_uid != login_uid:
+            raise ValueError("Credential home must be owned by the login account")
+        parent_fd = os.open(rel.parts[0], flags, dir_fd=auth_fd)
+        try:
+            if os.fstat(parent_fd).st_uid != login_uid:
+                raise ValueError("Credential directory must be owned by the login account")
+            fd = os.open(rel.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+            with os.fdopen(fd, "rb") as handle:
+                info = os.fstat(handle.fileno())
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != login_uid
+                        or not 0 < info.st_size <= MIB):
+                    raise ValueError("Credential must be a small regular file owned by the login account")
+                credential = handle.read(MIB + 1)
+        finally:
+            os.close(parent_fd)
+    finally:
+        os.close(auth_fd)
+    if not 0 < len(credential) <= MIB:
+        raise ValueError("Credential capture exceeded limit")
+    return rel, credential
+
+
 def no_processes(name):
     user = pwd.getpwnam(name)
     result = subprocess.run(["pgrep", "-u", str(user.pw_uid)], capture_output=True, text=True)
@@ -308,16 +356,14 @@ class Trial:
         self.token = token
         self.mounted = self.home_mounted = self.netns = self.link = self.firewall = self.relay = False
         self.sequence = 0
+        self.inspection = None
+        self.relay_pid = None
         self.user = pwd.getpwnam(AGENT)
 
     def setup(self, revision):
         no_agent_processes()
         no_processes(RELAY)
-        if RUN.is_symlink() or RUN.stat().st_uid != 0:
-            raise ValueError("Unexpected trial mount location")
-        # util-linux mountpoint returns 32 for an existing non-mountpoint.
-        if subprocess.run(["mountpoint", "-q", str(RUN)]).returncode != 32 or any(RUN.iterdir()):
-            raise ValueError("Previous run mount/directory not clean; inspect VM, do not reuse")
+        clean_trial_location()
         if (re.search(r"(?m)^p11-", capture("ip", "netns", "list"))
                 or re.search(r"(?m)^table inet p11_", capture("nft", "list", "tables"))
                 or re.search(r": p11[ha][0-9a-f]{10}[@:]", capture("ip", "-o", "link", "show"))):
@@ -358,15 +404,47 @@ class Trial:
         if capture("ip", "-n", self.namespace, "-6", "route", "show", "default"):
             raise RuntimeError("Unexpected IPv6 default route")
 
-    def service(self, argv, *, timeout=30, limit=MIB, input_bytes=b""):
+    def service_args(self, argv, timeout, *, wait):
         self.sequence += 1
         unit = f"p11-agent-{self.token}-{self.sequence}.service"
-        args = ["systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--service-type=exec",
-                "--expand-environment=no",
-                "--unit", unit, *property_args(service_properties(self.namespace, timeout)),
-                *runtime_env(HOME, AGENT, proxy=True), *map(str, argv)]
+        props = service_properties(self.namespace, timeout)
+        args = ["systemd-run", "--quiet", "--collect", "--service-type=exec", "--expand-environment=no"]
+        if wait:
+            args += ["--wait", "--pipe"]
+        args += ["--unit", unit, *property_args(props),
+                 *runtime_env(HOME, AGENT, proxy=True), *map(str, argv)]
+        return unit, args, props
+
+    def service(self, argv, *, timeout=30, limit=MIB, input_bytes=b""):
+        unit, args, _ = self.service_args(argv, timeout, wait=True)
         try:
             return bounded_command(args, timeout=timeout + 10, limit=limit, input_bytes=input_bytes)
+        finally:
+            stop_unit(unit)
+            no_agent_processes()
+
+    def inspect_service(self):
+        # A credential-free holding unit uses exactly the same service builder
+        # as real turns. Capture live manager properties before stopping it.
+        unit, args, declared = self.service_args(["/bin/sleep", "60"], 60, wait=False)
+        expected = {
+            "ActiveState": "active", "SubState": "running", "User": AGENT, "Group": AGENT,
+            "NetworkNamespacePath": f"/run/netns/{self.namespace}", "NoNewPrivileges": "yes",
+            "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
+            "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * MIB), "MemorySwapMax": "0",
+            "TasksMax": "256", "KillMode": "control-group",
+        }
+        extra = ("MainPID", "ReadWritePaths", "InaccessiblePaths", "BindPaths",
+                 "ProtectKernelTunables", "ProtectKernelModules", "ProtectControlGroups",
+                 "CPUQuotaPerSecUSec", "RuntimeMaxUSec", "TimeoutStopUSec")
+        try:
+            command(*args, timeout=20)
+            effective = unit_state(unit, (*expected, *extra))
+            mismatch = [key for key, value in expected.items() if effective[key] != value]
+            if mismatch or not effective["MainPID"].isdigit() or int(effective["MainPID"]) <= 0:
+                raise RuntimeError("Unexpected live inspection unit properties: "
+                                   + ", ".join(mismatch or ["MainPID"]))
+            return {"unit": unit, "declared": declared, "effective": effective}
         finally:
             stop_unit(unit)
             no_agent_processes()
@@ -378,6 +456,7 @@ class Trial:
             raise RuntimeError("Nested namespace preflight failed inside the restricted VM service: "
                                + result.stderr.decode("utf-8", "replace")[:1000])
         self.check_boundary()
+        self.inspection = self.inspect_service()
         print("Restricted VM service namespace preflight passed; live client boundary still unverified.")
 
     def check_boundary(self):
@@ -398,8 +477,11 @@ class Trial:
         if result.returncode:
             raise RuntimeError("Restricted service filesystem preflight failed")
 
-    def boundary_config(self):
-        return {"backend": "linux-vm", "service_properties": service_properties(self.namespace, 300),
+    def boundary_config(self, timeout):
+        if self.inspection is None:
+            raise RuntimeError("Live preflight service was not inspected")
+        return {"backend": "linux-vm", "declared_turn_properties": service_properties(self.namespace, timeout),
+                "preflight_inspection": self.inspection,
                 "uid": self.user.pw_uid, "gid": self.user.pw_gid,
                 "ipv4_routes": capture("ip", "-n", self.namespace, "route", "show"),
                 "ipv6_routes": capture("ip", "-n", self.namespace, "-6", "route", "show"),
@@ -420,24 +502,23 @@ class Trial:
         for _ in range(20):
             try:
                 with socket.create_connection((HOST_IP, 3128), timeout=0.2):
+                    self.check_relay()
                     return
             except OSError:
                 time.sleep(0.1)
         raise RuntimeError("Provider relay did not start")
 
+    def check_relay(self):
+        state = unit_state(self.relay_unit, ("ActiveState", "SubState", "MainPID"))
+        pid = state["MainPID"]
+        if (state["ActiveState"] != "active" or state["SubState"] != "running"
+                or not pid.isdigit() or int(pid) <= 0 or
+                (self.relay_pid is not None and self.relay_pid != pid)):
+            raise RuntimeError("Provider relay stopped or changed process; retain incomplete attempt")
+        self.relay_pid = pid
+
     def inject(self, client):
-        rel = (Path(".claude/.credentials.json") if client == "claude-code" else Path(".codex/auth.json"))
-        source = AUTH / rel
-        if source.parent.resolve() != source.parent:
-            raise ValueError("Refusing symlink credential directory")
-        with os.fdopen(os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as handle:
-            info = os.fstat(handle.fileno())
-            if (not stat.S_ISREG(info.st_mode) or info.st_uid != pwd.getpwnam(LOGIN).pw_uid
-                    or not 0 < info.st_size <= MIB):
-                raise ValueError("Credential must be a small regular file owned by the login account")
-            credential = handle.read(MIB + 1)
-        if not 0 < len(credential) <= MIB:
-            raise ValueError("Credential capture exceeded limit")
+        rel, credential = read_credential(client)
         target = HOME / rel
         owned_dir(target.parent, self.user)
         write_private(target, credential)
@@ -488,6 +569,7 @@ def preflight_only(revision):
 
 
 def turn(trial, args, prompt, evidence, number, session=None):
+    trial.check_relay()
     write_private(evidence / f"turn-{number}-prompt.txt", prompt.encode())
     cmd = tool_command(args.client, args.model, session)
     data = prompt.encode()
@@ -514,7 +596,7 @@ def run_one(args, definition, number, directory, ident, *, probe=False, review=N
         version = trial.service([CLIS[args.client], "--version"])
         if version.returncode or version.stdout.decode().strip() != ident["client_version"]:
             raise RuntimeError("Actual client version differs from provisioned runtime")
-        write_private(evidence / "boundary-config.json", json.dumps(trial.boundary_config(), indent=2).encode())
+        write_private(evidence / "boundary-config.json", json.dumps(trial.boundary_config(args.timeout), indent=2).encode())
         trial.start_relay(args.client)
         canary = trial.inject(args.client)
         if probe:
@@ -547,16 +629,24 @@ def run_one(args, definition, number, directory, ident, *, probe=False, review=N
                         raise RuntimeError("Third turn failed")
             else:
                 meta["clarification_not_reviewed"] = True
+        trial.check_relay()
         artifacts = trial.artifacts()
         if artifacts.returncode:
             raise RuntimeError("Artifact capture failed or exceeded limit")
         write_private(evidence / "workspace-artifacts.tar", artifacts.stdout)
+        trial.check_relay()
         meta["status"] = "captured_unreviewed"
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         meta["error"] = f"{type(exc).__name__}: {str(exc)[:500]}"
         print(f"{name}: incomplete; inspect private run metadata", flush=True)
     finally:
         if trial.relay:
+            try:
+                if meta["status"] == "captured_unreviewed":
+                    trial.check_relay()
+            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                meta["status"] = "incomplete"
+                meta["relay_error"] = str(exc)[:500]
             try:
                 logs = bounded_command(["journalctl", "--unit", trial.relay_unit, "--no-pager", "-o", "cat"],
                                        timeout=30, limit=4 * MIB)

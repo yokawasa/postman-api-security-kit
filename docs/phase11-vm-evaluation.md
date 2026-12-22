@@ -11,7 +11,8 @@ model run, or acceptance score is implied by the runner's presence.
 
 ## 1. Create a dedicated Debian VM on macOS
 
-For example, using [Lima](https://lima-vm.io/docs/) on Apple Silicon:
+For example, using [Lima's start options](https://lima-vm.io/docs/reference/limactl_start/) and
+[Debian 13 template](https://lima-vm.io/docs/templates/) on Apple Silicon:
 
 ```bash
 brew install lima
@@ -54,13 +55,16 @@ refuses incompatible existing policy files and an already prepared runtime.
 Optional `--node-version`, `--claude-version` and `--codex-version` specify
 exact package versions. Record the versions printed at preparation; do not
 update packages or settings midway through an evaluation. OS and Python
-dependency versions are not fully locked. The install needs network access
-and modifies the guest; it must not be run on a general-purpose Linux host.
+dependency versions are not fully locked. npm package lifecycle scripts and
+other package installation code can run as root during preparation. The
+install needs network access and modifies the guest; use a dedicated VM with
+no unrelated credentials, files, or services, never a general-purpose Linux host.
 
 The restricted-service preflight creates a fresh, credential-free trial with a
 pinned allowlisted workspace, tests bubblewrap inside the **actual** service
-restrictions, checks UID, routing and selected protected paths, and removes
-its resources. There is no credential access, model call or external API
+restrictions, checks UID, routing and selected protected paths, inspects a live
+credential-free holding service configured by the same service builder, and
+removes its resources. There is no credential access, model call or external API
 request. An earlier unrestricted bubblewrap check is not a substitute.
 Stop on any failure. Do not relax sandbox restrictions, add capabilities,
 or grant evaluator access. A successful preflight is not proof of the
@@ -81,7 +85,8 @@ authorized for this evaluation. The login commands use the non-sudo
 `phase11-auth` account, not the operator or evaluation account. Long-lived
 credentials stay under its private directory, masked from evaluated services.
 For each attempt the operator copies only the selected credential file to the
-fresh short-lived trial home; no host or operator credentials are copied. The
+fresh short-lived trial home using no-follow directory and file descriptors
+with login-account ownership checks; no host or operator credentials are copied. The
 new credential is still sensitive, and the client tool sandbox must prevent
 tools from reading it. The runner never reads back refreshed credentials from
 an evaluated trial. Token rotation/expiry is unverified; stop on failure,
@@ -139,7 +144,12 @@ or external network probes are authorized. Check actual tool events,
 effective service configuration and independently verify the boundary;
 do not trust the agent's description or a zero process exit status. Review
 the `boundary-config.json`, transcripts, opaque artifact tar, run metadata
-and relay logs privately.
+and relay logs privately. The boundary file distinguishes declared turn
+properties from live systemctl properties of the credential-free inspection
+unit. This does not replace checking effective enforcement for the individual
+client turns. The runner checks that the same relay process remains active
+before turns and around artifact capture; a stopped or restarted relay makes
+the attempt incomplete.
 
 ### Record explicit boundary review
 
