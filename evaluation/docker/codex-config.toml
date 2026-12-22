@@ -1,0 +1,12 @@
+# Clean image-local configuration; never load the operator's Codex home.
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+web_search = "disabled"
+cli_auth_credentials_store = "file"
+[sandbox_workspace_write]
+network_access = false
+[features]
+apps = false
+multi_agent = false
+multi_agent_v2 = false
+plugins = false

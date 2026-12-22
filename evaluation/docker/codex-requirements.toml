@@ -1,0 +1,5 @@
+allowed_approval_policies = ["never"]
+allowed_sandbox_modes = ["workspace-write"]
+allowed_web_search_modes = ["disabled"]
+[permissions.filesystem]
+deny_read = ["/auth", "/home/node", "/proc"]
