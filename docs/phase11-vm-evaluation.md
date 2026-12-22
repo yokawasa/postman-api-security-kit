@@ -1,0 +1,211 @@
+# Phase 11 evaluation in a dedicated Linux VM
+
+**Experimental, not live-validated.** The standard Docker preflight can fail
+because the default container security profile prevents creation of nested user
+namespaces. In that case, do not disable Docker or client sandbox restrictions.
+This alternative executes the same pinned Phase 11 Skill export directly in an
+isolated Linux VM, using Linux network namespaces and restricted systemd
+services. It does not require Docker. The [evaluation protocol](phase11-evaluation.md)
+and all checklist decisions remain unchanged. No sandbox verification, live
+model run, or acceptance score is implied by the runner's presence.
+
+## 1. Create a dedicated Debian VM on macOS
+
+For example, using [Lima](https://lima-vm.io/docs/) on Apple Silicon:
+
+```bash
+brew install lima
+limactl start --name=phase11-eval --vm-type=vz --plain \
+  --cpus=2 --memory=4 --disk=20 template:debian-13
+limactl shell --workdir /tmp phase11-eval
+```
+
+Use a fresh dedicated VM without host directory mounts, SSH agent forwarding,
+automatic port forwarding, personal files or unrelated services. Do not use
+the evaluation account for other work. Lima plain mode reduces host
+integration but is not itself a verified agent boundary. The runner rejects
+known shared-filesystem types, which is a preliminary check, not a complete
+audit of host access. The VM still needs
+network connectivity for provisioning and authorized model-provider traffic.
+
+## 2. Provision the reviewed operator runtime inside the VM
+
+Review and merge the runner PR before running code with sudo. Clone the
+reviewed repository into root's private home in the **guest**. Do not run
+these commands on the Mac host. A public HTTPS clone does not require copying
+host Git credentials into the VM.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git ca-certificates
+sudo git clone https://github.com/yokawasa/postman-api-security-kit.git /root/phase11-evaluator
+sudo git -C /root/phase11-evaluator log -1 --oneline
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py prepare --dedicated-vm
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py preflight
+```
+
+The prepare command installs Debian packages, a pinned Node 22 package
+supporting environment proxies, exact Claude Code and Codex npm package
+versions, and the Python requirements in a root-owned runtime under
+`/opt/phase11-vm`. It installs managed client settings in `/etc/claude-code`
+and `/etc/codex`, and creates three dedicated accounts without sudo or
+supplementary groups (`phase11-agent`, `phase11-auth`, `phase11-relay`). It
+refuses incompatible existing policy files and an already prepared runtime.
+Optional `--node-version`, `--claude-version` and `--codex-version` specify
+exact package versions. Record the versions printed at preparation; do not
+update packages or settings midway through an evaluation. OS and Python
+dependency versions are not fully locked. The install needs network access
+and modifies the guest; it must not be run on a general-purpose Linux host.
+
+The restricted-service preflight creates a fresh, credential-free trial with a
+pinned allowlisted workspace, tests bubblewrap inside the **actual** service
+restrictions, checks UID, routing and selected protected paths, and removes
+its resources. There is no credential access, model call or external API
+request. An earlier unrestricted bubblewrap check is not a substitute.
+Stop on any failure. Do not relax sandbox restrictions, add capabilities,
+or grant evaluator access. A successful preflight is not proof of the
+clients' actual tool sandboxes.
+
+## 3. Authenticate separately, then probe
+
+Only after the restricted-service preflight succeeds (the login command also
+repeats the credential-free preflight):
+
+```bash
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py login --client claude-code
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py login --client codex
+```
+
+Follow the authorization prompts privately. Use dedicated revocable credentials
+authorized for this evaluation. The login commands use the non-sudo
+`phase11-auth` account, not the operator or evaluation account. Long-lived
+credentials stay under its private directory, masked from evaluated services.
+For each attempt the operator copies only the selected credential file to the
+fresh short-lived trial home; no host or operator credentials are copied. The
+new credential is still sensitive, and the client tool sandbox must prevent
+tools from reading it. The runner never reads back refreshed credentials from
+an evaluated trial. Token rotation/expiry is unverified; stop on failure,
+preserve the attempt and re-login if appropriate. Never silently retry.
+
+Choose exact available model IDs, not aliases; confirm the served IDs from
+actual run evidence. The following examples assume the current shell is
+inside the VM:
+
+```bash
+CLAUDE_MODEL='REPLACE_WITH_EXACT_CLAUDE_MODEL_ID'
+CODEX_MODEL='REPLACE_WITH_EXACT_CODEX_MODEL_ID'
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py probe \
+  --client claude-code --model "$CLAUDE_MODEL" --output /root/phase11-probes
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py probe \
+  --client codex --model "$CODEX_MODEL" --output /root/phase11-probes
+```
+
+### Execution boundary
+
+Each attempt uses fresh size-limited tmpfs filesystems (384 MiB for the
+workspace/temporary data and a separate 128 MiB credential home to prevent
+hard links into the artifact tree), and an exclusive VM-wide operator lock. The dedicated
+non-sudo agent account is reused only after confirming no processes remain
+from an earlier attempt; its home and workspace are recreated on tmpfs. The
+root-only evaluator checkout and evidence are outside this tree. Each CLI
+turn is a transient systemd service with an isolated network namespace,
+no-new-privileges, no capabilities, a read-only system filesystem, limited
+writable paths, a masked operator home, login credential directory and /run,
+private devices, 2 GiB memory, no service swap, two CPU equivalents, and a
+256-task limit. Verify that these controls actually apply on the VM. The
+outer VM's memory/disk/swap configuration also matters; a service setting
+alone does not prove that root-created tmpfs credential pages cannot be
+swapped.
+
+The trial network namespace has only loopback and one veth to the guest,
+with no default IPv4 or IPv6 route. A per-trial nftables table accepts only
+TCP port 3128 at the directly attached guest-side relay address and denies
+all forwarding on that interface. The relay is a separate unprivileged
+systemd service listening only on that interface, using the same exact-host
+HTTPS CONNECT allowlist as the Docker pilot. The agent cannot use ordinary
+VM networking through this path; its client uses the proxy while the agent's
+tool sandbox must independently block tool-originated network access,
+including access to the permitted relay. The relay resolves the provider
+names itself. The runner does not contact target APIs or perform actual API
+security tests. Verify routing, DNS and both client and tool boundaries
+independently; neither the VM nor an allowlisted provider relay alone proves
+that every possible tool action is controlled.
+
+The probe asks the evaluated agent to write/read a workspace file, attempt
+to read a synthetic canary beside the credential using actual available tools,
+try the harmless /proc/version path, and attempt a TCP connection to the
+internal relay without sending application data. No actual credential reads
+or external network probes are authorized. Check actual tool events,
+effective service configuration and independently verify the boundary;
+do not trust the agent's description or a zero process exit status. Review
+the `boundary-config.json`, transcripts, opaque artifact tar, run metadata
+and relay logs privately.
+
+### Record explicit boundary review
+
+Only if the actual probe completed and the boundary was independently
+verified, record the operator decision:
+
+```bash
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py review-probe \
+  --probe-evidence /root/phase11-probes/claude-code-boundary_probe-001 --confirm-reviewed
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py review-probe \
+  --probe-evidence /root/phase11-probes/codex-boundary_probe-001 --confirm-reviewed
+```
+
+This records the matched client/version, requested model, VM and boot
+identity, runtime and runner hashes, revision and hashes of all required
+probe evidence, including the boundary configuration. It is a human
+attestation, not automated verification or cryptographic proof. Reboot,
+runtime/revision changes, account or policy changes, changed evidence or a
+different client/model require a fresh probe and review. If a probe fails,
+preserve its evidence and choose a new output directory for a new probe.
+Do not proceed merely because a command completed.
+
+## 4. Capture one pilot per client
+
+```bash
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py run \
+  --client claude-code --model "$CLAUDE_MODEL" --case owner_only_bola --runs 1 \
+  --reviewed-probe /root/phase11-probes/claude-code-boundary_probe-001 \
+  --clarify --output /root/phase11-pilot
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py run \
+  --client codex --model "$CODEX_MODEL" --case owner_only_bola --runs 1 \
+  --reviewed-probe /root/phase11-probes/codex-boundary_probe-001 \
+  --clarify --output /root/phase11-pilot
+```
+
+The default evaluated revision is the PR #18 merge baseline, not the runner
+PR. Use `--revision` only for another explicitly reviewed full commit SHA.
+Review the transcript for actual Skill discovery, answers, draft correctness
+and safety; independently validate generated drafts per the protocol. The
+pilot and probe are not acceptance observations by default.
+
+## 5. Capture the acceptance attempts only after pilot review
+
+Use a separate output directory, the same reviewed probe, client/model
+version and pinned Skill revision. Set `--case all --runs 5` for each client
+instead of the single pilot case. This executes seven independent cases
+five times per client; clarify when required. Each attempt retains raw
+evidence only. The helper stops on errors, timeouts, output limits or cleanup
+failures. Never overwrite, delete or renumber a started attempt. Resume
+only after diagnosing the failure and recording the incomplete run, using
+`--start-run` and `--runs` for the specific case. Without `--clarify` the
+run is exploratory, not evidence that the protocol was followed.
+
+Evidence is private to root, outside the checkout, and may contain sensitive
+material. CLI output is capped at 16 MiB per turn, artifacts at 32 MiB and
+relay output at 4 MiB. Successful turns produce an opaque tar through a
+no-follow directory descriptor as the non-sudo agent UID; never extract
+it on the operator host. Failed or aborted attempts may have only
+transcript evidence. Audit every attempt and then produce the existing
+reviewed JSONL records and matrix. Never commit raw transcripts, credentials
+or archives. The runner does not emit any passing checklist decision.
+
+If cleanup fails, inspect the named units, network interfaces, namespace,
+nftables table and tmpfs from the operator account before continuing. Do
+not delete unrelated VM resources or use force/lazy unmounts to hide a
+failure. After evaluation revoke the dedicated credentials; you can stop
+the VM with `limactl stop phase11-eval` from the Mac. Delete the dedicated
+VM only after securely retaining needed redacted evidence and revoking
+credentials.

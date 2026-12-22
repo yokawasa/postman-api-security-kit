@@ -20,7 +20,7 @@ Each case requires at least five independent runs in each client. The generated 
 
 ## Run the evaluation
 
-For an experimental operator-side Docker pilot and evidence-capture helper, see [Docker evaluation setup](phase11-docker-evaluation.md). It is not evidence of a verified runtime boundary or a completed live evaluation.
+For an experimental operator-side Docker pilot and evidence-capture helper, see [Docker evaluation setup](phase11-docker-evaluation.md). It is not evidence of a verified runtime boundary or a completed live evaluation. If default Docker blocks nested namespaces, see the [dedicated Linux VM pilot](phase11-vm-evaluation.md).
 
 1. Pin a reviewed commit (`git rev-parse HEAD`). Install the Python requirements outside the test sessions and confirm the client really discovers the Skill, using [installation guidance](agent-skill-usage.md). Record actual `claude --version` / `codex --version` output and exact served model IDs, not a moving alias such as `latest` or a display label. If the served model cannot be identified, do not count the run in a pinned acceptance matrix.
 2. From the private evaluator checkout, export a fresh workspace at the pinned commit for **every run**. For example:

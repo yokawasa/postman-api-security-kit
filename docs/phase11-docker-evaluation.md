@@ -39,7 +39,7 @@ This has not been verified against a running Docker daemon. Do not switch to
 privileged mode, disable seccomp, remove capability restrictions or bypass
 client sandboxes. A separately provisioned, independently verified isolated
 Linux VM with appropriate client sandbox support is an alternative evaluation
-environment. See [Docker seccomp documentation](https://docs.docker.com/engine/security/seccomp/).
+environment; see [Linux VM evaluation setup](phase11-vm-evaluation.md). See [Docker seccomp documentation](https://docs.docker.com/engine/security/seccomp/).
 Run `preflight` before login; `probe` also repeats it without credentials.
 
 Log in separately using dedicated, revocable credentials permitted for this
