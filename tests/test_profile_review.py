@@ -36,6 +36,19 @@ class ProfileReviewTests(unittest.TestCase):
         self.assertIn("target_authorization", row["unmet_requirements"])
         self.assertIn("actor_fixture:owner", row["unmet_requirements"])
 
+    def test_reproposal_requires_exact_status_match(self):
+        proposed = self.draft()
+        for statuses in (None, [404, 403], [404]):
+            with self.subTest(statuses=statuses):
+                current = self.draft()
+                binding = current["bindings"][0]
+                if statuses is None:
+                    del binding["allowed_statuses"]
+                else:
+                    binding["allowed_statuses"] = statuses
+                with self.assertRaisesRegex(ReviewError, "Existing binding cannot be silently updated"):
+                    safe_merge(current, proposed, self.spec, ROOT)
+
     def test_existing_confirmed_policy_cannot_be_replaced(self):
         current = self.draft()
         current["bindings"][0].update(

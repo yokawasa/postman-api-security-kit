@@ -18,6 +18,19 @@ Ask your agent: **“Use the api-security-testing skill to create Postman author
 
 The Skill runs deterministic commands, asks for ownership and access intent in ordinary language, drafts a *proposed* Security Profile, and explains why the case is not yet runnable. OpenAPI alone cannot establish owner-only access.
 
+The proposer copies the explicitly supplied `denial_statuses` into the
+proposed binding's `allowed_statuses`. If the developer specifies only
+404, the draft must not add 403. Check the binding against the answers even
+when schema validation passes. The status list grants no execution approval.
+
+When you regenerate a draft, `merge-proposals` requires an exact match for
+each existing binding. An older draft without `allowed_statuses` or a list
+in a different order (such as `[404, 403]` versus `[403, 404]`) triggers
+`Existing binding cannot be silently updated`. Compare both drafts with the
+operator's answers. If only the order differs, match the existing order in
+the proposal and retry. If statuses are missing or differ, review the change
+manually in a separate draft and keep the binding `proposed` until approved.
+
 ## Inspect supported candidates offline
 
 ```bash

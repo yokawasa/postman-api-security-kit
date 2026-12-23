@@ -175,6 +175,7 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
             "test_id": test_id, "operation": op,
             "actor": "non_owner", "resources": ["owner_resource"],
             "decision": "deny", "review_state": "proposed",
+            "allowed_statuses": list(statuses),
             "reason": "Draft from supplied owner-only policy; human review is still required.",
         }],
     }
