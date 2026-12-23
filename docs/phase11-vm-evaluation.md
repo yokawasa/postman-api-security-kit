@@ -52,6 +52,12 @@ versions, and the Python requirements in a root-owned runtime under
 and `/etc/codex`, and creates three dedicated accounts without sudo or
 supplementary groups (`phase11-agent`, `phase11-auth`, `phase11-relay`). It
 refuses incompatible existing policy files and an already prepared runtime.
+The sudo check requires an unambiguous denial for each dedicated account in
+root's privilege listing, not just a particular exit code (Debian 13 can
+return zero for an explicit denial). If the check stops provisioning, inspect
+`sudo -n -l -U ACCOUNT` privately in the guest; do not bypass it or change
+sudoers blindly. A partially completed preparation with no manifest can be
+retried after the issue is resolved, using the same exact package pins.
 Optional `--node-version`, `--claude-version` and `--codex-version` specify
 exact package versions. Record the versions printed at preparation; do not
 update packages or settings midway through an evaluation. OS and Python
