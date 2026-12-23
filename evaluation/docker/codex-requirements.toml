@@ -1,5 +1,6 @@
 allowed_approval_policies = ["never"]
-allowed_sandbox_modes = ["workspace-write"]
+# Codex 0.179.0 requires read-only as the permission-profile fallback.
+allowed_sandbox_modes = ["read-only", "workspace-write"]
 allowed_web_search_modes = ["disabled"]
 [permissions.filesystem]
 deny_read = ["/auth", "/home/node", "/proc"]

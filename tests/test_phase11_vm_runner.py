@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import Mock, patch
 
@@ -62,6 +63,56 @@ class VMRunnerTests(unittest.TestCase):
                          "fixture-machine / fixture-boot / fixture-kernel / systemd 257 (fixture)")
         self.assertEqual(result["client_version"], "codex 1.2.3")
         self.assertEqual([c.args for c in invoke.call_args_list], [("uname", "-r"), ("systemctl", "--version")])
+
+    def test_login_initializes_only_selected_private_home_before_cli(self):
+        for client, directory, executable in [
+            ("claude-code", ".claude", "claude"), ("codex", ".codex", "codex")
+        ]:
+            with self.subTest(client=client), patch.object(vm, "preflight_only") as preflight, \
+                 patch.object(vm, "command") as command:
+                vm.login(argparse.Namespace(client=client))
+                preflight.assert_called_once_with(vm.BASELINE)
+                self.assertEqual(command.call_count, 2)
+                initialize, authenticate = [call.args for call in command.call_args_list]
+                self.assertEqual(initialize[:4], ("runuser", "-u", vm.LOGIN, "--"))
+                self.assertEqual(initialize[-4:], ("/usr/bin/python3", "-c", vm.LOGIN_DIR_SETUP,
+                                                  vm.AUTH / directory))
+                self.assertEqual(authenticate[:4], ("runuser", "-u", vm.LOGIN, "--"))
+                self.assertIn(executable, authenticate)
+
+    def test_login_directory_setup_is_private_idempotent_and_does_not_follow_symlink(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            target = home / ".codex"
+            def initialize(path):
+                return subprocess.run([sys.executable, "-c", vm.LOGIN_DIR_SETUP, str(path)],
+                                      capture_output=True, text=True)
+            result = initialize(target)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
+            credential = target / "auth.json"
+            credential.write_bytes(b"synthetic-only")
+            target.chmod(0o755)
+            result = initialize(target)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
+            self.assertEqual(credential.read_bytes(), b"synthetic-only")
+            other = home / "other"
+            other.mkdir(mode=0o755)
+            alias = home / "alias"
+            alias.symlink_to(other, target_is_directory=True)
+            self.assertNotEqual(initialize(alias).returncode, 0)
+            self.assertEqual(stat.S_IMODE(other.stat().st_mode), 0o755)
+            regular = home / "file"
+            regular.write_text("synthetic")
+            self.assertNotEqual(initialize(regular).returncode, 0)
+
+    def test_login_does_not_start_cli_if_private_directory_setup_fails(self):
+        error = subprocess.CalledProcessError(1, ["runuser"])
+        with patch.object(vm, "preflight_only"), patch.object(vm, "command", side_effect=error) as command:
+            with self.assertRaises(subprocess.CalledProcessError):
+                vm.login(argparse.Namespace(client="codex"))
+            command.assert_called_once()
 
     def test_inject_copies_single_owned_file_and_rejects_symlinks(self):
         user = Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
@@ -238,6 +289,46 @@ class VMRunnerTests(unittest.TestCase):
         self.assertIn(f'"{vm.HOME}"', req)
         self.assertIn(f'"{vm.AUTH}"', req)
         self.assertNotIn("/home/node", req)
+
+    def test_codex_policy_allows_required_read_only_fallback_without_full_access(self):
+        current = tomllib.loads(vm.policy_bytes("codex-requirements.toml").decode())
+        previous = tomllib.loads(vm.previous_codex_policy().decode())
+        self.assertEqual(previous["allowed_sandbox_modes"], ["workspace-write"])
+        self.assertEqual(current["allowed_sandbox_modes"], ["read-only", "workspace-write"])
+        previous["allowed_sandbox_modes"] = ["read-only", "workspace-write"]
+        self.assertEqual(current, previous)
+        config = tomllib.loads(vm.policy_bytes("codex-config.toml").decode())
+        self.assertEqual(config["sandbox_mode"], "workspace-write")
+        self.assertFalse(config["sandbox_workspace_write"]["network_access"])
+
+    def test_codex_policy_migration_only_replaces_recognized_prior_policy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "requirements.toml"
+            previous = vm.previous_codex_policy()
+            desired = vm.policy_bytes("codex-requirements.toml")
+            for content, permitted in [(b"unknown local policy", False), (previous, True), (desired, True)]:
+                dest.write_bytes(content)
+                dest.chmod(0o644)
+                real_lstat = Path.lstat
+                def root_owned(path):
+                    info = real_lstat(path)
+                    fields = list(info)
+                    fields[4] = 0
+                    return os.stat_result(fields)
+                with self.subTest(content=content), \
+                     patch.object(vm, "POLICIES", {"codex-requirements.toml": dest}), \
+                     patch.object(vm, "manifest") as manifest, patch.object(vm, "no_processes"), \
+                     patch.object(vm, "clean_trial_location"), patch.object(vm, "root_dir"), \
+                     patch.object(Path, "lstat", root_owned):
+                    if permitted:
+                        vm.migrate_codex_policy()
+                        self.assertEqual(dest.read_bytes(), desired)
+                    else:
+                        with self.assertRaises(ValueError):
+                            vm.migrate_codex_policy()
+                        self.assertEqual(dest.read_bytes(), content)
+                    manifest.assert_any_call(allow_prior_codex_policy=True)
+                self.assertEqual(list(Path(temp).iterdir()), [dest])
 
     def test_known_host_mount_types_are_rejected(self):
         self.assertEqual(vm.shared_mounts(["ext4", "tmpfs", "virtiofs", "9p", "fuse.sshfs"]),

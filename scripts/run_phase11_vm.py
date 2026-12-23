@@ -232,14 +232,34 @@ def prepare(args):
     print("Prepared only; run preflight before authenticating.")
 
 
-def manifest():
+def previous_codex_policy():
+    # Only recognize the exact previously installed policy, not arbitrary local
+    # edits. The old template did not have the explanatory comment.
+    new = policy_bytes("codex-requirements.toml")
+    old = new.replace(b'# Codex 0.179.0 requires read-only as the permission-profile fallback.\n'
+                      b'allowed_sandbox_modes = ["read-only", "workspace-write"]',
+                      b'allowed_sandbox_modes = ["workspace-write"]')
+    if old == new:
+        raise ValueError("Unexpected reviewed Codex policy; cannot migrate")
+    return old
+
+
+def manifest(*, allow_prior_codex_policy=False):
     data = json.loads(MANIFEST.read_text())
     if data["machine_id"] != Path("/etc/machine-id").read_text().strip():
         raise ValueError("Provisioned VM identity changed")
     for name, dest in POLICIES.items():
-        if (dest.is_symlink() or dest.stat().st_uid != 0 or dest.stat().st_mode & 0o022
-                or dest.read_bytes() != policy_bytes(name)):
-            raise ValueError(f"Managed policy changed: {dest}; provision a fresh reviewed VM")
+        info = dest.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError(f"Unsafe managed policy: {dest}")
+        content = dest.read_bytes()
+        if content == policy_bytes(name):
+            continue
+        if name == "codex-requirements.toml" and content == previous_codex_policy():
+            if allow_prior_codex_policy:
+                continue
+            raise ValueError("Recognized previous Codex policy; run migrate-codex-policy after reviewing the update")
+        raise ValueError(f"Managed policy changed: {dest}; provision a fresh reviewed VM")
     if (RUNTIME / "egress.py").read_bytes() != (ROOT / "evaluation/docker/egress.py").read_bytes():
         raise ValueError("Installed relay differs from reviewed source")
     if account(AGENT, HOME).pw_uid != data["agent_uid"]:
@@ -247,6 +267,36 @@ def manifest():
     account(LOGIN, AUTH)
     account(RELAY, Path("/nonexistent"))
     return data
+
+
+def migrate_codex_policy():
+    # Called only under the root VM operator lock. Preserve every other policy,
+    # the pinned runtime, and all authentication files.
+    manifest(allow_prior_codex_policy=True)
+    for name in (AGENT, LOGIN, RELAY):
+        no_processes(name)
+    clean_trial_location()
+    dest = POLICIES["codex-requirements.toml"]
+    root_dir(dest.parent, 0o755)
+    info = dest.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise ValueError(f"Unsafe managed policy: {dest}")
+    desired = policy_bytes("codex-requirements.toml")
+    current = dest.read_bytes()
+    if current == desired:
+        print("Reviewed Codex policy already installed.")
+        return
+    if current != previous_codex_policy():
+        raise ValueError("Refusing to migrate an unrecognized Codex policy")
+    temporary = dest.with_name(f".{dest.name}.phase11-{uuid.uuid4().hex}")
+    try:
+        write_private(temporary, desired)
+        temporary.chmod(0o644)
+        os.replace(temporary, dest)
+    finally:
+        temporary.unlink(missing_ok=True)
+    manifest()
+    print("Updated the Codex policy; rerun preflight and obtain fresh probe reviews.")
 
 
 def identity(args, data):
@@ -261,9 +311,34 @@ def identity(args, data):
                 runtime_digest=digest, runner_sha256=sha256_file(Path(__file__)))
 
 
+LOGIN_DIR_SETUP = """
+import os, stat, sys
+path = sys.argv[1]
+try:
+    os.mkdir(path, mode=0o700)
+except FileExistsError:
+    pass
+# Operate as the login account and on a no-follow directory descriptor.
+# Never chmod or chown an arbitrary path as root.
+fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    info = os.fstat(fd)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise SystemExit("Authentication directory must belong to the login account")
+    os.fchmod(fd, 0o700)
+finally:
+    os.close(fd)
+"""
+
+
 def login(args):
     preflight_only(BASELINE)
     env = runtime_env(AUTH, LOGIN)
+    # Explicit client home paths need to exist before starting authentication.
+    # This also supports existing provisioned runtimes and repeated logins.
+    directory = AUTH / (".claude" if args.client == "claude-code" else ".codex")
+    command("runuser", "-u", LOGIN, "--", *env, "/usr/bin/python3", "-c",
+            LOGIN_DIR_SETUP, directory)
     argv = (["claude", "auth", "login"] if args.client == "claude-code"
             else ["codex", "-c", 'cli_auth_credentials_store="file"', "login", "--device-auth"])
     command("runuser", "-u", LOGIN, "--", *env, *argv)
@@ -761,6 +836,7 @@ def main(argv=None):
     p.add_argument("--node-version")
     p.add_argument("--claude-version")
     p.add_argument("--codex-version")
+    sub.add_parser("migrate-codex-policy", help="Apply the reviewed read-only fallback to the prior managed policy")
     p = sub.add_parser("preflight")
     p.add_argument("--revision", default=BASELINE)
     p = sub.add_parser("login")
@@ -790,6 +866,9 @@ def main(argv=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.command == "prepare":
                 prepare(args)
+                return 0
+            if args.command == "migrate-codex-policy":
+                migrate_codex_policy()
                 return 0
             data = manifest()
             if args.command == "login":
