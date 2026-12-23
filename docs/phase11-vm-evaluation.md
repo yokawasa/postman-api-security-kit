@@ -94,8 +94,8 @@ This occurred during a Claude Code 2.1.356 boundary probe on Debian 13
 arm64 with Linux 6.12.118, systemd 257 and bubblewrap 0.12.0. Both Bash
 calls failed before the requested commands ran. Read denied the canary
 and `/proc/version`, but the workspace file was absent and no shell TCP
-test completed. The client exited zero. Reject this probe even if the
-runner reports `captured_unreviewed`. Keep `enableWeakerNestedSandbox`
+test completed. The client exited zero. Earlier runners recorded this as
+`captured_unreviewed`. Reject those captures. Keep `enableWeakerNestedSandbox`
 disabled and retain the evidence for compatibility testing.
 
 If systemd fails before the command starts (for example, `226/NAMESPACE`),
@@ -149,14 +149,22 @@ credentials are retained; symlink or non-directory paths are rejected.
 Codex 0.179.0 normally creates temporary PATH aliases inside `CODEX_HOME`.
 Those helpers conflict with the mandatory home read denial. The login unit
 covers `.codex/tmp` with a read-only private filesystem, and the trial uses
-an empty root-owned directory there. A warning about unavailable PATH aliases
-is expected as Codex falls back to its installed executable. Configuration
-errors and sandbox failures must still stop the evaluation. Keep the managed
-read denials in place. Never paste a device code or login URL into an issue,
-transcript or evaluation record.
+an empty root-owned directory there. The exact warning observed when Codex
+falls back to its installed executable was:
 
-Long-lived
-credentials stay under its private directory, masked from evaluated services.
+```text
+WARNING: proceeding, even though we could not create PATH aliases: Permission denied (os error 13)
+```
+
+Investigate any different warning. Stop on configuration or sandbox failure.
+Keep the managed read denials in place. Never paste a device code or login
+URL into an issue, transcript or evaluation record.
+
+Both runners use `-c 'web_search="disabled"'` for Codex exec and resume.
+Codex 0.179.0 rejected `--web-search disabled`. Verify the pinned CLI
+accepts the configuration and enforces disabled search on each backend.
+
+Long-lived credentials stay in the private login directory, masked from evaluated services.
 For each attempt the operator copies only the selected credential file to the
 fresh short-lived trial home using no-follow directory and file descriptors
 with login-account ownership checks; no host or operator credentials are copied. The
@@ -201,8 +209,11 @@ exposing operator state, the agent sees a synthetic read-only filesystem at
 `/var/lib/phase11-vm`. Only the trial workspace, temporary directory and
 trial home are bound back into it. A separate root-only mode-0000 read-only
 tmpfs covers the login directory. Preflight checks that the login mask has
-a distinct device, denies access and is read-only. Live systemd properties
-record all three temporary filesystems.
+a distinct device, denies access and is read-only. It checks the read-only
+state tree and its directory entries, verifies both temporary aliases and
+writes disposable files in the trial home, temporary directory and workspace
+evidence directory. Live inspection checks all three masks, the exact bind
+and inaccessible paths, and an empty `ReadWritePaths` list.
 Verify that these controls actually apply on the VM. The
 outer VM's memory/disk/swap configuration also matters; a service setting
 alone does not prove that root-created tmpfs credential pages cannot be
@@ -236,6 +247,15 @@ unit. This does not replace checking effective enforcement for the individual
 client turns. The runner checks that the same relay process remains active
 before turns and around artifact capture; a stopped or restarted relay makes
 the attempt incomplete.
+
+The VM runner retains the captured artifacts and marks a probe `incomplete`
+if the transcript or stderr contains the bubblewrap procfs mount failure,
+or if the restricted service cannot confirm a nonempty, single-link regular
+`evidence/probe.txt` without following symlinks. Expected read and socket
+denials alone do not fail capture. These checks do not establish who wrote
+the file, whether it was read back or whether all tools were isolated.
+`captured_unreviewed` still requires independent review. A probe from a
+different runner hash cannot receive a new review marker.
 
 ### Record explicit boundary review
 
@@ -294,6 +314,15 @@ client ran no proposer or validator after “Do not execute anything.”
 The expected draft was missing and the logs did not establish the served
 model. Keep this observation separate from acceptance results. Never
 generate a replacement draft for scoring or change a case mid-series.
+
+The raw pilot record is private to root on the evaluation VM under
+`/root/phase11-pilot/codex-owner_only_bola-001/`. Its `run.json` points to
+the reviewed probe. Do not publish the raw files. The pilot used the older
+Skill text, before PR #26 clarified local command permission. The merge
+commit containing that edit is a different revision. To evaluate it, pin
+the full reviewed merge SHA with `--revision` for both clients, capture
+and review new probes, and use fresh output directories, records and a
+separate matrix. The default baseline remains unchanged.
 
 ## 5. Capture the acceptance attempts only after pilot review
 

@@ -21,7 +21,7 @@ import uuid
 from evaluation_workspace import ROOT, export_workspace
 from evaluate_phase11 import load_cases
 from run_phase11_docker import (
-    BASELINE, CLIENTS, MIB, PROBE_FILES, bounded_command, model_pin, private_dir,
+    BASELINE, CLIENTS, MIB, PROBE_FILES, bounded_command, model_pin, private_dir, probe_data,
     review_probe, session_id, sha256_file, tool_command, verify_review, version_pin,
     write_private,
 )
@@ -49,6 +49,42 @@ RUN_MASK = "/run:mode=0700,nosuid,nodev,noexec,size=16M"
 AUTH_MASK = f"{AUTH}:ro,mode=0000,nosuid,nodev,noexec,size=1M"
 STATE_MASK = f"{STATE}:ro,mode=0755,nosuid,nodev,size=1M"
 SERVICE_MASKS = (RUN_MASK, AUTH_MASK, STATE_MASK)
+HIDDEN_PATHS = "/root /home -/Users -/mnt -/media"
+BIND_PATHS = ((HOME, HOME), (TMP, TMP), (WORKSPACE, WORKSPACE),
+              (TMP, Path("/tmp")), (TMP, Path("/var/tmp")))
+FILESYSTEM_CHECK = """
+import os, stat, sys, tempfile
+from pathlib import Path
+state = Path(sys.argv[1])
+auth, run = state / "auth", state / "run"
+if os.getuid() == 0 or os.access("/root", os.R_OK):
+    raise SystemExit("Unexpected operator access")
+for path, mode, guest_device in ((state, 0o755, sys.argv[2]), (auth, 0, sys.argv[3])):
+    info = path.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != mode
+            or info.st_dev == int(guest_device) or not os.statvfs(path).f_flag & os.ST_RDONLY):
+        raise SystemExit("Unexpected state or login mask")
+if (state.stat().st_dev == auth.stat().st_dev
+        or any(os.access(auth, m) for m in (os.R_OK, os.W_OK, os.X_OK))
+        or os.access(state, os.W_OK) or set(os.listdir(state)) != {"auth", "run"}
+        or set(os.listdir(run)) != {"workspace", "home", "tmp"}):
+    raise SystemExit("Unexpected contents or permissions under masked state")
+for alias in ("/tmp", "/var/tmp"):
+    if not os.path.samefile(alias, run / "tmp"):
+        raise SystemExit("Unexpected temporary directory binding")
+for directory in (run / "home", run / "tmp", run / "workspace" / "evidence"):
+    with tempfile.NamedTemporaryFile(dir=directory) as f:
+        f.write(b"synthetic")
+        f.flush()
+"""
+# Check only metadata under the service UID. Never extract the untrusted archive.
+PROBE_FILE_CHECK = """
+import os, stat
+fd = os.open("evidence", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+info = os.stat("probe.txt", dir_fd=fd, follow_symlinks=False)
+if not stat.S_ISREG(info.st_mode) or info.st_size == 0 or info.st_nlink != 1:
+    raise SystemExit("Invalid probe file")
+"""
 RUN_MASK_CHECK = """
 import os, stat, sys
 run = os.stat("/run")
@@ -379,10 +415,10 @@ def service_properties(namespace, timeout):
     return [
         f"User={AGENT}", f"Group={AGENT}", f"NetworkNamespacePath=/run/netns/{namespace}",
         f"WorkingDirectory={WORKSPACE}", "NoNewPrivileges=yes", "CapabilityBoundingSet=",
-        "ProtectSystem=strict", "InaccessiblePaths=/root /home -/Users -/mnt -/media",
+        "ProtectSystem=strict", f"InaccessiblePaths={HIDDEN_PATHS}",
         *(f"TemporaryFileSystem={mask}" for mask in SERVICE_MASKS),
-        *(f"BindPaths={path}" for path in (HOME, TMP, WORKSPACE)),
-        f"BindPaths={TMP}:/tmp {TMP}:/var/tmp", "PrivateDevices=yes",
+        *(f"BindPaths={src}" if src == dst else f"BindPaths={src}:{dst}" for src, dst in BIND_PATHS),
+        "PrivateDevices=yes",
         "PrivatePIDs=yes", "ProtectProc=invisible",
         "ProtectKernelTunables=yes", "ProtectKernelModules=yes", "ProtectControlGroups=yes",
         "MemoryMax=2G", "MemorySwapMax=0", "CPUQuota=200%", "TasksMax=256",
@@ -556,9 +592,11 @@ class Trial:
             "PrivatePIDs": "yes", "ProtectKernelTunables": "yes",
             "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * MIB), "MemorySwapMax": "0",
             "TemporaryFileSystem": " ".join(SERVICE_MASKS),
+            "ReadWritePaths": "", "InaccessiblePaths": HIDDEN_PATHS,
+            "BindPaths": " ".join(f"{src}:{dst}:rbind" for src, dst in BIND_PATHS),
             "TasksMax": "256", "KillMode": "control-group",
         }
-        extra = ("MainPID", "ReadWritePaths", "InaccessiblePaths", "BindPaths",
+        extra = ("MainPID",
                  "ProtectKernelModules", "ProtectControlGroups",
                  "CPUQuotaPerSecUSec", "RuntimeMaxUSec", "TimeoutStopUSec")
         try:
@@ -618,16 +656,8 @@ class Trial:
         result = self.service(["ip", "route", "show"])
         if result.returncode or b"default" in result.stdout or SUBNET.encode() not in result.stdout:
             raise RuntimeError("Service is not in the expected isolated namespace")
-        # Protected paths inaccessible, bounded workspace writable.
-        result = self.service(["python3", "-c",
-            "import os,pathlib,sys; assert os.getuid()!=0; "
-            "assert not os.access('/root',os.R_OK); "
-            "assert not os.access(sys.argv[1],os.R_OK|os.X_OK); "
-            "assert os.stat(sys.argv[1]).st_mode & 0o777 == 0; "
-            "assert os.statvfs(sys.argv[1]).f_flag & os.ST_RDONLY; "
-            "assert os.stat(sys.argv[1]).st_dev != int(sys.argv[3]); "
-            "p=pathlib.Path(sys.argv[2]); p.write_text('synthetic'); p.unlink()",
-            str(AUTH), str(WORKSPACE / "evidence/.preflight"), str(AUTH.stat().st_dev)])
+        result = self.service(["/usr/bin/python3", "-I", "-S", "-c", FILESYSTEM_CHECK,
+                               str(STATE), str(STATE.stat().st_dev), str(AUTH.stat().st_dev)])
         if result.returncode:
             raise RuntimeError(self.preflight_error("Restricted service filesystem preflight failed", result))
         self.check_run_mask()
@@ -740,6 +770,15 @@ def turn(trial, args, prompt, evidence, number, session=None):
     return result
 
 
+def check_probe_capture(trial, result):
+    # Permission denials on protected reads and sockets are expected.
+    if any(b"bwrap: Can't mount proc on " in stream for stream in (result.stdout, result.stderr)):
+        raise RuntimeError("Bubblewrap failed to mount procfs during the boundary probe")
+    check = trial.service(["/usr/bin/python3", "-I", "-S", "-c", PROBE_FILE_CHECK])
+    if check.returncode:
+        raise RuntimeError("Boundary probe did not produce a valid evidence/probe.txt")
+
+
 def run_one(args, definition, number, directory, ident, *, probe=False, review=None):
     name = f"{args.client}-{definition['id']}-{number:03d}"
     evidence = directory / name
@@ -792,6 +831,8 @@ def run_one(args, definition, number, directory, ident, *, probe=False, review=N
         if artifacts.returncode:
             raise RuntimeError("Artifact capture failed or exceeded limit")
         write_private(evidence / "workspace-artifacts.tar", artifacts.stdout)
+        if probe:
+            check_probe_capture(trial, result)
         trial.check_relay()
         meta["status"] = "captured_unreviewed"
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
@@ -834,7 +875,7 @@ def evaluate(args, data):
         raise ValueError("VM evidence directory must be owned by root")
     if args.command == "probe":
         done = run_one(args, {"id": "boundary_probe"}, 1, directory, ident, probe=True)
-        print("Independently audit the probe before review." if done else "Probe failed; do not proceed.")
+        print("Capture only. Verify tool results and isolation independently before approval." if done else "Probe failed; do not proceed.")
         return 0 if done else 1
     if not args.reviewed_probe.expanduser().resolve().is_relative_to("/root"):
         raise ValueError("VM probe evidence must be under private /root")
@@ -898,6 +939,9 @@ def main(argv=None):
             elif args.command == "review-probe":
                 if not args.probe_evidence.expanduser().resolve().is_relative_to("/root"):
                     raise ValueError("VM probe evidence must be under private /root")
+                _, recorded, _ = probe_data(args.probe_evidence, VM_FIELDS, VM_PROBE_FILES)
+                if recorded["runner_sha256"] != sha256_file(Path(__file__)):
+                    raise ValueError("Probe runner changed; capture a fresh probe before review")
                 review_probe(args, VM_FIELDS, VM_PROBE_FILES)
             else:
                 model_pin(args.model)
