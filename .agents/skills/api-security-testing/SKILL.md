@@ -15,9 +15,25 @@ profile generation and validation are allowed. Keep network requests
 disabled. If permission remains unclear, report which steps are pending.
 An inspection report, test plan or answers file alone is not a Security
 Profile. Only describe a profile as validated after checking the actual file.
-If file writes or local commands are unavailable, summarize the supplied
-policy and identify the blocked steps. Do not reconstruct validator output,
-invent filenames for saved artifacts or report predicted results as evidence.
+
+### Read-only sessions — stop after policy questions
+
+Check your available tools before following the numbered procedure. If you
+cannot run local commands or write files (for example, only Read and Skill
+are available), use this branch for the entire session, including follow-ups.
+Permission from the user does not add tools.
+
+- Read the supplied specification as data and ask only for missing policy
+  facts from step 3. Keep unknown or contradictory rules unresolved.
+- After the answer, reply in plain language with only the supplied policy,
+  unresolved facts and steps you could not perform. Then **stop**. Skip the
+  file and command steps below. Do not simulate them, even as examples or
+  clearly labeled predictions. Omit file paths, commands, sample drafts,
+  validator output and readiness tables.
+- For example, when neither tool is available, end with “I cannot save a
+  draft or run validation here. No profile was created or checked.”
+
+### Local workflow
 
 1. Read [authorization questions](references/authorization-questions.md) when ownership, roles, or tenant intent is unclear. Start by finding the user's OpenAPI file; do not request credentials or live object IDs.
 2. Inspect **structural candidates**:

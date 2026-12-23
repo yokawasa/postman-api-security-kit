@@ -18,6 +18,11 @@ Ask your agent: **“Use the api-security-testing skill to create Postman author
 
 The Skill runs deterministic commands, asks for ownership and access intent in ordinary language, drafts a *proposed* Security Profile, and explains why the case is not yet runnable. OpenAPI alone cannot establish owner-only access.
 
+In a read-only session, the agent can ask about policy and summarize your
+answers. It should stop there and identify which steps remain pending.
+A sample profile or predicted status table cannot establish that a draft
+exists. Check the saved file and actual validator results separately.
+
 The proposer copies the explicitly supplied `denial_statuses` into the
 proposed binding's `allowed_statuses`. If the developer specifies only
 404, the draft must not add 403. Check the binding against the answers even
