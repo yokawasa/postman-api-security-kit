@@ -176,6 +176,7 @@ class VMRunnerTests(unittest.TestCase):
                     "NetworkNamespacePath": "/run/netns/p11-fixture", "NoNewPrivileges": "yes",
                     "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
                     "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * vm.MIB), "MemorySwapMax": "0",
+                    "TemporaryFileSystem": vm.RUN_MASK,
                     "TasksMax": "256", "KillMode": "control-group"}
         with patch.object(vm, "command") as command, patch.object(vm, "unit_state", return_value=expected), \
              patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
@@ -246,7 +247,8 @@ class VMRunnerTests(unittest.TestCase):
                      "MemoryMax=2G", "MemorySwapMax=0", "CPUQuota=200%", "TasksMax=256",
                      "KillMode=control-group", "RuntimeMaxSec=300s"):
             self.assertIn(prop, props)
-        self.assertIn(f"InaccessiblePaths=/root /home /run -/Users -/mnt -/media {vm.AUTH}", props)
+        self.assertIn(f"InaccessiblePaths=/root /home -/Users -/mnt -/media {vm.AUTH}", props)
+        self.assertIn("TemporaryFileSystem=/run:mode=0700,nosuid,nodev,noexec,size=16M", props)
         self.assertNotIn("PrivateUsers=yes", props)
 
     def test_nftables_limits_input_to_relay_and_denies_forwarding(self):
@@ -278,12 +280,58 @@ class VMRunnerTests(unittest.TestCase):
 
     def test_preflight_failure_prevents_filesystem_check(self):
         trial = vm.Trial.__new__(vm.Trial)
-        trial.service = Mock(return_value=subprocess.CompletedProcess([], 1, b"", b"namespace unavailable"))
+        trial.token, trial.sequence = "fixture", 1
         trial.check_boundary = Mock()
-        with self.assertRaises(RuntimeError):
-            trial.preflight()
-        trial.check_boundary.assert_not_called()
-        self.assertEqual(trial.service.call_args.args[0][0], "bwrap")
+        for rc, error, detail in [(1, b"namespace unavailable", "namespace unavailable"),
+                                  (226, b"", "no command output")]:
+            trial.service = Mock(return_value=subprocess.CompletedProcess([], rc, b"", error))
+            with self.assertRaises(RuntimeError) as exc:
+                trial.preflight()
+            self.assertIn(f"exit {rc}", str(exc.exception))
+            self.assertIn(detail, str(exc.exception))
+            self.assertIn("journalctl -b -u p11-agent-fixture-1.service", str(exc.exception))
+            trial.check_boundary.assert_not_called()
+            self.assertEqual(trial.service.call_args.args[0][0], "bwrap")
+
+    def test_run_mask_check_validates_guest_device_and_fails_closed(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.token, trial.sequence = "fixture", 2
+        trial.service = Mock(return_value=subprocess.CompletedProcess([], 0, b"", b""))
+        with patch.object(vm.os, "stat", return_value=Mock(st_dev=123)):
+            trial.check_run_mask()
+            self.assertEqual(trial.service.call_args.args[0],
+                             ["python3", "-c", vm.RUN_MASK_CHECK, "123"])
+            trial.service.return_value = subprocess.CompletedProcess([], 1, b"", b"mask unavailable")
+            with self.assertRaisesRegex(RuntimeError, "mask unavailable"):
+                trial.check_run_mask()
+
+    def test_run_mask_payload_rejects_host_device_permissions_alias_and_flags(self):
+        # The payload runs in the service on Linux; simulate observations
+        # without real mounts, namespaces or root permissions.
+        flags = 1 | 2 | 4
+        good = Mock(st_dev=456, st_ino=7, st_uid=0, st_mode=0o40700)
+        cases = [
+            (good, good, False, flags, True),
+            (Mock(st_dev=123, st_ino=7, st_uid=0, st_mode=0o40700), good, False, flags, False),
+            (good, Mock(st_dev=789, st_ino=7), False, flags, False),
+            (Mock(st_dev=456, st_ino=7, st_uid=0, st_mode=0o40755), good, False, flags, False),
+            (good, good, True, flags, False),
+            (good, good, False, 0, False),
+        ]
+        for run, alias, access, observed, passed in cases:
+            with self.subTest(run=run, alias=alias, access=access, observed=observed), \
+                 patch.object(vm.sys, "argv", ["-c", "123"]), \
+                 patch.object(vm.os, "stat", side_effect=lambda path: run if path == "/run" else alias), \
+                 patch.object(vm.os, "access", return_value=access), \
+                 patch.object(vm.os, "statvfs", return_value=Mock(f_flag=observed)), \
+                 patch.object(vm.os, "ST_NOSUID", 1, create=True), \
+                 patch.object(vm.os, "ST_NODEV", 2, create=True), \
+                 patch.object(vm.os, "ST_NOEXEC", 4, create=True):
+                if passed:
+                    exec(vm.RUN_MASK_CHECK, {})
+                else:
+                    with self.assertRaises(SystemExit):
+                        exec(vm.RUN_MASK_CHECK, {})
 
     def test_cleanup_removes_link_before_firewall_and_mounts_in_order(self):
         trial = vm.Trial.__new__(vm.Trial)

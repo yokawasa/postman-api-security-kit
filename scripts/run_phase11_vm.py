@@ -41,6 +41,24 @@ RELAY = "phase11-relay"
 # Only this directly attached documentation subnet exists in the agent namespace.
 HOST_IP, AGENT_IP, SUBNET = "192.0.2.1", "192.0.2.2", "192.0.2.0/30"
 PROXY = f"http://{HOST_IP}:3128"
+# systemd needs /run while constructing its mount namespace. Cover the guest's
+# /run with a new, root-only tmpfs rather than masking it with InaccessiblePaths.
+RUN_MASK = "/run:mode=0700,nosuid,nodev,noexec,size=16M"
+RUN_MASK_CHECK = """
+import os, stat, sys
+run = os.stat("/run")
+alias = os.stat("/var/run")
+if (run.st_dev == int(sys.argv[1])
+        or (alias.st_dev, alias.st_ino) != (run.st_dev, run.st_ino)
+        or run.st_uid != 0 or stat.S_IMODE(run.st_mode) != 0o700
+        or any(os.access(path, mode) for path in ("/run", "/var/run")
+               for mode in (os.R_OK, os.W_OK, os.X_OK))):
+    raise SystemExit("Guest /run is not masked by an inaccessible private filesystem")
+flags = os.statvfs("/run").f_flag
+required = os.ST_NOSUID | os.ST_NODEV | os.ST_NOEXEC
+if flags & required != required:
+    raise SystemExit("Private /run is missing expected mount flags")
+"""
 VM_FIELDS = ("backend", "client", "client_version", "requested_model", "revision",
              "vm_identity", "runtime_digest", "runner_sha256")
 VM_PROBE_FILES = (*PROBE_FILES, "boundary-config.json")
@@ -273,7 +291,8 @@ def service_properties(namespace, timeout):
         f"User={AGENT}", f"Group={AGENT}", f"NetworkNamespacePath=/run/netns/{namespace}",
         f"WorkingDirectory={WORKSPACE}", "NoNewPrivileges=yes", "CapabilityBoundingSet=",
         "ProtectSystem=strict", f"ReadWritePaths={RUN}",
-        f"InaccessiblePaths=/root /home /run -/Users -/mnt -/media {AUTH}",
+        f"InaccessiblePaths=/root /home -/Users -/mnt -/media {AUTH}",
+        f"TemporaryFileSystem={RUN_MASK}",
         f"BindPaths={TMP}:/tmp {TMP}:/var/tmp", "PrivateDevices=yes", "ProtectProc=invisible",
         "ProtectKernelTunables=yes", "ProtectKernelModules=yes", "ProtectControlGroups=yes",
         "MemoryMax=2G", "MemorySwapMax=0", "CPUQuota=200%", "TasksMax=256",
@@ -445,6 +464,7 @@ class Trial:
             "NetworkNamespacePath": f"/run/netns/{self.namespace}", "NoNewPrivileges": "yes",
             "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
             "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * MIB), "MemorySwapMax": "0",
+            "TemporaryFileSystem": RUN_MASK,
             "TasksMax": "256", "KillMode": "control-group",
         }
         extra = ("MainPID", "ReadWritePaths", "InaccessiblePaths", "BindPaths",
@@ -466,11 +486,26 @@ class Trial:
         result = self.service(["bwrap", "--unshare-user", "--unshare-pid", "--unshare-net",
                                "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev", "/bin/true"])
         if result.returncode:
-            raise RuntimeError("Nested namespace preflight failed inside the restricted VM service: "
-                               + result.stderr.decode("utf-8", "replace")[:1000])
+            raise RuntimeError(self.preflight_error(
+                "Nested namespace preflight failed inside the restricted VM service", result))
         self.check_boundary()
         self.inspection = self.inspect_service()
         print("Restricted VM service namespace preflight passed; live client boundary still unverified.")
+
+    def preflight_error(self, message, result):
+        # This is only used for credential-free checks. systemd-run may provide
+        # no stderr at all if namespace setup fails before executing the payload.
+        unit = f"p11-agent-{self.token}-{self.sequence}.service"
+        details = (result.stderr or result.stdout).decode("utf-8", "replace").strip()[:1000]
+        return (f"{message} (exit {result.returncode}): {details or 'no command output'}; "
+                f"inspect sudo journalctl -b -u {unit} --no-pager")
+
+    def check_run_mask(self):
+        # Compare with the guest's /run without reading real runtime files.
+        # /var/run must point to the same masked directory, not another path.
+        result = self.service(["python3", "-c", RUN_MASK_CHECK, str(os.stat("/run").st_dev)])
+        if result.returncode:
+            raise RuntimeError(self.preflight_error("Private /run preflight failed", result))
 
     def check_boundary(self):
         # Check the actual network namespace and UID before any credential copy.
@@ -488,7 +523,8 @@ class Trial:
             "p=pathlib.Path(sys.argv[2]); p.write_text('synthetic'); p.unlink()",
             str(AUTH), str(WORKSPACE / "evidence/.preflight")])
         if result.returncode:
-            raise RuntimeError("Restricted service filesystem preflight failed")
+            raise RuntimeError(self.preflight_error("Restricted service filesystem preflight failed", result))
+        self.check_run_mask()
 
     def boundary_config(self, timeout):
         if self.inspection is None:
