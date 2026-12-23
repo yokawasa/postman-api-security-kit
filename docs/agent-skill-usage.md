@@ -28,6 +28,12 @@ The agent rechecks tools and permissions on each turn. It can explain test
 coverage and approval requirements or show commands marked **not run**.
 It should never invent a draft, evidence path or validation result.
 
+If the policy is unclear or contradictory, the agent should give you a
+question to take to the API owner. It should leave contact and follow-up
+to you. For shared access within a tenant and denial across tenants, use
+the [manual Security Profile guide](user-guide/security-profile.md).
+The `propose` command cannot draft that rule.
+
 The proposer copies the explicitly supplied `denial_statuses` into the
 proposed binding's `allowed_statuses`. If the developer specifies only
 404, the draft must not add 403. Check the binding against the answers even

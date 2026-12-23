@@ -28,11 +28,14 @@ that is now possible and authorized.
   asking policy questions for it.
 - Without command access (for example, Read and Skill only), read the
   supplied specification as data if available. Say that inspection was
-  not run. Explain clearly unsupported operations and flag uncertain
-  support. Ask step 3 questions only for plausible candidates.
+  not run. A manual reading can suggest a candidate but cannot confirm
+  the CLI result. A failed read alone does not establish that a script
+  is missing. Explain clearly unsupported operations and ask step 3
+  questions only for plausible candidates.
 - If either local commands or file writes are unavailable or prohibited,
   stop before step 4. Summarize supplied policy and pending steps. Keep
-  unknown or contradictory rules unresolved.
+  unknown or contradictory rules unresolved. Do not promise to create
+  files on confirmation if you lack write access.
 
 Never simulate this run's drafts, evidence paths, validator output or
 readiness tables, even as predictions.
@@ -40,6 +43,17 @@ readiness tables, even as predictions.
 You can still explain coverage, limitations and real-target approval
 requirements from steps 7–8 and the references. When asked for instructions,
 give documented commands and clearly label unexecuted examples as **not run**.
+
+### Resolve policy before drafting
+
+- For unknown or contradictory rules, state the unresolved decision and
+  give the developer one question to take to the API owner, even if the
+  answer must wait. For example, “May a different user in the same tenant
+  read this order?” Do not search for contact details or send a message.
+- If same-tenant access is shared and cross-tenant access is denied,
+  explain the manual profile review for `AUTHZ-TENANT-001`. Keep unspecified
+  tenant labels unknown. Stop before step 4. Do not run or recommend
+  `skill_workflow.py propose` for a cross-tenant rule.
 
 ### Local workflow
 
