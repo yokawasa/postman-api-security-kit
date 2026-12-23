@@ -72,6 +72,12 @@ restrictions, checks UID, routing and selected protected paths, inspects a live
 credential-free holding service configured by the same service builder, and
 removes its resources. There is no credential access, model call or external API
 request. An earlier unrestricted bubblewrap check is not a substitute.
+If systemd fails before the command starts (for example, `226/NAMESPACE`),
+inspect the credential-free service journal using the exact unit hint printed
+by the runner. Newer systemd versions need `/run` during namespace setup; see
+[systemd issue #27997](https://github.com/systemd/systemd/issues/27997) and
+[systemd.exec(5)](https://manpages.debian.org/trixie/systemd/systemd.exec.5.en.html).
+Do not remove isolation to get a passing result.
 Stop on any failure. Do not relax sandbox restrictions, add capabilities,
 or grant evaluator access. A successful preflight is not proof of the
 clients' actual tool sandboxes.
@@ -121,9 +127,12 @@ from an earlier attempt; its home and workspace are recreated on tmpfs. The
 root-only evaluator checkout and evidence are outside this tree. Each CLI
 turn is a transient systemd service with an isolated network namespace,
 no-new-privileges, no capabilities, a read-only system filesystem, limited
-writable paths, a masked operator home, login credential directory and /run,
-private devices, 2 GiB memory, no service swap, two CPU equivalents, and a
-256-task limit. Verify that these controls actually apply on the VM. The
+writable paths, a masked operator home and login credential directory, a private
+root-only temporary filesystem covering the guest's `/run`, private devices, 2 GiB memory, no service swap, two CPU equivalents, and a
+256-task limit. The preflight checks that `/run` and its `/var/run` alias refer to a different
+filesystem from the guest's `/run`, are inaccessible to the agent, and have the
+expected mount flags. Live systemd properties also record the temporary filesystem.
+Verify that these controls actually apply on the VM. The
 outer VM's memory/disk/swap configuration also matters; a service setting
 alone does not prove that root-created tmpfs credential pages cannot be
 swapped.
