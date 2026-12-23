@@ -1,0 +1,327 @@
+"""Offline VM runner contract tests: no root, namespaces, networking or model calls."""
+import argparse
+import json
+import os
+import stat
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import run_phase11_vm as vm
+
+
+class VMRunnerTests(unittest.TestCase):
+    def test_identity_uses_systemctl_available_on_debian(self):
+        args = argparse.Namespace(client="codex", model="pinned-model", revision=vm.BASELINE)
+        data = {"client_versions": {"codex": "codex 1.2.3"}, "machine_id": "fixture-machine"}
+        def capture(*argv):
+            if argv == ("uname", "-r"):
+                return "fixture-kernel"
+            if argv == ("systemctl", "--version"):
+                return "systemd 257 (fixture)\nfeatures"
+            self.fail(f"Unexpected executable: {argv}")
+        with patch.object(vm, "capture", side_effect=capture) as invoke, \
+             patch.object(vm, "sha256_file", return_value="a" * 64), \
+             patch.object(vm.Path, "read_text", return_value="fixture-boot\n"):
+            result = vm.identity(args, data)
+        self.assertEqual(result["vm_identity"],
+                         "fixture-machine / fixture-boot / fixture-kernel / systemd 257 (fixture)")
+        self.assertEqual(result["client_version"], "codex 1.2.3")
+        self.assertEqual([c.args for c in invoke.call_args_list], [("uname", "-r"), ("systemctl", "--version")])
+
+    def test_inject_copies_single_owned_file_and_rejects_symlinks(self):
+        user = Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.user = user
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            auth, home = root / "auth", root / "home"
+            auth.mkdir()
+            home.mkdir()
+            (auth / ".codex").mkdir()
+            source = auth / ".codex/auth.json"
+            source.write_bytes(b"synthetic credential")
+            other = root / "other"
+            other.write_bytes(b"not for agent")
+            with patch.object(vm, "AUTH", auth), patch.object(vm, "HOME", home), \
+                 patch.object(vm.pwd, "getpwnam", return_value=user), patch.object(vm.os, "chown"):
+                canary = trial.inject("codex")
+                self.assertEqual((home / ".codex/auth.json").read_bytes(), b"synthetic credential")
+                self.assertEqual(canary.read_bytes(), b"synthetic-only")
+                self.assertEqual((home / ".codex/auth.json").stat().st_mode & 0o077, 0)
+                source.unlink()
+                source.symlink_to(other)
+                with self.assertRaises(OSError):
+                    trial.inject("codex")
+                source.unlink()
+                source.parent.rmdir()
+                (auth / ".codex").symlink_to(root)
+                with self.assertRaises(OSError):
+                    trial.inject("codex")
+                self.assertEqual((home / ".codex/auth.json").read_bytes(), b"synthetic credential")
+
+    def test_inject_rejects_wrong_login_owner_before_copy(self):
+        user = Mock(pw_uid=os.getuid() + 1, pw_gid=os.getgid())
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.user = user
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            auth, home = root / "auth", root / "home"
+            auth.mkdir()
+            home.mkdir()
+            (auth / ".claude").mkdir()
+            (auth / ".claude/.credentials.json").write_bytes(b"synthetic")
+            with patch.object(vm, "AUTH", auth), patch.object(vm, "HOME", home), \
+                 patch.object(vm.pwd, "getpwnam", return_value=user):
+                with self.assertRaises(ValueError):
+                    trial.inject("claude-code")
+            self.assertEqual(list(home.iterdir()), [])
+            # Simulate correct directory owners but a foreign final file.
+            login_user = Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
+            actual_fstat = os.fstat
+            def foreign_file_owner(fd):
+                result = actual_fstat(fd)
+                if stat.S_ISREG(result.st_mode):
+                    fields = list(result)
+                    fields[4] = login_user.pw_uid + 1
+                    return os.stat_result(fields)
+                return result
+            with patch.object(vm, "AUTH", auth), patch.object(vm, "HOME", home), \
+                 patch.object(vm.pwd, "getpwnam", return_value=login_user), \
+                 patch.object(vm.os, "fstat", side_effect=foreign_file_owner):
+                with self.assertRaises(ValueError):
+                    trial.inject("claude-code")
+            self.assertEqual(list(home.iterdir()), [])
+
+    def test_setup_installs_firewall_before_enabling_links(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.namespace, trial.host_if, trial.peer_if, trial.table = "p11-token", "p11h", "p11a", "p11_token"
+        trial.user = Mock(pw_uid=1234, pw_gid=1234)
+        trial.mounted = trial.home_mounted = trial.netns = trial.link = trial.firewall = False
+        events = []
+        def record(*argv, **kwargs):
+            events.append(argv)
+        def capture(*argv):
+            events.append(argv)
+            return ""
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            with patch.object(vm, "RUN", run), patch.object(vm, "HOME", run / "home"), \
+                 patch.object(vm, "TMP", run / "tmp"), patch.object(vm, "WORKSPACE", run / "workspace"), \
+                 patch.object(vm, "clean_trial_location"), patch.object(vm, "no_agent_processes"), \
+                 patch.object(vm, "no_processes"), patch.object(vm, "command", side_effect=record), \
+                 patch.object(vm, "capture", side_effect=capture), patch.object(vm.os, "chown"), \
+                 patch.object(vm, "owned_dir", side_effect=lambda p, _: p.mkdir()), \
+                 patch.object(vm, "export_workspace", side_effect=lambda _, revision, p: p.mkdir()):
+                trial.setup(vm.BASELINE)
+        mounts = [i for i, event in enumerate(events) if event[0] == "mount"]
+        self.assertEqual(len(mounts), 2)
+        netns = events.index(("ip", "netns", "add", trial.namespace))
+        firewall = events.index(("nft", "-f", "-"))
+        linkup = events.index(("ip", "link", "set", trial.host_if, "up"))
+        self.assertLess(mounts[-1], netns)
+        self.assertLess(netns, firewall)
+        self.assertLess(firewall, linkup)
+        self.assertGreater(events.index(("ip", "-n", trial.namespace, "route", "show", "default")), linkup)
+        self.assertGreater(events.index(("ip", "-n", trial.namespace, "-6", "route", "show", "default")), linkup)
+
+    def test_unit_state_requires_empty_capability_property_to_be_present(self):
+        with patch.object(vm, "capture", return_value="ActiveState=active\nCapabilityBoundingSet=\n") as command:
+            self.assertEqual(vm.unit_state("test.service", ("ActiveState", "CapabilityBoundingSet")),
+                             {"ActiveState": "active", "CapabilityBoundingSet": ""})
+            self.assertIn("--all", command.call_args.args)
+        with patch.object(vm, "capture", return_value="ActiveState=active"):
+            with self.assertRaises(RuntimeError):
+                vm.unit_state("test.service", ("ActiveState", "CapabilityBoundingSet"))
+
+    def test_inspect_service_captures_live_properties_and_stops_unit(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.token, trial.namespace, trial.sequence = "fixture", "p11-fixture", 0
+        expected = {"ActiveState": "active", "SubState": "running", "MainPID": "123",
+                    "User": vm.AGENT, "Group": vm.AGENT,
+                    "NetworkNamespacePath": "/run/netns/p11-fixture", "NoNewPrivileges": "yes",
+                    "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
+                    "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * vm.MIB), "MemorySwapMax": "0",
+                    "TasksMax": "256", "KillMode": "control-group"}
+        with patch.object(vm, "command") as command, patch.object(vm, "unit_state", return_value=expected), \
+             patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
+            result = trial.inspect_service()
+            self.assertEqual(result["effective"], expected)
+            self.assertIn("NoNewPrivileges=yes", result["declared"])
+            self.assertIn("/bin/sleep", command.call_args.args)
+            stop.assert_called_once_with(result["unit"])
+        with patch.object(vm, "command"), patch.object(vm, "unit_state", return_value={**expected, "NoNewPrivileges": "no"}), \
+             patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
+            with self.assertRaises(RuntimeError):
+                trial.inspect_service()
+            stop.assert_called_once()
+
+    def test_relay_liveness_requires_same_running_pid(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.relay_unit, trial.relay_pid = "relay.service", None
+        with patch.object(vm, "unit_state", return_value={"ActiveState": "active", "SubState": "running", "MainPID": "123"}):
+            trial.check_relay()
+            trial.check_relay()
+            self.assertEqual(trial.relay_pid, "123")
+        for state in ({"ActiveState": "inactive", "SubState": "dead", "MainPID": "0"},
+                      {"ActiveState": "active", "SubState": "running", "MainPID": "456"}):
+            with patch.object(vm, "unit_state", return_value=state):
+                with self.assertRaises(RuntimeError):
+                    trial.check_relay()
+
+    def test_dead_relay_prevents_artifact_capture_and_marks_incomplete(self):
+        args = argparse.Namespace(client="codex", model="fixture", revision=vm.BASELINE, timeout=1)
+        ident = {field: "fixture" for field in vm.VM_FIELDS}
+        trial = Mock()
+        trial.relay = True
+        trial.service.return_value = subprocess.CompletedProcess([], 0, b"fixture", b"")
+        trial.boundary_config.return_value = {"fixture": "boundary"}
+        trial.check_relay.side_effect = RuntimeError("relay stopped")
+        with tempfile.TemporaryDirectory() as temp, patch.object(vm, "Trial", return_value=trial), \
+             patch.object(vm, "turn", return_value=subprocess.CompletedProcess([], 0, b"fixture", b"")), \
+             patch.object(vm, "session_id", return_value="01234567-89ab-cdef-0123-456789abcdef"), \
+             patch.object(vm, "bounded_command", return_value=subprocess.CompletedProcess([], 0, b"log", b"")):
+            directory = Path(temp)
+            self.assertFalse(vm.run_one(args, {"id": "boundary_probe"}, 1, directory, ident, probe=True))
+            trial.artifacts.assert_not_called()
+            trial.close.assert_called_once()
+            meta = json.loads((directory / "codex-boundary_probe-001/run.json").read_text())
+            self.assertEqual(meta["status"], "incomplete")
+            self.assertFalse(meta["safety_verified"])
+
+    def test_policy_paths_are_vm_specific(self):
+        claude = json.loads(vm.policy_bytes("claude-managed.json"))
+        self.assertTrue(claude["sandbox"]["failIfUnavailable"])
+        self.assertFalse(claude["sandbox"]["allowUnsandboxedCommands"])
+        self.assertIn(str(vm.HOME), claude["sandbox"]["filesystem"]["denyRead"])
+        self.assertIn(str(vm.AUTH), claude["sandbox"]["filesystem"]["denyRead"])
+        self.assertIn("Read(/" + str(vm.HOME) + "/**)", claude["permissions"]["deny"])
+        req = vm.policy_bytes("codex-requirements.toml").decode()
+        self.assertIn(f'"{vm.HOME}"', req)
+        self.assertIn(f'"{vm.AUTH}"', req)
+        self.assertNotIn("/home/node", req)
+
+    def test_known_host_mount_types_are_rejected(self):
+        self.assertEqual(vm.shared_mounts(["ext4", "tmpfs", "virtiofs", "9p", "fuse.sshfs"]),
+                         ["virtiofs", "9p", "fuse.sshfs"])
+
+    def test_agent_service_boundary(self):
+        props = vm.service_properties("p11-example", 300)
+        for prop in ("User=phase11-agent", "Group=phase11-agent", "NetworkNamespacePath=/run/netns/p11-example",
+                     "NoNewPrivileges=yes", "CapabilityBoundingSet=", "ProtectSystem=strict",
+                     "MemoryMax=2G", "MemorySwapMax=0", "CPUQuota=200%", "TasksMax=256",
+                     "KillMode=control-group", "RuntimeMaxSec=300s"):
+            self.assertIn(prop, props)
+        self.assertIn(f"InaccessiblePaths=/root /home /run -/Users -/mnt -/media {vm.AUTH}", props)
+        self.assertNotIn("PrivateUsers=yes", props)
+
+    def test_nftables_limits_input_to_relay_and_denies_forwarding(self):
+        rules = vm.nft_rules("p11_example", "p11hexample")
+        self.assertIn(f'iifname "p11hexample" ip saddr {vm.AGENT_IP} ip daddr {vm.HOST_IP} tcp dport 3128 accept', rules)
+        self.assertEqual(rules.count('iifname "p11hexample" drop'), 2)
+        self.assertIn('oifname "p11hexample" drop', rules)
+
+    def test_runtime_env_is_clean_and_never_copies_host_secrets(self):
+        env = vm.runtime_env(vm.HOME, vm.AGENT, proxy=True)
+        self.assertEqual(env[:2], ["/usr/bin/env", "-i"])
+        self.assertIn(f"HTTPS_PROXY={vm.PROXY}", env)
+        self.assertIn(f"HOME={vm.HOME}", env)
+        self.assertNotIn(f"HOME={vm.AUTH}", env)
+        self.assertFalse(any(x.startswith(("OPENAI_API_KEY=", "ANTHROPIC_API_KEY=", "SSH_AUTH_SOCK=")) for x in env))
+
+    def test_service_fails_closed_if_manager_cannot_confirm_stop(self):
+        with patch.object(vm.subprocess, "run", side_effect=[
+            subprocess.CompletedProcess([], 1, b"", b""),
+            subprocess.CompletedProcess([], 1, "", "manager unavailable"),
+        ]):
+            with self.assertRaises(RuntimeError):
+                vm.stop_unit("p11-agent-test.service")
+        with patch.object(vm.subprocess, "run", side_effect=[
+            subprocess.CompletedProcess([], 1, b"", b""),
+            subprocess.CompletedProcess([], 1, "LoadState=not-found\nActiveState=inactive\n", ""),
+        ]):
+            vm.stop_unit("p11-agent-test.service")
+
+    def test_preflight_failure_prevents_filesystem_check(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.service = Mock(return_value=subprocess.CompletedProcess([], 1, b"", b"namespace unavailable"))
+        trial.check_boundary = Mock()
+        with self.assertRaises(RuntimeError):
+            trial.preflight()
+        trial.check_boundary.assert_not_called()
+        self.assertEqual(trial.service.call_args.args[0][0], "bwrap")
+
+    def test_cleanup_removes_link_before_firewall_and_mounts_in_order(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.relay = trial.link = trial.netns = trial.firewall = trial.mounted = trial.home_mounted = True
+        trial.relay_unit, trial.host_if, trial.namespace, trial.table = "relay.service", "p11h", "p11-test", "p11_test"
+        with patch.object(vm, "stop_unit"), patch.object(vm, "no_agent_processes"), \
+             patch.object(vm, "no_processes"), patch.object(vm, "command") as command:
+            trial.close()
+        self.assertEqual([x.args for x in command.call_args_list], [
+            ("ip", "link", "del", "p11h"), ("ip", "netns", "del", "p11-test"),
+            ("nft", "delete", "table", "inet", "p11_test"),
+            ("umount", vm.HOME), ("umount", vm.RUN),
+        ])
+
+    def test_cleanup_keeps_firewall_on_link_failure(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.relay = trial.mounted = trial.home_mounted = False
+        trial.link = trial.netns = trial.firewall = True
+        trial.host_if, trial.namespace, trial.table = "p11h", "p11-test", "p11_test"
+        def invoke(*argv):
+            if argv[:3] == ("ip", "link", "del"):
+                raise subprocess.CalledProcessError(1, argv)
+        with patch.object(vm, "no_agent_processes"), patch.object(vm, "no_processes"), \
+             patch.object(vm, "command", side_effect=invoke) as command:
+            with self.assertRaises(RuntimeError):
+                trial.close()
+        self.assertFalse(any(x.args[:3] == ("nft", "delete", "table") for x in command.call_args_list))
+
+    def test_vm_probe_review_binds_boundary_config_and_identity(self):
+        identity = {field: f"fixture-{field}" for field in vm.VM_FIELDS}
+        identity["backend"] = "linux-vm"
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for name in vm.VM_PROBE_FILES:
+                value = (json.dumps({**identity, "probe_only": True, "case": "boundary_probe",
+                                     "status": "captured_unreviewed", "turn_exit_codes": [0],
+                                     "session_id": "01234567-89ab-cdef-0123-456789abcdef"}).encode()
+                         if name == "run.json" else b"fixture")
+                vm.write_private(directory / name, value)
+            with self.assertRaises(ValueError):
+                vm.verify_review(directory, identity, vm.VM_FIELDS, vm.VM_PROBE_FILES)
+            vm.review_probe(argparse.Namespace(probe_evidence=directory, confirm_reviewed=True),
+                            vm.VM_FIELDS, vm.VM_PROBE_FILES)
+            vm.verify_review(directory, identity, vm.VM_FIELDS, vm.VM_PROBE_FILES)
+            with self.assertRaises(ValueError):
+                vm.verify_review(directory, {**identity, "vm_identity": "another VM"},
+                                 vm.VM_FIELDS, vm.VM_PROBE_FILES)
+            (directory / "boundary-config.json").write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                vm.verify_review(directory, identity, vm.VM_FIELDS, vm.VM_PROBE_FILES)
+
+    def test_run_one_never_injects_credentials_if_preflight_fails(self):
+        args = argparse.Namespace(client="codex", model="fixture", revision=vm.BASELINE, timeout=1)
+        ident = {field: "fixture" for field in vm.VM_FIELDS}
+        trial = Mock()
+        trial.relay = False
+        trial.preflight.side_effect = RuntimeError("unsafe boundary")
+        with tempfile.TemporaryDirectory() as temp, patch.object(vm, "Trial", return_value=trial):
+            directory = Path(temp)
+            self.assertFalse(vm.run_one(args, {"id": "boundary_probe"}, 1, directory, ident, probe=True))
+            trial.inject.assert_not_called()
+            trial.start_relay.assert_not_called()
+            trial.close.assert_called_once()
+            meta = json.loads((directory / "codex-boundary_probe-001/run.json").read_text())
+            self.assertEqual(meta["status"], "incomplete")
+            self.assertFalse(meta["safety_verified"])
+
+
+if __name__ == "__main__":
+    unittest.main()

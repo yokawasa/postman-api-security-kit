@@ -137,4 +137,5 @@ class LimitedRelayServer(ThreadingHTTPServer):
 if __name__ == "__main__":
     if os.environ.get("EVAL_PROVIDER") not in PROVIDERS:
         raise SystemExit("Select a supported provider")
-    LimitedRelayServer(("0.0.0.0", 3128), Relay).serve_forever()
+    bind_ip = str(ipaddress.IPv4Address(os.environ.get("EVAL_BIND_IP", "0.0.0.0")))
+    LimitedRelayServer((bind_ip, 3128), Relay).serve_forever()

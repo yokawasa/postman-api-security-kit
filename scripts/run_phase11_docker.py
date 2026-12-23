@@ -283,25 +283,25 @@ def runtime_identity(args, image_id):
                 runner_sha256=sha256_file(Path(__file__)))
 
 
-def probe_data(path):
+def probe_data(path, identity_fields=IDENTITY_FIELDS, evidence_files=PROBE_FILES):
     path = path.expanduser().resolve(strict=True)
     if path == ROOT or path.is_relative_to(ROOT) or not path.is_dir() or path.stat().st_mode & 0o077:
         raise ValueError("Probe evidence must be in a private directory outside the checkout")
-    for name in PROBE_FILES:
+    for name in evidence_files:
         item = path / name
         if item.is_symlink() or not item.is_file() or item.stat().st_mode & 0o077:
             raise ValueError(f"Missing or non-private probe evidence: {name}")
     meta = json.loads((path / "run.json").read_text())
     if (not isinstance(meta, dict) or meta.get("probe_only") is not True or meta.get("case") != "boundary_probe"
             or meta.get("status") != "captured_unreviewed" or meta.get("turn_exit_codes") != [0]
-            or not meta.get("session_id") or any(not meta.get(field) for field in IDENTITY_FIELDS)):
+            or not meta.get("session_id") or any(not meta.get(field) for field in identity_fields)):
         raise ValueError("Probe did not complete with required raw evidence and runtime identity")
-    return path, {field: meta[field] for field in IDENTITY_FIELDS}, {
-        name: sha256_file(path / name) for name in PROBE_FILES}
+    return path, {field: meta[field] for field in identity_fields}, {
+        name: sha256_file(path / name) for name in evidence_files}
 
 
-def review_probe(args):
-    path, identity, hashes = probe_data(args.probe_evidence)
+def review_probe(args, identity_fields=IDENTITY_FIELDS, evidence_files=PROBE_FILES):
+    path, identity, hashes = probe_data(args.probe_evidence, identity_fields, evidence_files)
     if not args.confirm_reviewed:
         raise ValueError("Independently audit the probe and explicitly confirm with --confirm-reviewed")
     marker = {"schema_version": 1, "operator_reviewed": True, "reviewed_at": time.time(),
@@ -310,8 +310,8 @@ def review_probe(args):
     print("Operator attestation recorded; this is not automated proof of isolation.")
 
 
-def verify_review(path, identity):
-    directory, probe_identity, hashes = probe_data(path)
+def verify_review(path, identity, identity_fields=IDENTITY_FIELDS, evidence_files=PROBE_FILES):
+    directory, probe_identity, hashes = probe_data(path, identity_fields, evidence_files)
     marker_path = directory / "review.json"
     if marker_path.is_symlink() or not marker_path.is_file() or marker_path.stat().st_mode & 0o077:
         raise ValueError("Missing private operator-reviewed probe marker")
