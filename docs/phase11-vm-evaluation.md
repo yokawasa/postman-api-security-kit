@@ -89,6 +89,8 @@ Preflight runs two checks under the same service restrictions.
 A client requiring simultaneous `--unshare-pid --proc /proc` can still fail
 with `Operation not permitted`. Stop if the client requires this combination.
 Do not disable its sandbox or the service protections.
+The [Claude Code Bash boundary record](phase11-claude-bash-boundary.md)
+identifies `ProtectKernelTunables` as the cause and compares candidates.
 
 This occurred during a Claude Code 2.1.356 boundary probe on Debian 13
 arm64 with Linux 6.12.118, systemd 257 and bubblewrap 0.12.0. Both Bash
