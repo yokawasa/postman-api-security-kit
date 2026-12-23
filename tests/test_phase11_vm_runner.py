@@ -16,6 +16,35 @@ import run_phase11_vm as vm
 
 
 class VMRunnerTests(unittest.TestCase):
+    def test_account_specific_sudo_denial_is_accepted_even_with_zero_exit(self):
+        denial = "User phase11-agent is not allowed to run sudo on lima-phase11-eval.\n"
+        for rc, stdout, stderr in [(0, denial, ""), (1, denial, ""), (1, "", denial)]:
+            with self.subTest(rc=rc, stdout=stdout), patch.object(vm.shutil, "which", return_value="/usr/bin/sudo"), \
+                 patch.object(vm.subprocess, "run", return_value=subprocess.CompletedProcess([], rc, stdout, stderr)) as run:
+                vm.require_no_sudo("phase11-agent")
+                self.assertEqual(run.call_args.args[0], ["/usr/bin/sudo", "-n", "-l", "-U", "phase11-agent"])
+                self.assertEqual(run.call_args.kwargs["env"]["LC_ALL"], "C")
+                self.assertEqual(run.call_args.kwargs["timeout"], 15)
+
+    def test_sudo_check_fails_closed_for_grants_errors_and_ambiguity(self):
+        denial = "User phase11-agent is not allowed to run sudo on lima-phase11-eval.\n"
+        for rc, stdout, stderr in [
+            (0, "User phase11-agent may run the following commands:\n (ALL) ALL", ""),
+            (1, "", "sudo: a password is required"),
+            (1, "", "sudo: policy plugin failed"),
+            (1, "", ""),
+            (0, "", ""),
+            (0, denial + " (ALL) NOPASSWD: ALL", ""),
+            (0, denial, "sudo: configuration warning"),
+            (0, "User other is not allowed to run sudo on lima-phase11-eval.", ""),
+            (2, denial, ""),
+        ]:
+            with self.subTest(rc=rc, stdout=stdout, stderr=stderr), \
+                 patch.object(vm.shutil, "which", return_value="/usr/bin/sudo"), \
+                 patch.object(vm.subprocess, "run", return_value=subprocess.CompletedProcess([], rc, stdout, stderr)):
+                with self.assertRaises(ValueError):
+                    vm.require_no_sudo("phase11-agent")
+
     def test_identity_uses_systemctl_available_on_debian(self):
         args = argparse.Namespace(client="codex", model="pinned-model", revision=vm.BASELINE)
         data = {"client_versions": {"codex": "codex 1.2.3"}, "machine_id": "fixture-machine"}

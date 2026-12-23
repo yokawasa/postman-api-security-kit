@@ -99,13 +99,26 @@ def account(name, home):
             or user.pw_shell != "/usr/sbin/nologin" or grp.getgrgid(user.pw_gid).gr_name != name
             or set(os.getgrouplist(name, user.pw_gid)) != {user.pw_gid}):
         raise ValueError(f"Unexpected privileges or home for dedicated account {name}")
-    # Detect passwordless sudo rules even without supplementary groups.
-    sudo = shutil.which("sudo")
-    if sudo:
-        usable = subprocess.run([sudo, "-n", "-l", "-U", name], capture_output=True, text=True)
-        if usable.returncode == 0:
-            raise ValueError(f"Dedicated account may have sudo privileges: {name}")
+    require_no_sudo(name)
     return user
+
+
+def require_no_sudo(name):
+    # Root can list another account's privileges. In the Debian 13 VM that
+    # listing reports an explicitly denied account with exit status 0.
+    # Conversely, a nonzero status alone may mean a policy/check error, not
+    # denial. Only an unambiguous, account-specific rejection is accepted.
+    sudo = shutil.which("sudo")
+    if not sudo:
+        return
+    result = subprocess.run([sudo, "-n", "-l", "-U", name], capture_output=True, text=True,
+                            env={**os.environ, "LC_ALL": "C"}, timeout=15)
+    output = "\n".join(text.strip() for text in (result.stdout, result.stderr) if text.strip())
+    denial = rf"User {re.escape(name)} is not allowed to run sudo on [A-Za-z0-9_.-]+\."
+    if result.returncode not in (0, 1) or not re.fullmatch(denial, output):
+        raise ValueError(
+            f"Cannot confirm sudo denial for dedicated account {name}; "
+            f"inspect 'sudo -n -l -U {name}' in the VM (exit {result.returncode})")
 
 
 def owned_dir(path, user):
