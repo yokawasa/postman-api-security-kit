@@ -175,6 +175,7 @@ class VMRunnerTests(unittest.TestCase):
                     "User": vm.AGENT, "Group": vm.AGENT,
                     "NetworkNamespacePath": "/run/netns/p11-fixture", "NoNewPrivileges": "yes",
                     "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
+                    "PrivatePIDs": "yes", "ProtectKernelTunables": "yes",
                     "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * vm.MIB), "MemorySwapMax": "0",
                     "TemporaryFileSystem": vm.RUN_MASK,
                     "TasksMax": "256", "KillMode": "control-group"}
@@ -182,7 +183,9 @@ class VMRunnerTests(unittest.TestCase):
              patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
             result = trial.inspect_service()
             self.assertEqual(result["effective"], expected)
-            self.assertIn("NoNewPrivileges=yes", result["declared"])
+            for prop in ("NoNewPrivileges=yes", "PrivatePIDs=yes", "ProtectKernelTunables=yes",
+                         "ProtectProc=invisible"):
+                self.assertIn(prop, result["declared"])
             self.assertIn("/bin/sleep", command.call_args.args)
             stop.assert_called_once_with(result["unit"])
         with patch.object(vm, "command"), patch.object(vm, "unit_state", return_value={**expected, "NoNewPrivileges": "no"}), \
@@ -292,6 +295,27 @@ class VMRunnerTests(unittest.TestCase):
             self.assertIn("journalctl -b -u p11-agent-fixture-1.service", str(exc.exception))
             trial.check_boundary.assert_not_called()
             self.assertEqual(trial.service.call_args.args[0][0], "bwrap")
+
+    def test_private_proc_failure_stops_after_nested_pid_check(self):
+        trial = vm.Trial.__new__(vm.Trial)
+        trial.token, trial.sequence = "fixture", 2
+        trial.check_boundary = Mock()
+        trial.service = Mock(side_effect=[subprocess.CompletedProcess([], 0),
+                                          subprocess.CompletedProcess([], 1, b"", b"bad proc")])
+        with patch.object(vm.os, "readlink", return_value="pid:[42]"):
+            with self.assertRaisesRegex(RuntimeError, "Private procfs preflight failed"):
+                trial.preflight()
+        pid, proc = [call.args[0] for call in trial.service.call_args_list]
+        for command in (pid, proc):
+            self.assertIn("--unshare-user", command)
+            self.assertIn("--unshare-net", command)
+        self.assertIn("--unshare-pid", pid)
+        self.assertIn("--as-pid-1", pid)
+        self.assertIn("--tmpfs", pid)
+        self.assertNotIn("--unshare-pid", proc)
+        self.assertIn("--proc", proc)
+        self.assertEqual(proc[-1], "pid:[42]")
+        trial.check_boundary.assert_not_called()
 
     def test_run_mask_check_validates_guest_device_and_fails_closed(self):
         trial = vm.Trial.__new__(vm.Trial)

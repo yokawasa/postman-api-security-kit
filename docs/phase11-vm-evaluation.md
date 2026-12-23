@@ -72,6 +72,24 @@ restrictions, checks UID, routing and selected protected paths, inspects a live
 credential-free holding service configured by the same service builder, and
 removes its resources. There is no credential access, model call or external API
 request. An earlier unrestricted bubblewrap check is not a substitute.
+
+The agent service requires systemd with `PrivatePIDs=yes` and bubblewrap with
+`--as-pid-1`. Keep `ProtectKernelTunables=yes` and `ProtectProc=invisible`.
+On Debian 13 with Linux 6.12, the read-only mounts under `/proc` prevent a
+child user namespace from mounting a fresh procfs. See the kernel's
+[procfs visibility check](https://github.com/torvalds/linux/blob/v6.12/fs/namespace.c#L5314-L5393).
+Preflight runs two checks under the same service restrictions.
+
+1. Bubblewrap creates nested user, network and PID namespaces. The test
+   runs as PID 1 with an empty tmpfs covering `/proc`.
+2. Bubblewrap creates user and network namespaces and reuses the service's
+   private procfs. The test checks that the PID namespace differs from the
+   guest's, `/proc/self` matches the process ID and `/proc/sys` is read-only.
+
+A client requiring simultaneous `--unshare-pid --proc /proc` can still fail
+with `Operation not permitted`. Stop if the client requires this combination.
+Do not disable its sandbox or the service protections.
+
 If systemd fails before the command starts (for example, `226/NAMESPACE`),
 inspect the credential-free service journal using the exact unit hint printed
 by the runner. Newer systemd versions need `/run` during namespace setup; see
