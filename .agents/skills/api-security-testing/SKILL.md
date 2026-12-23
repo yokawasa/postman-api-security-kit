@@ -16,22 +16,30 @@ disabled. If permission remains unclear, report which steps are pending.
 An inspection report, test plan or answers file alone is not a Security
 Profile. Only describe a profile as validated after checking the actual file.
 
-### Read-only sessions — stop after policy questions
+### Check capabilities on every turn
 
-Check your available tools before following the numbered procedure. If you
-cannot run local commands or write files (for example, only Read and Skill
-are available), use this branch for the entire session, including follow-ups.
-Permission from the user does not add tools.
+Recheck tools and permissions on follow-ups. Verbal permission alone does
+not add tools. If capabilities change, resume at the first unfinished step
+that is now possible and authorized.
 
-- Read the supplied specification as data and ask only for missing policy
-  facts from step 3. Keep unknown or contradictory rules unresolved.
-- After the answer, reply in plain language with only the supplied policy,
-  unresolved facts and steps you could not perform. Then **stop**. Skip the
-  file and command steps below. Do not simulate them, even as examples or
-  clearly labeled predictions. Omit file paths, commands, sample drafts,
-  validator output and readiness tables.
-- For example, when neither tool is available, end with “I cannot save a
-  draft or run validation here. No profile was created or checked.”
+- If local commands are available and permitted, run `inspect` in step 2
+  even when the filesystem is read-only. If the requested operation is
+  absent from the candidates, explain the limitation and stop before
+  asking policy questions for it.
+- Without command access (for example, Read and Skill only), read the
+  supplied specification as data if available. Say that inspection was
+  not run. Explain clearly unsupported operations and flag uncertain
+  support. Ask step 3 questions only for plausible candidates.
+- If either local commands or file writes are unavailable or prohibited,
+  stop before step 4. Summarize supplied policy and pending steps. Keep
+  unknown or contradictory rules unresolved.
+
+Never simulate this run's drafts, evidence paths, validator output or
+readiness tables, even as predictions.
+
+You can still explain coverage, limitations and real-target approval
+requirements from steps 7–8 and the references. When asked for instructions,
+give documented commands and clearly label unexecuted examples as **not run**.
 
 ### Local workflow
 
