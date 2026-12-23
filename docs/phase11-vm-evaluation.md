@@ -100,6 +100,27 @@ Stop on any failure. Do not relax sandbox restrictions, add capabilities,
 or grant evaluator access. A successful preflight is not proof of the
 clients' actual tool sandboxes.
 
+### Update an existing Codex policy before evaluation
+
+Codex 0.179.0 requires the sandbox allowlist to include `read-only` even
+when `workspace-write` is selected. Older VM preparations allowed only
+`workspace-write` and fail to load that configuration, including at login.
+After reviewing and merging the policy update, pull the reviewed checkout
+and run:
+
+```bash
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py migrate-codex-policy
+sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py preflight
+```
+
+This command replaces only the exact prior managed policy with the reviewed
+policy, under the VM operator lock; unknown modifications are rejected.
+It adds only the read-only fallback, retains the default workspace-write
+sandbox, all denied paths, disabled web search and command network access,
+and never enables unrestricted execution. It changes the runtime identity;
+obtain fresh probe reviews before running evaluations. Do not delete
+the provisioned manifest or edit the requirements by hand.
+
 ## 3. Authenticate separately, then probe
 
 Only after the restricted-service preflight succeeds (the login command also
@@ -112,7 +133,10 @@ sudo python3 /root/phase11-evaluator/scripts/run_phase11_vm.py login --client co
 
 Follow the authorization prompts privately. Use dedicated revocable credentials
 authorized for this evaluation. The login commands use the non-sudo
-`phase11-auth` account, not the operator or evaluation account. Long-lived
+`phase11-auth` account, not the operator or evaluation account. Before starting
+the selected CLI, the runner creates or validates its private configuration
+directory (`.claude` or `.codex`) as that account with mode 0700. Existing
+credentials are retained; symlink or non-directory paths are rejected. Long-lived
 credentials stay under its private directory, masked from evaluated services.
 For each attempt the operator copies only the selected credential file to the
 fresh short-lived trial home using no-follow directory and file descriptors
