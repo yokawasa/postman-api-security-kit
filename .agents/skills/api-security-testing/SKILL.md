@@ -15,6 +15,9 @@ profile generation and validation are allowed. Keep network requests
 disabled. If permission remains unclear, report which steps are pending.
 An inspection report, test plan or answers file alone is not a Security
 Profile. Only describe a profile as validated after checking the actual file.
+If file writes or local commands are unavailable, summarize the supplied
+policy and identify the blocked steps. Do not reconstruct validator output,
+invent filenames for saved artifacts or report predicted results as evidence.
 
 1. Read [authorization questions](references/authorization-questions.md) when ownership, roles, or tenant intent is unclear. Start by finding the user's OpenAPI file; do not request credentials or live object IDs.
 2. Inspect **structural candidates**:
@@ -34,7 +37,7 @@ Profile. Only describe a profile as validated after checking the actual file.
    }
    ```
    These are **illustrative labels**, not findings about the user's API. If the answer is `shared`, `unknown`, contradictory, cross-tenant, or **either actor's tenant is unknown**, do not generate an owner-only denial rule. The supported BOLA template requires matching explicit tenant labels.
-5. Use the deterministic proposer. It **never** creates approved flags or overwrites an existing profile:
+5. Use the deterministic proposer. Check that the proposed binding's `allowed_statuses` matches the developer's `denial_statuses` exactly. Report any mismatch even if schema validation passes. The proposer **never** creates approved flags or overwrites an existing profile:
    ```bash
    python scripts/skill_workflow.py propose --spec path/to/openapi.yaml --answers /tmp/api-security-answers.json --output /tmp/api-security-draft.yaml
    python scripts/security_profile.py validate --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml

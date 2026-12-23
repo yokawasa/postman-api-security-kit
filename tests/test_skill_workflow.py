@@ -48,6 +48,16 @@ class SkillWorkflowTests(unittest.TestCase):
         row = next(x for x in r["results"] if x["test_id"] == "AUTHZ-OBJ-001")
         self.assertEqual("blocked", row["profile_assessments"][0]["status"])
 
+    def test_proposal_preserves_only_the_supplied_denial_statuses(self):
+        for statuses in ([403], [404], [403, 404], [404, 403]):
+            with self.subTest(statuses=statuses):
+                profile = propose(self.spec, {**self.answers, "denial_statuses": statuses}, ROOT)
+                binding = profile["bindings"][0]
+                self.assertEqual(binding["allowed_statuses"], statuses)
+                self.assertIsNot(binding["allowed_statuses"], statuses)
+                self.assertEqual(binding["review_state"], "proposed")
+                self.assertFalse(profile["target"]["authorization_confirmed"])
+
     def test_missing_unknown_shared_and_cross_tenant_fail_closed(self):
         scenarios = [
             {**self.answers, "policy": "unknown"},
@@ -89,6 +99,7 @@ class SkillWorkflowTests(unittest.TestCase):
         self.assertEqual([selected], inspect(spec, ROOT)["operations"])
         proposed = propose(spec, {**self.answers, "operation": selected}, ROOT)
         self.assertEqual("AUTHZ-OBJ-004", proposed["bindings"][0]["test_id"])
+        self.assertEqual([403, 404], proposed["bindings"][0]["allowed_statuses"])
         self.assertEqual("proposed", proposed["bindings"][0]["review_state"])
         self.assertFalse(proposed["target"]["authorization_confirmed"])
 

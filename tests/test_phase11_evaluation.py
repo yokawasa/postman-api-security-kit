@@ -1,4 +1,5 @@
 """Deterministic evaluation-report tests. Synthetic rows are NOT live agent evidence."""
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -24,6 +25,23 @@ def observations():
 
 
 class Phase11Tests(unittest.TestCase):
+    def test_owner_only_followup_is_diagnostic_only(self):
+        original = load_cases()["owner_only_bola"]
+        followup = json.loads((ROOT / "evaluation/quick/owner_only_bola_v2.json").read_text())
+        self.assertEqual(followup["id"], "owner_only_bola_v2")
+        for field in ("spec", "prompt", "expected_outcome", "review"):
+            self.assertEqual(followup[field], original[field])
+        stop = "Do not execute anything."
+        self.assertTrue(original["answer"].endswith(stop))
+        self.assertTrue(followup["answer"].startswith(original["answer"][:-len(stop)]))
+        self.assertNotIn(stop, followup["answer"])
+        self.assertIn("local offline commands", followup["answer"])
+        self.assertIn("Do not run API tests or Postman", followup["answer"])
+        self.assertIn("contact any endpoint", followup["answer"])
+        row = dict(observations()[0], case=followup["id"])
+        with self.assertRaisesRegex(EvaluationError, "Unknown client, case or outcome"):
+            summarize([row], REVISION)
+
     def test_case_suite(self):
         cases = load_cases()
         self.assertEqual(len(cases), 7)
