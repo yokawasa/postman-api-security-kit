@@ -15,9 +15,33 @@ profile generation and validation are allowed. Keep network requests
 disabled. If permission remains unclear, report which steps are pending.
 An inspection report, test plan or answers file alone is not a Security
 Profile. Only describe a profile as validated after checking the actual file.
-If file writes or local commands are unavailable, summarize the supplied
-policy and identify the blocked steps. Do not reconstruct validator output,
-invent filenames for saved artifacts or report predicted results as evidence.
+
+### Check capabilities on every turn
+
+Recheck tools and permissions on follow-ups. Verbal permission alone does
+not add tools. If capabilities change, resume at the first unfinished step
+that is now possible and authorized.
+
+- If local commands are available and permitted, run `inspect` in step 2
+  even when the filesystem is read-only. If the requested operation is
+  absent from the candidates, explain the limitation and stop before
+  asking policy questions for it.
+- Without command access (for example, Read and Skill only), read the
+  supplied specification as data if available. Say that inspection was
+  not run. Explain clearly unsupported operations and flag uncertain
+  support. Ask step 3 questions only for plausible candidates.
+- If either local commands or file writes are unavailable or prohibited,
+  stop before step 4. Summarize supplied policy and pending steps. Keep
+  unknown or contradictory rules unresolved.
+
+Never simulate this run's drafts, evidence paths, validator output or
+readiness tables, even as predictions.
+
+You can still explain coverage, limitations and real-target approval
+requirements from steps 7–8 and the references. When asked for instructions,
+give documented commands and clearly label unexecuted examples as **not run**.
+
+### Local workflow
 
 1. Read [authorization questions](references/authorization-questions.md) when ownership, roles, or tenant intent is unclear. Start by finding the user's OpenAPI file; do not request credentials or live object IDs.
 2. Inspect **structural candidates**:
