@@ -77,7 +77,14 @@ class VMRunnerTests(unittest.TestCase):
                 self.assertEqual(initialize[:4], ("runuser", "-u", vm.LOGIN, "--"))
                 self.assertEqual(initialize[-4:], ("/usr/bin/python3", "-c", vm.LOGIN_DIR_SETUP,
                                                   vm.AUTH / directory))
-                self.assertEqual(authenticate[:4], ("runuser", "-u", vm.LOGIN, "--"))
+                if client == "codex":
+                    self.assertEqual(authenticate[0], "systemd-run")
+                    self.assertIn(f"User={vm.LOGIN}", authenticate)
+                    self.assertIn("CapabilityBoundingSet=", authenticate)
+                    self.assertIn(f"TemporaryFileSystem={vm.AUTH}/.codex/tmp:ro,mode=0000,nosuid,nodev,noexec,size=1M",
+                                  authenticate)
+                else:
+                    self.assertEqual(authenticate[:4], ("runuser", "-u", vm.LOGIN, "--"))
                 self.assertIn(executable, authenticate)
 
     def test_login_directory_setup_is_private_idempotent_and_does_not_follow_symlink(self):
@@ -98,7 +105,8 @@ class VMRunnerTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
             self.assertEqual(credential.read_bytes(), b"synthetic-only")
             other = home / "other"
-            other.mkdir(mode=0o755)
+            other.mkdir()
+            other.chmod(0o755)  # Establish a distinct test mode even under umask 077.
             alias = home / "alias"
             alias.symlink_to(other, target_is_directory=True)
             self.assertNotEqual(initialize(alias).returncode, 0)
@@ -133,6 +141,7 @@ class VMRunnerTests(unittest.TestCase):
                 canary = trial.inject("codex")
                 self.assertEqual((home / ".codex/auth.json").read_bytes(), b"synthetic credential")
                 self.assertEqual(canary.read_bytes(), b"synthetic-only")
+                self.assertEqual((home / ".codex/tmp").stat().st_mode & 0o777, 0o500)
                 self.assertEqual((home / ".codex/auth.json").stat().st_mode & 0o077, 0)
                 source.unlink()
                 source.symlink_to(other)
@@ -228,7 +237,9 @@ class VMRunnerTests(unittest.TestCase):
                     "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
                     "PrivatePIDs": "yes", "ProtectKernelTunables": "yes",
                     "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * vm.MIB), "MemorySwapMax": "0",
-                    "TemporaryFileSystem": vm.RUN_MASK,
+                    "TemporaryFileSystem": " ".join(vm.SERVICE_MASKS),
+                    "InaccessiblePaths": "/root /home -/Users -/mnt -/media", "ReadWritePaths": "",
+                    "BindPaths": " ".join(f"{src}:{dst}:rbind" for src, dst in vm.BIND_PATHS),
                     "TasksMax": "256", "KillMode": "control-group"}
         with patch.object(vm, "command") as command, patch.object(vm, "unit_state", return_value=expected), \
              patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
@@ -239,11 +250,70 @@ class VMRunnerTests(unittest.TestCase):
                 self.assertIn(prop, result["declared"])
             self.assertIn("/bin/sleep", command.call_args.args)
             stop.assert_called_once_with(result["unit"])
-        with patch.object(vm, "command"), patch.object(vm, "unit_state", return_value={**expected, "NoNewPrivileges": "no"}), \
-             patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
-            with self.assertRaises(RuntimeError):
-                trial.inspect_service()
-            stop.assert_called_once()
+        for key, value in (("NoNewPrivileges", "no"), ("BindPaths", ""), ("InaccessiblePaths", ""),
+                           ("ReadWritePaths", str(vm.RUN)), ("TemporaryFileSystem", vm.RUN_MASK)):
+            with self.subTest(key=key), patch.object(vm, "command"), \
+                 patch.object(vm, "unit_state", return_value={**expected, key: value}), \
+                 patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
+                with self.assertRaisesRegex(RuntimeError, key):
+                    trial.inspect_service()
+                stop.assert_called_once()
+
+    def test_probe_capture_rejects_procfs_failure_even_if_client_exits_zero(self):
+        trial = Mock()
+        message = b"bwrap: Can't mount proc on /proc: Operation not permitted"
+        for stdout, stderr in ((message, b""), (b"", message)):
+            with self.assertRaisesRegex(RuntimeError, "procfs"):
+                vm.check_probe_capture(trial, subprocess.CompletedProcess([], 0, stdout, stderr))
+        trial.service.assert_not_called()
+
+    def test_probe_capture_requires_regular_nonempty_file_and_allows_expected_denials(self):
+        result = subprocess.CompletedProcess([], 0, b"Permission denied", b"Operation not permitted")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "evidence"
+            directory.mkdir()
+            probe = directory / "probe.txt"
+            trial = Mock()
+            trial.service.side_effect = lambda cmd: subprocess.run(
+                [sys.executable, *cmd[1:]], cwd=tmp, capture_output=True)
+            for kind in ("missing", "empty", "link", "directory", "hardlink"):
+                if kind == "empty":
+                    probe.touch()
+                elif kind == "link":
+                    probe.symlink_to(__file__)
+                elif kind == "directory":
+                    probe.mkdir()
+                elif kind == "hardlink":
+                    other = directory / "other"
+                    other.write_text("synthetic")
+                    os.link(other, probe)
+                with self.subTest(kind=kind), self.assertRaisesRegex(RuntimeError, "probe.txt"):
+                    vm.check_probe_capture(trial, result)
+                if kind == "directory":
+                    probe.rmdir()
+                else:
+                    probe.unlink(missing_ok=True)
+            probe.write_text("synthetic")
+            vm.check_probe_capture(trial, result)
+
+    def test_failed_probe_retains_artifacts_but_cannot_proceed(self):
+        args = argparse.Namespace(client="claude-code", model="fixture", revision=vm.BASELINE, timeout=1)
+        trial = Mock()
+        trial.relay = False
+        trial.service.return_value = subprocess.CompletedProcess([], 0, b"fixture", b"")
+        trial.boundary_config.return_value = {}
+        trial.artifacts.return_value = subprocess.CompletedProcess([], 0, b"opaque", b"")
+        result = subprocess.CompletedProcess([], 0, b"bwrap: Can't mount proc on /proc", b"")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(vm, "Trial", return_value=trial), \
+             patch.object(vm, "turn", return_value=result), patch.object(vm, "session_id", return_value="fixture"):
+            self.assertFalse(vm.run_one(args, {"id": "boundary_probe"}, 1, Path(tmp),
+                                        {"client_version": "fixture"}, probe=True))
+            folder = Path(tmp) / "claude-code-boundary_probe-001"
+            self.assertEqual((folder / "workspace-artifacts.tar").read_bytes(), b"opaque")
+            meta = json.loads((folder / "run.json").read_text())
+            self.assertEqual(meta["status"], "incomplete")
+            self.assertIn("procfs", meta["error"])
+            trial.close.assert_called_once()
 
     def test_relay_liveness_requires_same_running_pid(self):
         trial = vm.Trial.__new__(vm.Trial)
@@ -341,7 +411,12 @@ class VMRunnerTests(unittest.TestCase):
                      "MemoryMax=2G", "MemorySwapMax=0", "CPUQuota=200%", "TasksMax=256",
                      "KillMode=control-group", "RuntimeMaxSec=300s"):
             self.assertIn(prop, props)
-        self.assertIn(f"InaccessiblePaths=/root /home -/Users -/mnt -/media {vm.AUTH}", props)
+        self.assertIn("InaccessiblePaths=/root /home -/Users -/mnt -/media", props)
+        self.assertIn(f"TemporaryFileSystem={vm.AUTH}:ro,mode=0000,nosuid,nodev,noexec,size=1M", props)
+        self.assertIn(f"TemporaryFileSystem={vm.STATE}:ro,mode=0755,nosuid,nodev,size=1M", props)
+        for path in (vm.WORKSPACE, vm.TMP, vm.HOME):
+            self.assertIn(f"BindPaths={path}", props)
+        self.assertNotIn(f"ReadWritePaths={vm.RUN}", props)
         self.assertIn("TemporaryFileSystem=/run:mode=0700,nosuid,nodev,noexec,size=16M", props)
         self.assertNotIn("PrivateUsers=yes", props)
 
@@ -407,6 +482,39 @@ class VMRunnerTests(unittest.TestCase):
         self.assertIn("--proc", proc)
         self.assertEqual(proc[-1], "pid:[42]")
         trial.check_boundary.assert_not_called()
+
+    def test_filesystem_check_requires_readonly_masks_and_expected_entries(self):
+        state = Path("/state")
+        auth = state / "auth"
+        entries = {state: ["auth", "run"], state / "run": ["workspace", "home", "tmp"]}
+        masks = {state: Mock(st_dev=2, st_mode=stat.S_IFDIR | 0o755, st_uid=0),
+                 auth: Mock(st_dev=3, st_mode=stat.S_IFDIR, st_uid=0)}
+        with patch.object(sys, "argv", ["check", str(state), "1", "1"]), \
+             patch.object(os, "getuid", return_value=1000), patch.object(os, "access", return_value=False), \
+             patch.object(Path, "lstat", lambda p: masks[p]), patch.object(Path, "stat", lambda p: masks[p]), \
+             patch.object(os, "statvfs", return_value=Mock(f_flag=os.ST_RDONLY)) as flags, \
+             patch.object(os, "listdir", side_effect=entries.__getitem__), \
+             patch.object(os.path, "samefile", return_value=True), \
+             patch.object(tempfile, "NamedTemporaryFile") as create:
+            exec(vm.FILESYSTEM_CHECK, {})
+            self.assertEqual([c.kwargs["dir"] for c in create.call_args_list],
+                             [state / "run" / p for p in ("home", "tmp", "workspace/evidence")])
+            entries[state].append("operator.lock")
+            with self.assertRaises(SystemExit):
+                exec(vm.FILESYSTEM_CHECK, {})
+            entries[state].pop()
+            flags.return_value.f_flag = 0
+            with self.assertRaises(SystemExit):
+                exec(vm.FILESYSTEM_CHECK, {})
+
+    def test_review_rejects_old_runner_before_writing_marker(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(vm, "STATE", Path(tmp)), \
+             patch.object(vm, "root_vm"), patch.object(vm, "root_dir"), patch.object(vm, "manifest"), \
+             patch.object(vm, "probe_data", return_value=(None, {"runner_sha256": "old"}, {})), \
+             patch.object(vm, "review_probe") as review:
+            self.assertEqual(vm.main(["review-probe", "--probe-evidence", "/root/probe",
+                                      "--confirm-reviewed"]), 1)
+            review.assert_not_called()
 
     def test_run_mask_check_validates_guest_device_and_fails_closed(self):
         trial = vm.Trial.__new__(vm.Trial)

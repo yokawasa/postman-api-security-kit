@@ -231,7 +231,8 @@ class DockerRunnerTests(unittest.TestCase):
         self.assertNotIn("--dangerously-skip-permissions", claude)
         codex = runner.tool_command("codex", "pinned-model", "test-session")
         self.assertIn("--strict-config", codex)
-        self.assertIn("disabled", codex)
+        self.assertIn('web_search="disabled"', codex)
+        self.assertNotIn("--web-search", codex)
         self.assertIn("resume", codex)
         self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", codex)
 
