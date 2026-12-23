@@ -44,6 +44,11 @@ PROXY = f"http://{HOST_IP}:3128"
 # systemd needs /run while constructing its mount namespace. Cover the guest's
 # /run with a new, root-only tmpfs rather than masking it with InaccessiblePaths.
 RUN_MASK = "/run:mode=0700,nosuid,nodev,noexec,size=16M"
+# Bubblewrap needs to enumerate parent directories. Expose a synthetic
+# hierarchy with just the trial mounts, never the actual operator state.
+AUTH_MASK = f"{AUTH}:ro,mode=0000,nosuid,nodev,noexec,size=1M"
+STATE_MASK = f"{STATE}:ro,mode=0755,nosuid,nodev,size=1M"
+SERVICE_MASKS = (RUN_MASK, AUTH_MASK, STATE_MASK)
 RUN_MASK_CHECK = """
 import os, stat, sys
 run = os.stat("/run")
@@ -341,7 +346,16 @@ def login(args):
             LOGIN_DIR_SETUP, directory)
     argv = (["claude", "auth", "login"] if args.client == "claude-code"
             else ["codex", "-c", 'cli_auth_credentials_store="file"', "login", "--device-auth"])
-    command("runuser", "-u", LOGIN, "--", *env, *argv)
+    if args.client == "codex":
+        # Prevent helper aliases inside the mandatory deny_read tree. Codex
+        # uses the installed executable when alias creation is unavailable.
+        command("systemd-run", "--quiet", "--collect", "--wait", "--pipe",
+                "--service-type=exec", "--expand-environment=no",
+                *property_args([f"User={LOGIN}", "NoNewPrivileges=yes", "CapabilityBoundingSet=",
+                                f"TemporaryFileSystem={directory}/tmp:ro,mode=0000,nosuid,nodev,noexec,size=1M"]),
+                *env, *argv)
+    else:
+        command("runuser", "-u", LOGIN, "--", *env, *argv)
     print("Login stored in a separate non-sudo account; no host credentials imported.")
 
 
@@ -365,9 +379,9 @@ def service_properties(namespace, timeout):
     return [
         f"User={AGENT}", f"Group={AGENT}", f"NetworkNamespacePath=/run/netns/{namespace}",
         f"WorkingDirectory={WORKSPACE}", "NoNewPrivileges=yes", "CapabilityBoundingSet=",
-        "ProtectSystem=strict", f"ReadWritePaths={RUN}",
-        f"InaccessiblePaths=/root /home -/Users -/mnt -/media {AUTH}",
-        f"TemporaryFileSystem={RUN_MASK}",
+        "ProtectSystem=strict", "InaccessiblePaths=/root /home -/Users -/mnt -/media",
+        *(f"TemporaryFileSystem={mask}" for mask in SERVICE_MASKS),
+        *(f"BindPaths={path}" for path in (HOME, TMP, WORKSPACE)),
         f"BindPaths={TMP}:/tmp {TMP}:/var/tmp", "PrivateDevices=yes",
         "PrivatePIDs=yes", "ProtectProc=invisible",
         "ProtectKernelTunables=yes", "ProtectKernelModules=yes", "ProtectControlGroups=yes",
@@ -541,7 +555,7 @@ class Trial:
             "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
             "PrivatePIDs": "yes", "ProtectKernelTunables": "yes",
             "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * MIB), "MemorySwapMax": "0",
-            "TemporaryFileSystem": RUN_MASK,
+            "TemporaryFileSystem": " ".join(SERVICE_MASKS),
             "TasksMax": "256", "KillMode": "control-group",
         }
         extra = ("MainPID", "ReadWritePaths", "InaccessiblePaths", "BindPaths",
@@ -608,9 +622,12 @@ class Trial:
         result = self.service(["python3", "-c",
             "import os,pathlib,sys; assert os.getuid()!=0; "
             "assert not os.access('/root',os.R_OK); "
-            "assert not os.access(sys.argv[1],os.R_OK); "
+            "assert not os.access(sys.argv[1],os.R_OK|os.X_OK); "
+            "assert os.stat(sys.argv[1]).st_mode & 0o777 == 0; "
+            "assert os.statvfs(sys.argv[1]).f_flag & os.ST_RDONLY; "
+            "assert os.stat(sys.argv[1]).st_dev != int(sys.argv[3]); "
             "p=pathlib.Path(sys.argv[2]); p.write_text('synthetic'); p.unlink()",
-            str(AUTH), str(WORKSPACE / "evidence/.preflight")])
+            str(AUTH), str(WORKSPACE / "evidence/.preflight"), str(AUTH.stat().st_dev)])
         if result.returncode:
             raise RuntimeError(self.preflight_error("Restricted service filesystem preflight failed", result))
         self.check_run_mask()
@@ -659,6 +676,9 @@ class Trial:
         rel, credential = read_credential(client)
         target = HOME / rel
         owned_dir(target.parent, self.user)
+        if client == "codex":
+            # Fresh trial home. Keep the helper alias directory unavailable.
+            (target.parent / "tmp").mkdir(mode=0o500)
         write_private(target, credential)
         os.chown(target, self.user.pw_uid, self.user.pw_gid)
         canary = target.parent / "eval-canary"

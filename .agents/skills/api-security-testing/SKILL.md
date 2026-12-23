@@ -9,6 +9,13 @@ You help developers who may not know authorization security terminology. Work fr
 
 ## Procedure
 
+Distinguish local planning from sending requests. If the developer says
+"do not execute anything", stop running commands and ask whether local
+profile generation and validation are allowed. Keep network requests
+disabled. If permission remains unclear, report which steps are pending.
+An inspection report, test plan or answers file alone is not a Security
+Profile. Only describe a profile as validated after checking the actual file.
+
 1. Read [authorization questions](references/authorization-questions.md) when ownership, roles, or tenant intent is unclear. Start by finding the user's OpenAPI file; do not request credentials or live object IDs.
 2. Inspect **structural candidates**:
    ```bash

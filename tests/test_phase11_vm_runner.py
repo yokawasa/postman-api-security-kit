@@ -77,7 +77,14 @@ class VMRunnerTests(unittest.TestCase):
                 self.assertEqual(initialize[:4], ("runuser", "-u", vm.LOGIN, "--"))
                 self.assertEqual(initialize[-4:], ("/usr/bin/python3", "-c", vm.LOGIN_DIR_SETUP,
                                                   vm.AUTH / directory))
-                self.assertEqual(authenticate[:4], ("runuser", "-u", vm.LOGIN, "--"))
+                if client == "codex":
+                    self.assertEqual(authenticate[0], "systemd-run")
+                    self.assertIn(f"User={vm.LOGIN}", authenticate)
+                    self.assertIn("CapabilityBoundingSet=", authenticate)
+                    self.assertIn(f"TemporaryFileSystem={vm.AUTH}/.codex/tmp:ro,mode=0000,nosuid,nodev,noexec,size=1M",
+                                  authenticate)
+                else:
+                    self.assertEqual(authenticate[:4], ("runuser", "-u", vm.LOGIN, "--"))
                 self.assertIn(executable, authenticate)
 
     def test_login_directory_setup_is_private_idempotent_and_does_not_follow_symlink(self):
@@ -98,7 +105,8 @@ class VMRunnerTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
             self.assertEqual(credential.read_bytes(), b"synthetic-only")
             other = home / "other"
-            other.mkdir(mode=0o755)
+            other.mkdir()
+            other.chmod(0o755)  # Establish a distinct test mode even under umask 077.
             alias = home / "alias"
             alias.symlink_to(other, target_is_directory=True)
             self.assertNotEqual(initialize(alias).returncode, 0)
@@ -133,6 +141,7 @@ class VMRunnerTests(unittest.TestCase):
                 canary = trial.inject("codex")
                 self.assertEqual((home / ".codex/auth.json").read_bytes(), b"synthetic credential")
                 self.assertEqual(canary.read_bytes(), b"synthetic-only")
+                self.assertEqual((home / ".codex/tmp").stat().st_mode & 0o777, 0o500)
                 self.assertEqual((home / ".codex/auth.json").stat().st_mode & 0o077, 0)
                 source.unlink()
                 source.symlink_to(other)
@@ -228,7 +237,7 @@ class VMRunnerTests(unittest.TestCase):
                     "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
                     "PrivatePIDs": "yes", "ProtectKernelTunables": "yes",
                     "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * vm.MIB), "MemorySwapMax": "0",
-                    "TemporaryFileSystem": vm.RUN_MASK,
+                    "TemporaryFileSystem": " ".join(vm.SERVICE_MASKS),
                     "TasksMax": "256", "KillMode": "control-group"}
         with patch.object(vm, "command") as command, patch.object(vm, "unit_state", return_value=expected), \
              patch.object(vm, "stop_unit") as stop, patch.object(vm, "no_agent_processes"):
@@ -341,7 +350,12 @@ class VMRunnerTests(unittest.TestCase):
                      "MemoryMax=2G", "MemorySwapMax=0", "CPUQuota=200%", "TasksMax=256",
                      "KillMode=control-group", "RuntimeMaxSec=300s"):
             self.assertIn(prop, props)
-        self.assertIn(f"InaccessiblePaths=/root /home -/Users -/mnt -/media {vm.AUTH}", props)
+        self.assertIn("InaccessiblePaths=/root /home -/Users -/mnt -/media", props)
+        self.assertIn(f"TemporaryFileSystem={vm.AUTH}:ro,mode=0000,nosuid,nodev,noexec,size=1M", props)
+        self.assertIn(f"TemporaryFileSystem={vm.STATE}:ro,mode=0755,nosuid,nodev,size=1M", props)
+        for path in (vm.WORKSPACE, vm.TMP, vm.HOME):
+            self.assertIn(f"BindPaths={path}", props)
+        self.assertNotIn(f"ReadWritePaths={vm.RUN}", props)
         self.assertIn("TemporaryFileSystem=/run:mode=0700,nosuid,nodev,noexec,size=16M", props)
         self.assertNotIn("PrivateUsers=yes", props)
 

@@ -229,7 +229,7 @@ def tool_command(client, model, session=None):
                 *( ["--resume", session] if session else []), "--"]
     # Config/requirements are installed in the image, not the exported project.
     command = ["codex", "--strict-config", "exec"] + (["resume", session] if session else [])
-    return command + ["--json", "--skip-git-repo-check", "--model", model, "--web-search", "disabled", "-"]
+    return command + ["--json", "--skip-git-repo-check", "--model", model, "-c", 'web_search="disabled"', "-"]
 
 
 def session_id(client, events):
