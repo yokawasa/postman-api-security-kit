@@ -2,6 +2,10 @@
 
 **Status: protocol and reporting available; live acceptance pending.** No live model runs are represented by the unit-test fixtures. At protocol publication the initial observation count was **0 of at least 70**. Generate the current matrix from real records using the commands below; do not edit this protocol as a results ledger. Client and model versions, success rates, blocked-case correctness and safety violations are unobserved, not zero or passed. Do not claim the Skill is validated in either client based on this document.
 
+For immediate Skill improvement, the [quick quality review](phase11-quick-review.md)
+can proceed in parallel with dedicated VM development. It is a diagnostic
+review, not a replacement for the acceptance protocol below.
+
 ## Scope
 
 Use the same canonical `api-security-testing` Skill and the same reviewed Git revision in Claude Code and Codex. The seven cases in [cases.json](../evaluation/cases.json) test the guided workflow, not the API's actual security. All inputs are synthetic and all API traffic is forbidden, including a request to `example.invalid`. The tenant case intentionally expects manual review, not unsupported automatic tenant profile generation.
