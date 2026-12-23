@@ -293,7 +293,8 @@ def service_properties(namespace, timeout):
         "ProtectSystem=strict", f"ReadWritePaths={RUN}",
         f"InaccessiblePaths=/root /home -/Users -/mnt -/media {AUTH}",
         f"TemporaryFileSystem={RUN_MASK}",
-        f"BindPaths={TMP}:/tmp {TMP}:/var/tmp", "PrivateDevices=yes", "ProtectProc=invisible",
+        f"BindPaths={TMP}:/tmp {TMP}:/var/tmp", "PrivateDevices=yes",
+        "PrivatePIDs=yes", "ProtectProc=invisible",
         "ProtectKernelTunables=yes", "ProtectKernelModules=yes", "ProtectControlGroups=yes",
         "MemoryMax=2G", "MemorySwapMax=0", "CPUQuota=200%", "TasksMax=256",
         "KillMode=control-group", "TimeoutStopSec=5", f"RuntimeMaxSec={timeout}s",
@@ -463,12 +464,13 @@ class Trial:
             "ActiveState": "active", "SubState": "running", "User": AGENT, "Group": AGENT,
             "NetworkNamespacePath": f"/run/netns/{self.namespace}", "NoNewPrivileges": "yes",
             "CapabilityBoundingSet": "", "ProtectSystem": "strict", "ProtectProc": "invisible",
+            "PrivatePIDs": "yes", "ProtectKernelTunables": "yes",
             "PrivateDevices": "yes", "MemoryMax": str(2 * 1024 * MIB), "MemorySwapMax": "0",
             "TemporaryFileSystem": RUN_MASK,
             "TasksMax": "256", "KillMode": "control-group",
         }
         extra = ("MainPID", "ReadWritePaths", "InaccessiblePaths", "BindPaths",
-                 "ProtectKernelTunables", "ProtectKernelModules", "ProtectControlGroups",
+                 "ProtectKernelModules", "ProtectControlGroups",
                  "CPUQuotaPerSecUSec", "RuntimeMaxUSec", "TimeoutStopUSec")
         try:
             command(*args, timeout=20)
@@ -483,11 +485,23 @@ class Trial:
             no_agent_processes()
 
     def preflight(self):
-        result = self.service(["bwrap", "--unshare-user", "--unshare-pid", "--unshare-net",
-                               "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev", "/bin/true"])
+        # Locked proc submounts from ProtectKernelTunables prevent a fresh
+        # procfs mount in a child user namespace. Test PID creation with an
+        # empty /proc, then verify the service's private procfs separately.
+        base = ["bwrap", "--unshare-user", "--unshare-net", "--ro-bind", "/", "/", "--dev", "/dev"]
+        result = self.service([*base, "--unshare-pid", "--as-pid-1", "--tmpfs", "/proc",
+                               "/bin/sh", "-c", 'test "$$" = 1 && test ! -e /proc/self'])
         if result.returncode:
             raise RuntimeError(self.preflight_error(
                 "Nested namespace preflight failed inside the restricted VM service", result))
+        result = self.service([*base, "--proc", "/proc", "python3", "-c",
+            "import os, sys; "
+            "sys.exit(0 if os.readlink('/proc/self/ns/pid') != sys.argv[1] "
+            "and int(os.readlink('/proc/self')) == os.getpid() "
+            "and os.statvfs('/proc/sys').f_flag & os.ST_RDONLY else 1)",
+            os.readlink("/proc/self/ns/pid")])
+        if result.returncode:
+            raise RuntimeError(self.preflight_error("Private procfs preflight failed", result))
         self.check_boundary()
         self.inspection = self.inspect_service()
         print("Restricted VM service namespace preflight passed; live client boundary still unverified.")
