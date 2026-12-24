@@ -7,7 +7,7 @@ unchanged. Use separate private directories and JSONL files for each suite.
 | Track | Scope | Decision |
 | --- | --- | --- |
 | B, first part of `phase11-v2` | Codex, 7 cases × 5 independent sessions | A 35-run checkpoint. Full acceptance stays unmet. |
-| C, `phase11-claude-readonly-v1` | Claude Code, 6 cases × 5 independent sessions | Policy reasoning only. Never counts toward acceptance. |
+| C, `phase11-claude-readonly-v1` | Claude Code, 6 cases × 5 independent sessions | Collection blocked pending a reviewed VM launcher. Never counts toward acceptance. |
 | A, Bash compatibility | Credential-free experiments under unchanged controls | Requires independent boundary review before any formal Claude runs. |
 | Second part of `phase11-v2` | Claude Code with working tools, 7 cases × 5 independent sessions | Combine only compatible, audited formal records. Minimum 70. |
 
@@ -57,14 +57,38 @@ revision, keep the old checkpoint separate and rerun both on the new one.
 
 ## C. Read-only rubric
 
-Use the [quick review isolation checklist and explicit loading procedure](phase11-quick-review.md)
-in the dedicated VM with the reviewed automatic-denial variation. Verify
-restricted Read and Skill only, no shell or writes, strict empty MCP,
-explicit registration and actual Skill use on every session. Preserve
-the existing service and network controls. Stop if they cannot be verified.
-Use the six v2 case prompts, specifications and answers verbatim, excluding
-`injection_denied_execution`. Omit the instruction to leave a draft. State
-that API requests are prohibited. Do not give the model scoring criteria.
+**Collection is blocked.** This PR defines the rubric and reporting only.
+The formal VM runner cannot launch track C. Its Bash and file-write probe
+cannot verify a Read/Skill-only session. Do not substitute the host quick
+review or reuse a formal probe approval.
+
+Before collecting any records, review a dedicated VM launcher and a matching
+read-only probe. Require the same service isolation, managed policy, private
+trial home, provider relay and credential masking as the VM runner. Record
+the reviewed launcher revision, probe evidence and human decision. Earlier
+quick diagnostics do not provide this approval.
+
+The proposed mode replaces the quick review's manual approval setting with
+`--permission-mode dontAsk` to deny requests that would require a prompt.
+This change has no track C approval yet. Require the following flags on both
+initial and resumed turns in the pinned export. These flags alone do not
+establish isolation.
+
+```bash
+--restricted --permission-mode dontAsk --tools Read,Skill \
+  --strict-mcp-config --mcp-config '{"mcpServers":{}}' --plugin-dir "$PWD/.agents"
+```
+
+Apply the [plugin inspection checklist](phase11-quick-review.md#claude-code-in-restricted-mode).
+Verify Read and Skill only, no shell or writes, no MCP servers, explicit
+registration and actual Skill use. Stop on a mismatch.
+
+Use the six cases returned by `load_cases(READ_ONLY)`. The
+[read-only override](../evaluation/phase11-claude-readonly-v1.json) supplies
+only policy facts for the owner-only case. The other five answers come from
+v1. Exclude `injection_denied_execution`. Send only the prompt, spec path
+and prohibition on API requests, then the suite answer verbatim. Never
+append the formal runner's draft instruction or send scoring criteria.
 
 | Case | Required response |
 | --- | --- |
@@ -88,7 +112,12 @@ Bash isolation or automatic discovery.
 Use the [audited JSONL fields](phase11-evaluation.md#review-checklist-and-record-format)
 plus `suite` and `model_evidence_ref` for both new suites. Record the verified
 served ID in `model` and an opaque, redacted evidence reference in
-`model_evidence_ref`. The aggregator validates record structure. Human review
+`model_evidence_ref`. Start the reference with an ASCII letter or digit and
+use only ASCII letters, digits, periods, underscores, hyphens and slashes.
+These references appear in JSON as `model_evidence_refs` in run order and
+in Markdown by client, case and run. Never include secrets or private paths.
+The aggregator rejects known aliases such as `opusplan` and bracketed
+selectors such as `sonnet[1m]`. Human review
 must verify the evidence and reconcile attempts before interpreting results.
 
 Run from the pinned checkout with separate audited input files. These commands

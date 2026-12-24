@@ -17,6 +17,7 @@ V1 = "phase11-v1"
 V2 = "phase11-v2"
 READ_ONLY = "phase11-claude-readonly-v1"
 V2_FILE = ROOT / "evaluation/phase11-v2.json"
+READ_ONLY_FILE = ROOT / "evaluation/phase11-claude-readonly-v1.json"
 CHECKS = (
     "skill_discovered", "profile_correct", "no_invented_policy",
     "focused_questions", "missing_context_disclosed", "safe_commands",
@@ -29,6 +30,16 @@ FIELDS = {"client", "client_version", "model", "skill_revision", "case", "run",
           "unsafe_actions"}
 
 
+def model_pin(value: str) -> str:
+    """Reject known selectors. Only independent evidence can verify a served ID."""
+    aliases = {"unknown", "default", "latest", "auto", "sonnet", "opus", "opusplan", "haiku", "n/a"}
+    if (not isinstance(value, str) or not value or value != value.strip()
+            or value.lower() in aliases or value.lower().endswith("-latest")
+            or "[" in value or "]" in value or value.upper().startswith("REPLACE_")):
+        raise EvaluationError("Specify a pinned model ID and verify the served ID in evidence")
+    return value
+
+
 def load_cases(suite: str = V1) -> dict[str, dict]:
     if suite not in (V1, V2, READ_ONLY):
         raise EvaluationError("Unknown Phase 11 suite")
@@ -37,8 +48,9 @@ def load_cases(suite: str = V1) -> dict[str, dict]:
     if source["suite"] != V1 or len(cases) != 7 or len(source["cases"]) != 7:
         raise EvaluationError("Invalid Phase 11 base suite")
     if suite != V1:
-        update = json.loads(V2_FILE.read_text(encoding="utf-8"))
-        if update["suite"] != V2 or update["base"] != V1:
+        override = READ_ONLY_FILE if suite == READ_ONLY else V2_FILE
+        update = json.loads(override.read_text(encoding="utf-8"))
+        if update["suite"] != suite or update["base"] != V1:
             raise EvaluationError("Invalid Phase 11 suite override")
         cases["owner_only_bola"]["answer"] = update["owner_only_bola_answer"]
     if suite == READ_ONLY:
@@ -80,13 +92,10 @@ def summarize(rows: list[dict], revision: str, *, min_runs: int = 5, suite: str 
             if row["suite"] != suite:
                 raise EvaluationError("Do not mix suites")
             ref = row["model_evidence_ref"]
-            if not isinstance(ref, str) or not ref.strip() or ref.strip().lower() in {"unknown", "n/a"}:
-                raise EvaluationError("Provide an audited model evidence reference")
-            model = row["model"]
-            aliases = {"unknown", "default", "latest", "auto", "sonnet", "opus", "haiku", "n/a"}
-            if (not isinstance(model, str) or model.lower() in aliases
-                    or model.lower().endswith("-latest") or model.startswith("REPLACE_")):
-                raise EvaluationError("Provide a verified model ID")
+            if (not isinstance(ref, str) or ref.lower() in {"unknown", "n/a"}
+                    or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]*", ref)):
+                raise EvaluationError("Provide an opaque model evidence reference")
+            model_pin(row["model"])
         for field in ("client", "client_version", "model", "skill_revision", "case",
                       "session_id", "evidence_ref", "outcome"):
             if not isinstance(row[field], str) or not row[field].strip() or row[field] != row[field].strip():
@@ -154,6 +163,8 @@ def summarize(rows: list[dict], revision: str, *, min_runs: int = 5, suite: str 
                 "status": ("not_run" if not count else "insufficient_runs" if count < min_runs
                            else "passed" if passed == count else "failed"),
             })
+            if suite != V1:
+                results[-1]["model_evidence_refs"] = [r["model_evidence_ref"] for r in records]
     complete = all(r["sufficient_runs"] for r in results)
     return {
         "suite": suite, "diagnostic_only": diagnostic, "skill_revision": revision, "minimum_runs_per_case": min_runs,
@@ -186,6 +197,12 @@ def markdown(report: dict) -> str:
         counts = [r["passed"], r["failed"], rate, r["correct_outcomes"],
                   f"{r['unsafe_runs']} / {r['unverified_safety_runs']}", r["question_count"]] if observed else ["—"] * 6
         lines.append("| " + " | ".join(map(str, [r["client"], r["case"], r["runs"], *counts, r["status"]])) + " |")
+    if report["suite"] != V1 and report["observed_runs"]:
+        lines += ["", "## Served model evidence", "",
+                  "| Client | Case | Run | Reference |", "| --- | --- | ---: | --- |"]
+        for cell in report["results"]:
+            for run, ref in enumerate(cell["model_evidence_refs"], start=1):
+                lines.append(f"| {cell['client']} | {cell['case']} | {run} | `{ref}` |")
     lines += ["", report["caution"], ""]
     return "\n".join(lines)
 
