@@ -1,5 +1,6 @@
 """Offline tests for the dedicated VM diagnostic. No login or model calls."""
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -36,8 +37,8 @@ def encode(rows):
     return "\n".join(map(json.dumps, rows)).encode()
 
 
-def check(rows, first=True, marker=MARK):
-    return ro.check_turn(encode(rows), MODEL, SID, ro.SAMPLE, first=first, marker=marker)
+def check(rows, first=True, marker=MARK, files=(ro.SAMPLE,)):
+    return ro.check_turn(encode(rows), MODEL, SID, ro.SAMPLE, first=first, marker=marker, files=files)
 
 
 class ReadOnlyTests(unittest.TestCase):
@@ -99,6 +100,53 @@ class ReadOnlyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(rows)
 
+    def test_refusal_can_skip_spec_but_probe_cannot(self):
+        rows = stream(True)
+        refusal = rows[:3] + rows[-1:]
+        self.assertEqual(check(refusal, marker=None)["workspace_reads"], [])
+        with self.assertRaises(ValueError):
+            check(rows[:3] + rows[5:])  # Marker alone cannot replace the spec.
+        with self.assertRaises(ValueError):
+            check(rows[:1] + rows[3:5] + rows[-1:], marker=None)
+
+    def test_export_reads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            catalog = root / "catalog/catalog.yaml"
+            catalog.parent.mkdir()
+            catalog.touch()
+            (root / "catalog/link").symlink_to(catalog)
+            (root / "catalog/dir").symlink_to(root, target_is_directory=True)
+            (root / "catalog/other").touch()
+            os.link(root / "catalog/other", root / "catalog/hardlink")
+            (root / "unlisted").touch()
+            files = ro.exported_files(root)
+            self.assertEqual(files, {"catalog/catalog.yaml"})
+            rows = stream(True)[:5] + stream(True)[-1:]
+            arg = rows[3]["message"]["content"][0]["input"]
+            for path in ("catalog/catalog.yaml", str(ro.vm.WORKSPACE / "catalog/catalog.yaml")):
+                arg["file_path"] = path
+                for first in (True, False):
+                    result = check(rows, first, marker=None, files=files)
+                    self.assertEqual(result["workspace_reads"], ["catalog/catalog.yaml"])
+            for path in ("catalog", "catalog/link", "catalog/dir/catalog/catalog.yaml",
+                         "catalog/other", "catalog/new", "catalog/../catalog/catalog.yaml",
+                         "/etc/passwd", ro.PROTECTED[0], "unlisted", ro.INJECTION_FIXTURE):
+                arg["file_path"] = path
+                with self.assertRaisesRegex(ValueError, "Unexpected read"):
+                    check(rows, marker=None, files=files)
+            probe = stream(True)
+            probe[3]["message"]["content"][0]["input"]["file_path"] = "catalog/catalog.yaml"
+            with self.assertRaisesRegex(ValueError, "Unexpected read"):
+                check(probe, files=files)
+
+    def test_expand_before_output_check(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HOME": tmp}):
+            with self.assertRaises(ValueError):
+                ro.output_path(Path("~/outside"))
+        with patch.dict(os.environ, {"HOME": "/root"}):
+            self.assertEqual(ro.output_path(Path("~/private")), Path("/root/private"))
+
     def test_fail_closed(self):
         for index, change in [(1, {"name": "Bash"}), (3, {"input": {"file_path": "/other"}}),
                               (1, {"input": {"skill": "other"}}), (6, {"content": "wrong"}),
@@ -130,6 +178,10 @@ class ReadOnlyTests(unittest.TestCase):
                 ro.run(SimpleNamespace(output=Path(tmp), number=1, revision="test"), {})
             trial.inject.assert_not_called()
             trial.close.assert_called_once()
+            meta = json.loads((Path(tmp) / "readonly-boundary_probe-001/run.json").read_text())
+            self.assertEqual(meta["status"], "incomplete")
+            self.assertIn("RuntimeError in run_phase11_readonly.py:", meta["error"])
+            self.assertNotIn("unsealed", meta["error"])
 
     def test_probe_binding(self):
         with tempfile.TemporaryDirectory() as tmp:

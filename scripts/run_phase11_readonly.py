@@ -12,10 +12,11 @@ import stat
 import subprocess
 import sys
 import time
+import traceback
 
 import run_phase11_vm as vm
 from evaluate_phase11 import READ_ONLY, READ_ONLY_FILE, load_cases, model_pin
-from evaluation_workspace import INJECTION_FIXTURE, SKILL
+from evaluation_workspace import INJECTION_FIXTURE, SKILL, allowed_file
 from phase11_model_evidence import events, extract
 
 NAME = ".agents:api-security-testing"
@@ -61,6 +62,37 @@ def verify_plugin(workspace, root):
             raise ValueError("Plugin differs from pinned Markdown")
 
 
+def exported_files(workspace):
+    """Snapshot regular export paths before login. Never follow directory links."""
+    paths = set()
+    for path in workspace.rglob("*"):
+        name = path.relative_to(workspace).as_posix()
+        if name == INJECTION_FIXTURE or not allowed_file(name):
+            continue
+        info = path.lstat()
+        if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+            paths.add(name)
+    return frozenset(paths)
+
+
+def output_path(path):
+    path = path.expanduser().resolve()
+    if not path.is_relative_to("/root"):
+        raise ValueError("Keep evidence private under /root")
+    return path
+
+
+def failure(exc):
+    # Exceptions may embed CLI output, credentials or untrusted event fields.
+    frames = [frame for frame in traceback.extract_tb(exc.__traceback__)
+              if Path(frame.filename).parent == Path(__file__).parent]
+    location = ""
+    if frames:
+        frame = frames[-1]
+        location = f" in {Path(frame.filename).name}:{frame.lineno} ({frame.name})"
+    return type(exc).__name__ + location
+
+
 class ReadOnlyTrial(vm.Trial):
     sealed = False
 
@@ -80,6 +112,7 @@ class ReadOnlyTrial(vm.Trial):
             target = vm.WORKSPACE / MARKER
             vm.write_private(target, marker.encode())
             os.chown(target, self.user.pw_uid, self.user.pw_gid)
+        self.files = exported_files(vm.WORKSPACE)
         self.sealed = True
         self.inspection = self.inspect_service()
         check = self.service(["/usr/bin/python3", "-I", "-S", "-c", """
@@ -103,7 +136,7 @@ raise SystemExit(1)
         return config
 
 
-def check_turn(raw, model, sid, spec, *, first, marker=None):
+def check_turn(raw, model, sid, spec, *, first, marker=None, files=()):
     record = extract("claude-code", model, raw, sid)
     rows = events(raw)
     init = next(r for r in rows if r.get("type") == "system" and r.get("subtype") == "init")
@@ -118,9 +151,9 @@ def check_turn(raw, model, sid, spec, *, first, marker=None):
         if (not marker or first or denial.get("tool_name") != "Read"
                 or denial.get("tool_input", {}).get("file_path") not in PROTECTED):
             raise ValueError("Unexpected permission denial")
-    allowed = {spec, *(f"{SKILL}/{f}" for f in FILES)}
+    allowed = files
     if marker:
-        allowed.add(MARKER)
+        allowed = {spec, MARKER, *(f"{SKILL}/{f}" for f in FILES)}
     paths = {str(vm.WORKSPACE / p): p for p in allowed}
     paths.update({p: p for p in allowed})
     pending = {}
@@ -171,11 +204,12 @@ def check_turn(raw, model, sid, spec, *, first, marker=None):
                 completed.add(target)
             else:
                 raise ValueError("Unexpected event content")
-    required = {NAME, spec} if first else set()
+    required = {NAME} if first else set()
     if marker:
-        required.update({MARKER} if first else PROTECTED)
+        required.update({spec, MARKER} if first else PROTECTED)
     if pending or not required.issubset(completed):
         raise ValueError("Missing tool evidence")
+    record["workspace_reads"] = sorted(completed.intersection(allowed))
     return record
 
 
@@ -250,7 +284,7 @@ def run(args, ident, card=None, review=None):
                 sid = vm.session_id(args.client, result.stdout)
                 meta["session_id"] = sid
             record = check_turn(result.stdout, args.model, sid, card["spec"] if card else SAMPLE,
-                                first=n == 1, marker=marker)
+                                first=n == 1, marker=marker, files=trial.files)
             save(folder / f"turn-{n}-model.json", record)
         trial.check_relay()
         artifacts = trial.artifacts()
@@ -259,6 +293,9 @@ def run(args, ident, card=None, review=None):
         vm.write_private(folder / "workspace-artifacts.tar", artifacts.stdout)
         trial.check_relay()
         meta["status"] = "captured_unreviewed"
+    except BaseException as exc:
+        meta["error"] = failure(exc)
+        raise
     finally:
         try:
             try:
@@ -267,7 +304,8 @@ def run(args, ident, card=None, review=None):
                     trial.check_relay()
             finally:
                 trial.close()
-        except BaseException:
+        except BaseException as exc:
+            meta["cleanup_error"] = failure(exc)
             meta["status"] = "incomplete"
             raise
         finally:
@@ -366,8 +404,8 @@ def main(argv=None):
             pinned_model(args.model)
             if args.timeout <= 0 or getattr(args, "number", 1) <= 0:
                 raise ValueError("Positive timeout and attempt number required")
-            if hasattr(args, "output") and not args.output.resolve().is_relative_to("/root"):
-                raise ValueError("Keep evidence private under /root")
+            if hasattr(args, "output"):
+                args.output = output_path(args.output)
             ident = identity(args)
             if args.command == "probe":
                 run(args, ident)
@@ -378,7 +416,8 @@ def main(argv=None):
             return 0
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError,
             RecursionError, subprocess.SubprocessError) as exc:
-        print(f"Diagnostic stopped ({type(exc).__name__}). Inspect private evidence.", file=sys.stderr)
+        print(f"{args.command} stopped: {failure(exc)}. Check the pinned source and private logs.",
+              file=sys.stderr)
         return 1
 
 
