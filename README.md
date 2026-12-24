@@ -8,6 +8,8 @@ The project combines an OpenAPI specification, a framework-neutral security test
 
 [API Security Testing Agent Skill](docs/agent-skill-usage.md) guides Claude Code or Codex through OpenAPI candidates and **unapproved** Security Profile drafts. Only the synthetic localhost demo may be run through the Skill; remote approval enforcement and verified cross-agent model evaluations are pending. The [Phase 11 evaluation protocol and matrix](docs/phase11-evaluation.md) defines the live acceptance criteria.
 
+[Evaluate the Skill yourself](docs/user-guide/manual-evaluation.md) · [日本語の評価手順](docs/ja/user-guide/manual-evaluation.md)
+
 ## Get started
 
 **[Getting Started — detect a BOLA vulnerability with the local demo](docs/user-guide/getting-started.md)**

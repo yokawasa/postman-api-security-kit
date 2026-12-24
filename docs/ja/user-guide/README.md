@@ -1,5 +1,7 @@
 # User Guide
 
+[Claude Code と Codex で Agent Skill を試す](manual-evaluation.md) — 3 つの会話例と結果の記録表があります。
+
 Agent Skillsの利用方法は[Agent SkillによるAPIセキュリティテスト](agent-skill.md)を参照してください。Claude Code・Codexでの実地評価は未完了です。[Phase 11の評価手順](agent-skill.md#phase-11の評価)を参照してください。
 
 このガイドは、API開発者がローカルのBOLA（オブジェクト単位の認可不備）検証を体験し、許可された自分のAPIに対してセキュリティテストを準備するためのものです。
