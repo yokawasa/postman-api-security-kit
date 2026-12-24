@@ -36,3 +36,6 @@ coverage.xml
 .env.*
 !.env.example
 !.env.template
+
+# Custom
+t

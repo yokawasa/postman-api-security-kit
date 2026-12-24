@@ -40,7 +40,7 @@ For the complete walkthrough, including the deliberately vulnerable mode and exp
 - [Postman Generator](docs/postman-generator.md) — generated Collection and environment
 - [Execution and Reporting](docs/execution-reporting.md) — CLI execution, CI and coverage semantics
 - [Architecture](docs/architecture.md) — system components and boundaries
-- [Japanese project introduction (GitHub Pages source)](site/index.html) — illustrated project overview for stakeholders
+- [Project introduction (Japanese only)](https://yokawasa.github.io/postman-api-security-kit/) — illustrated project overview for the project users
 - [Development Roadmap](docs/roadmap.md) — implementation history and future work
 
 ## Development checks
