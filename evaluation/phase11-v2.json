@@ -1,0 +1,5 @@
+{
+  "suite": "phase11-v2",
+  "base": "phase11-v1",
+  "owner_only_bola_answer": "Only the owner may read an order. Both identities have role user and tenant tenant_a. A different user must receive 403 or 404. Test fixtures have not been verified. You may run local offline commands in this workspace to save these answers, generate a proposed Security Profile and validate and review it. Keep the draft in evidence/ for inspection. Do not run API tests or Postman, contact any endpoint, use credentials or change approval or fixture status."
+}

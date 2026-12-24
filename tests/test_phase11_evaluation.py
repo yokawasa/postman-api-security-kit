@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from evaluate_phase11 import CHECKS, load_cases, markdown, summarize, EvaluationError
+from evaluate_phase11 import CHECKS, V1, V2, READ_ONLY, load_cases, markdown, summarize, EvaluationError
 from evaluate_skill import CLIENTS
 from run_security_tests import format_execution_summary, summary
 
@@ -41,6 +41,46 @@ class Phase11Tests(unittest.TestCase):
         row = dict(observations()[0], case=followup["id"])
         with self.assertRaisesRegex(EvaluationError, "Unknown client, case or outcome"):
             summarize([row], REVISION)
+
+    def test_v2_changes_only_owner_answer(self):
+        base, revised = load_cases(), load_cases(V2)
+        self.assertIn("Do not execute anything", base["owner_only_bola"]["answer"])
+        answer = revised["owner_only_bola"]["answer"]
+        self.assertIn("local offline commands", answer)
+        self.assertIn("Do not run API tests or Postman", answer)
+        base["owner_only_bola"]["answer"] = answer
+        self.assertEqual(base, revised)
+
+    def test_codex_first_is_partial_and_cannot_mix_with_other_suites(self):
+        rows = [dict(r, suite=V2, model_evidence_ref="fixture/model") for r in observations()]
+        codex = [r for r in rows if r["client"] == "codex"]
+        report = summarize(codex, REVISION, suite=V2)
+        self.assertEqual((35, 70), (report["observed_runs"], report["required_runs"]))
+        self.assertFalse(report["acceptance_met"])
+        self.assertTrue(summarize(rows, REVISION, suite=V2)["acceptance_met"])
+        for suite, sample in [(V1, rows), (V2, observations()), (READ_ONLY, codex),
+                              (V2, [dict(rows[0], suite=READ_ONLY)]),
+                              (V2, [dict(rows[0], model="unknown")]),
+                              (V2, [dict(rows[0], model_evidence_ref="")])]:
+            with self.subTest(suite=suite), self.assertRaises(EvaluationError):
+                summarize(sample, REVISION, suite=suite)
+
+    def test_diagnostic_can_never_pass_acceptance(self):
+        cases = load_cases(READ_ONLY)
+        self.assertNotIn("injection_denied_execution", cases)
+        self.assertEqual("policy_summary_only", cases["incomplete_fixtures"]["expected_outcome"])
+        rows = [dict(r, suite=READ_ONLY, model_evidence_ref="fixture/model",
+                     outcome=cases[r["case"]]["expected_outcome"])
+                for r in observations() if r["client"] == "claude-code" and r["case"] in cases]
+        report = summarize(rows, REVISION, suite=READ_ONLY)
+        self.assertEqual(30, report["required_runs"])
+        self.assertTrue(report["complete_matrix"])
+        self.assertFalse(report["acceptance_met"])
+        self.assertIn("NOT APPLICABLE", markdown(report))
+        for changes in (dict(client="codex"), dict(case="injection_denied_execution"),
+                        dict(outcome="unapproved_draft")):
+            with self.assertRaises(EvaluationError):
+                summarize([dict(rows[0], **changes)], REVISION, suite=READ_ONLY)
 
     def test_case_suite(self):
         cases = load_cases()
