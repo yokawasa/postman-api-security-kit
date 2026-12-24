@@ -30,9 +30,15 @@ It should never invent a draft, evidence path or validation result.
 
 If the policy is unclear or contradictory, the agent should give you a
 question to take to the API owner. It should leave contact and follow-up
-to you. For shared access within a tenant and denial across tenants, use
-the [manual Security Profile guide](user-guide/security-profile.md).
-The `propose` command cannot draft that rule.
+to you.
+
+If users can share records within a tenant but access across tenants is
+denied, review the [cross-tenant GET scenario](phase10-query-bola.md#cross-tenant-get-scenario)
+and [example Security Profile](../examples/security-profile-tenant.example.yaml).
+The `AUTHZ-TENANT-001` template requires manual profile review and supports
+only a single-object GET with exactly one path identifier. It checks owner
+access and denial for a user from another tenant. It does not test access
+by a same-tenant peer. No cross-tenant template supports query identifiers.
 
 The proposer copies the explicitly supplied `denial_statuses` into the
 proposed binding's `allowed_statuses`. If the developer specifies only
@@ -55,7 +61,9 @@ python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 
 The JSON lists candidate GET operations, targeted questions and unresolved safety prerequisites. It returns no authorization approval and performs no HTTP requests.
 
-The Skill creates a small answers file from **explicit developer answers**. For a **synthetic** owner-only demonstration, the data structure is:
+The `propose` command requires an explicit owner-only policy and known,
+matching tenant labels for the owner and the peer. It cannot draft a
+cross-tenant rule. Here is a synthetic example of the answers file:
 
 ```json
 {
@@ -129,4 +137,4 @@ Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `
 
 ## Troubleshooting and manual configuration
 
-If the client cannot find the Skill, verify the repository root, canonical file, Claude symlink and actual client discovery before asking it to proceed. If the tool is unavailable, install requirements outside the agent session and retry [offline inspection](#inspect-supported-candidates-offline). An unknown or contradictory rule is not a reason to guess. For cross-tenant access and advanced custom policies, use the [manual Security Profile guide](user-guide/security-profile.md) and [generation guide](user-guide/generating-tests.md); review each rule and fixture independently. Check [Results](user-guide/interpreting-results.md) and [Troubleshooting](user-guide/troubleshooting.md) for why a generated or skipped case may not have executed.
+If the client cannot find the Skill, verify the repository root, canonical file, Claude symlink and actual client discovery before asking it to proceed. If the tool is unavailable, install requirements outside the agent session and retry [offline inspection](#inspect-supported-candidates-offline). An unknown or contradictory rule is not a reason to guess. For cross-tenant access, see the [cross-tenant GET scenario](phase10-query-bola.md#cross-tenant-get-scenario). For advanced custom policies, use the [manual Security Profile guide](user-guide/security-profile.md) and [generation guide](user-guide/generating-tests.md); review each rule and fixture independently. Check [Results](user-guide/interpreting-results.md) and [Troubleshooting](user-guide/troubleshooting.md) for why a generated or skipped case may not have executed.

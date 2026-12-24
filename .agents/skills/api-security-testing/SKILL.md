@@ -50,10 +50,13 @@ give documented commands and clearly label unexecuted examples as **not run**.
   give the developer one question to take to the API owner, even if the
   answer must wait. For example, “May a different user in the same tenant
   read this order?” Do not search for contact details or send a message.
-- If same-tenant access is shared and cross-tenant access is denied,
-  explain the manual profile review for `AUTHZ-TENANT-001`. Keep unspecified
-  tenant labels unknown. Stop before step 4. Do not run or recommend
-  `skill_workflow.py propose` for a cross-tenant rule.
+- For cross-tenant rules, keep unspecified tenant labels unknown and stop
+  before step 4. Do not run or recommend `skill_workflow.py propose`.
+  If same-tenant sharing is allowed and cross-tenant access is denied,
+  explain that `AUTHZ-TENANT-001` requires manual profile review and only
+  supports a single-object GET with exactly one path identifier. For a
+  query identifier, report that no cross-tenant template is available.
+  Never substitute a same-tenant owner-only denial.
 
 ### Local workflow
 
