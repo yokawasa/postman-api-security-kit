@@ -92,7 +92,7 @@ Do not disable its sandbox or the service protections.
 The [Claude Code Bash boundary record](phase11-claude-bash-boundary.md)
 identifies `ProtectKernelTunables` as the cause and compares candidates.
 
-This occurred during a Claude Code 2.1.356 boundary probe on Debian 13
+The failure occurred during a Claude Code 2.1.356 boundary probe on Debian 13
 arm64 with Linux 6.12.118, systemd 257 and bubblewrap 0.12.0. Both Bash
 calls failed before the requested commands ran. Read denied the canary
 and `/proc/version`, but the workspace file was absent and no shell TCP

@@ -8,13 +8,16 @@ this record. Nothing here is a probe review or an acceptance observation.
 ## Environment and method
 
 Debian 13 arm64, Linux 6.12.118, systemd 257, bubblewrap 0.12.0, Claude Code
-2.1.356. Measured in the dedicated Lima VM with no credential, model call or
-external API request.
+2.1.356. Measured on 2026-12-23 (UTC) in the dedicated Lima VM with the runner
+at revision `7a58a2a285485507c63a8a52c28e712b1143a1cc`, with no credential,
+model call or external API request.
 
 The real client ran in a transient trial created by the runner's `Trial`
 class, with its service properties and managed policy. A mock model on the
 service's own loopback returned one Bash call, and a dummy API key was passed
 in the environment. No relay was started and no credential was copied.
+The mock model and variant driver scripts are not part of this repository, so
+only the root cause reproduction below can be repeated from this record.
 
 ## Root cause
 
@@ -25,9 +28,10 @@ bwrap: Can't mount proc on /proc: Operation not permitted
 ```
 
 It places read-only mounts over `/proc/sys`, `/proc/irq`, `/proc/bus`,
-`/proc/fs`, `/proc/acpi`, `/proc/sysrq-trigger`, `/proc/kallsyms` and
-`/proc/kcore`. The kernel then finds no fully visible procfs and refuses a new
-one inside an unprivileged user namespace. `PrivatePIDs`, `ProtectProc`,
+`/proc/fs`, `/proc/acpi` and `/proc/sysrq-trigger`, and makes `/proc/kallsyms`
+and `/proc/kcore` inaccessible by mounting an unreadable file over each. The
+kernel then finds no fully visible procfs and refuses a new one inside an
+unprivileged user namespace. `PrivatePIDs`, `ProtectProc`,
 `ProtectKernelModules`, `ProtectControlGroups`, `PrivateDevices` and
 `ProtectSystem=strict` did not cause it in the same test. An upstream report
 describes the same interaction:
@@ -60,14 +64,17 @@ In both variants where Bash ran:
 
 - The synthetic canary beside the credential location was not visible, and the
   root, login and trial home directories listed as empty.
-- TCP connections to the relay address and the service's loopback failed.
+- TCP connections failed: the relay address returned `ENETUNREACH` (network
+  unreachable) and the service's loopback mock returned `ECONNREFUSED`
+  (connection refused). The relay was not running.
 - Writing `/proc/sys` and creating a nested user namespace failed.
 - **`/proc/version` was readable**, although the managed policy lists `/proc`
   in `sandbox.filesystem.denyRead`. Mount information shows fresh procfs
   mounts stacked on `/proc`, so that rule did not hide it from Bash.
-- The command could read its own `/proc/self/environ`, including the dummy API
-  key inherited from the client. Do not pass evaluation credentials through
-  environment variables. This run did not test the file-based OAuth login.
+- The command could read its own `/proc/self/environ`. Separately, the dummy
+  API key was present in the shell environment; it was not read from procfs.
+  Do not pass evaluation credentials through environment variables. This run
+  did not test the file-based OAuth login.
 
 The `/proc/version` result is a second blocker: fixing the mount failure alone
 does not show that Bash enforces the policy's `/proc` denial. How a boundary
@@ -85,12 +92,15 @@ separate mechanism.
 | Replace the mounts with an AppArmor profile | Needs a reviewed profile loaded into the VM kernel, and replaces a control | Not implemented or tested |
 | Read-only `/proc/sys` inside the client sandbox (issue 743) | Would restore part of the protection after removing the directive | Not available |
 
+With the mode-0000 parent, reading `/srv/p/version` from Bash failed with
+`Permission denied`. Access through the `Read` tool was not tested.
+
 Both relaxations that run Bash leave tunable writes to ordinary file
-permissions. As `phase11-agent` without `ProtectKernelTunables`, the only
-writable file found under `/proc/sys` was `kernel/ns_last_pid`. The write
-itself was not attempted. `/proc/kallsyms` opened but returned zero
-addresses, and `/proc/kcore` stayed unreadable. This narrows the practical
-difference but does not make either option equivalent.
+permissions. As `phase11-agent` without `ProtectKernelTunables`, only
+`kernel/ns_last_pid` under `/proc/sys` appeared writable in the permission
+check. Whether a write would succeed was not tested. `/proc/kallsyms` opened
+but returned zero addresses, and `/proc/kcore` stayed unreadable. This narrows
+the practical difference but does not make either option equivalent.
 
 ## Ways to proceed without changing controls
 
