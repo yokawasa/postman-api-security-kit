@@ -2,6 +2,8 @@
 
 Other languages: [日本語](../ja/user-guide/README.md)
 
+[Try the Agent Skill with Claude Code and Codex](manual-evaluation.md) · Three sample conversations and a results table.
+
 To use the early Claude Code/Codex integration, see the [Agent Skill guide](../agent-skill-usage.md). See the [Phase 11 evaluation protocol and matrix](../phase11-evaluation.md); live cross-client model evaluation is pending.
 
 The User Guide takes API developers from a local demo to their own authorized API tests. Start with [Getting Started](getting-started.md), then use [Security Profile](security-profile.md), [Test Generation](generating-tests.md), [Running Tests](running-tests.md), [Results](interpreting-results.md), and [Troubleshooting](troubleshooting.md).
