@@ -17,8 +17,7 @@ unchanged. Use separate private directories and JSONL files for each suite.
    cards and exports. Record the exact CLI versions, Skill discovery mode,
    approval mode, policy hashes and requested model IDs. Determine how to
    observe the served model for each session. A CLI argument, local model
-   catalog or model self-report cannot establish it. Use trusted provider
-   metadata or client events identifying the actual response. If missing,
+   catalog or model self-report cannot establish it. Check the [response model evidence](phase11-model-evidence.md) for every turn. If missing,
    preserve the attempt privately, stop and investigate. Do not invent IDs,
    omit failed sessions or resume a numbered series across a gap.
 2. Apply the [VM preflight and probe procedure](phase11-vm-evaluation.md).
