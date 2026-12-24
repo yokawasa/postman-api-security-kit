@@ -7,7 +7,7 @@ unchanged. Use separate private directories and JSONL files for each suite.
 | Track | Scope | Decision |
 | --- | --- | --- |
 | B, first part of `phase11-v2` | Codex, 7 cases × 5 independent sessions | A 35-run checkpoint. Full acceptance stays unmet. |
-| C, `phase11-claude-readonly-v1` | Claude Code, 6 cases × 5 independent sessions | Collection blocked pending a reviewed VM launcher. Never counts toward acceptance. |
+| C, `phase11-claude-readonly-v1` | Claude Code, 6 cases × 5 independent sessions | Pending launcher review and independent probe approval. Never counts toward acceptance. |
 | A, Bash compatibility | Credential-free experiments under unchanged controls | Requires independent boundary review before any formal Claude runs. |
 | Second part of `phase11-v2` | Claude Code with working tools, 7 cases × 5 independent sessions | Combine only compatible, audited formal records. Minimum 70. |
 
@@ -56,7 +56,8 @@ revision, keep the old checkpoint separate and rerun both on the new one.
 
 ## C. Read-only rubric
 
-**Collection is blocked.** This PR defines the rubric and reporting only.
+**Collection is blocked pending review.** Follow the
+[dedicated VM procedure](phase11-readonly-runner.md) for this track.
 The formal VM runner cannot launch track C. Its Bash and file-write probe
 cannot verify a Read/Skill-only session. Do not substitute the host quick
 review or reuse a formal probe approval.
