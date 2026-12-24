@@ -219,7 +219,7 @@ class DockerRunnerTests(unittest.TestCase):
         for version in ("latest", "^1.2.3", "1.2", "1.2.3;echo hi"):
             with self.assertRaises(ValueError):
                 runner.version_pin(version)
-        for alias in ("", "latest", "sonnet", "auto", "test-latest"):
+        for alias in ("", "latest", "sonnet", "auto", "test-latest", "opusplan", "sonnet[1m]"):
             with self.assertRaises(ValueError):
                 runner.model_pin(alias)
 

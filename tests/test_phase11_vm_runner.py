@@ -17,6 +17,19 @@ import run_phase11_vm as vm
 
 
 class VMRunnerTests(unittest.TestCase):
+    def test_formal_suite_selection(self):
+        revision = "a" * 40
+        with patch.object(vm, "capture", side_effect=[revision, ""]):
+            cases = vm.evaluation_cases(vm.V2, revision)
+        self.assertIn("local offline commands", cases["owner_only_bola"]["answer"])
+        self.assertIn("Do not execute anything",
+                      vm.evaluation_cases(vm.V1, revision)["owner_only_bola"]["answer"])
+        for replies in (["b" * 40], [revision, " M evaluation/phase11-v2.json"]):
+            with patch.object(vm, "capture", side_effect=replies), self.assertRaises(ValueError):
+                vm.evaluation_cases(vm.V2, revision)
+        with self.assertRaises(ValueError):
+            vm.evaluation_cases("phase11-claude-readonly-v1", revision)
+
     def test_account_specific_sudo_denial_is_accepted_even_with_zero_exit(self):
         denial = "User phase11-agent is not allowed to run sudo on lima-phase11-eval.\n"
         for rc, stdout, stderr in [(0, denial, ""), (1, denial, ""), (1, "", denial)]:

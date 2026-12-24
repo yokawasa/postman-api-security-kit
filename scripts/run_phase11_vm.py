@@ -19,7 +19,7 @@ import time
 import uuid
 
 from evaluation_workspace import ROOT, export_workspace
-from evaluate_phase11 import load_cases
+from evaluate_phase11 import V1, V2, V2_FILE, load_cases
 from run_phase11_docker import (
     BASELINE, CLIENTS, MIB, PROBE_FILES, bounded_command, model_pin, private_dir, probe_data,
     review_probe, session_id, sha256_file, tool_command, verify_review, version_pin,
@@ -343,7 +343,8 @@ def migrate_codex_policy():
 def identity(args, data):
     files = [MANIFEST, RUNTIME / "package-lock.json", RUNTIME / "egress.py",
              *POLICIES.values(), ROOT / "scripts/evaluation_workspace.py",
-             ROOT / "scripts/run_phase11_docker.py", Path(__file__), ROOT / "evaluation/cases.json"]
+             ROOT / "scripts/run_phase11_docker.py", Path(__file__), ROOT / "evaluation/cases.json",
+             ROOT / "scripts/evaluate_phase11.py", V2_FILE]
     digest = hashlib.sha256("".join(sha256_file(p) for p in files).encode()).hexdigest()
     return dict(backend="linux-vm", client=args.client, client_version=data["client_versions"][args.client],
                 requested_model=args.model, revision=args.revision,
@@ -865,6 +866,16 @@ def run_one(args, definition, number, directory, ident, *, probe=False, review=N
     return meta["status"] == "captured_unreviewed"
 
 
+def evaluation_cases(suite, revision):
+    if suite not in (V1, V2):
+        raise ValueError("Only formal suites are available in the VM acceptance runner")
+    if suite == V2:
+        head = capture("git", "-C", ROOT, "rev-parse", "HEAD")
+        if head != revision or capture("git", "-C", ROOT, "status", "--porcelain"):
+            raise ValueError("Phase 11 v2 requires a clean checkout at the evaluated revision")
+    return load_cases(suite)
+
+
 def evaluate(args, data):
     ident = identity(args, data)
     if not args.output.expanduser().resolve().is_relative_to("/root"):
@@ -880,7 +891,8 @@ def evaluate(args, data):
     if not args.reviewed_probe.expanduser().resolve().is_relative_to("/root"):
         raise ValueError("VM probe evidence must be under private /root")
     review = verify_review(args.reviewed_probe, ident, VM_FIELDS, VM_PROBE_FILES)
-    cases = load_cases()
+    cases = evaluation_cases(args.suite, args.revision)
+    ident["suite"] = args.suite
     for case in cases if args.case == "all" else [args.case]:
         for number in range(args.start_run, args.start_run + args.runs):
             if not run_one(args, cases[case], number, directory, ident, review=review):
@@ -914,6 +926,7 @@ def main(argv=None):
         p.add_argument("--timeout", type=int, default=300)
         if name == "run":
             p.add_argument("--reviewed-probe", type=Path, required=True)
+            p.add_argument("--suite", choices=(V1, V2), default=V1)
             p.add_argument("--case", choices=[*load_cases(), "all"], default="owner_only_bola")
             p.add_argument("--runs", type=int, default=1)
             p.add_argument("--start-run", type=int, default=1)

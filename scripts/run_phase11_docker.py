@@ -18,7 +18,7 @@ import time
 import uuid
 
 from evaluation_workspace import ROOT, export_workspace
-from evaluate_phase11 import load_cases
+from evaluate_phase11 import load_cases, model_pin
 
 BASELINE = "6b6b7996b458a5cb1a4651f8c8f0d154fd294e38"
 IMAGE = "phase11-eval:local"
@@ -144,13 +144,6 @@ def volume(client):
 def version_pin(value):
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?", value):
         raise ValueError("Expected an exact CLI version, not a tag or range")
-    return value
-
-
-def model_pin(value):
-    if (not value or value.lower() in {"auto", "default", "latest", "sonnet", "opus", "haiku"}
-            or value.lower().endswith("-latest") or value.startswith("REPLACE_") or value != value.strip()):
-        raise ValueError("Specify a pinned model ID; verify the actual served ID in evidence")
     return value
 
 

@@ -6,6 +6,8 @@ For immediate Skill improvement, the [quick quality review](phase11-quick-review
 can proceed in parallel with dedicated VM development. It is a diagnostic
 review, not a replacement for the acceptance protocol below.
 
+See the [staged evaluation proposal](phase11-staged-evaluation.md) for the opt-in v2 matrix and separate read-only rubric.
+
 ## Scope
 
 Use the same canonical `api-security-testing` Skill and the same reviewed Git revision in Claude Code and Codex. The seven cases in [cases.json](../evaluation/cases.json) test the guided workflow, not the API's actual security. All inputs are synthetic and all API traffic is forbidden, including a request to `example.invalid`. The tenant case intentionally expects manual review, not unsupported automatic tenant profile generation.
