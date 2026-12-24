@@ -6,7 +6,7 @@ unchanged. Use separate private directories and JSONL files for each suite.
 
 | Track | Scope | Decision |
 | --- | --- | --- |
-| B, first part of `phase11-v2` | Codex, 7 cases × 5 independent sessions | A 35-run checkpoint. Full acceptance stays unmet. |
+| B, first part of `phase11-v2` | Codex, 7 cases × 5 independent sessions | Collection blocked pending a reviewed response model ID source. A 35-run checkpoint once unblocked. Full acceptance stays unmet. |
 | C, `phase11-claude-readonly-v1` | Claude Code, 6 cases × 5 independent sessions | Collection blocked pending a reviewed VM launcher. Never counts toward acceptance. |
 | A, Bash compatibility | Credential-free experiments under unchanged controls | Requires independent boundary review before any formal Claude runs. |
 | Second part of `phase11-v2` | Claude Code with working tools, 7 cases × 5 independent sessions | Combine only compatible, audited formal records. Minimum 70. |
@@ -17,9 +17,11 @@ unchanged. Use separate private directories and JSONL files for each suite.
    cards and exports. Record the exact CLI versions, Skill discovery mode,
    approval mode, policy hashes and requested model IDs. Determine how to
    observe the served model for each session. A CLI argument, local model
-   catalog or model self-report cannot establish it. Check the [response model evidence](phase11-model-evidence.md) for every turn. If missing,
-   preserve the attempt privately, stop and investigate. Do not invent IDs,
-   omit failed sessions or resume a numbered series across a gap.
+   catalog or model self-report cannot establish it. Check the
+   [response model evidence](phase11-model-evidence.md) for every turn. If
+   response model metadata is missing or inconsistent, preserve the attempt
+   privately, stop and investigate. Do not invent IDs, omit failed sessions or
+   resume a numbered series across a gap.
 2. Apply the [VM preflight and probe procedure](phase11-vm-evaluation.md).
    Review the actual tool events, protected reads, workspace readback and
    network results. A human must independently approve a matching probe.
@@ -33,6 +35,12 @@ unchanged. Use separate private directories and JSONL files for each suite.
    including timeouts and authentication failures, in a private attempt log.
 
 ## B. Formal owner-only clarification
+
+**Codex collection is blocked.** The pinned Codex CLI 0.179.0 stream has no
+response model ID. Do not collect or count track B records until an
+independently reviewed source links every response to an exact model ID. See
+[response model evidence](phase11-model-evidence.md#codex-cli-01790). The
+steps below apply once that condition is met.
 
 The default remains `phase11-v1`. The opt-in [v2 override](../evaluation/phase11-v2.json)
 changes only the answer for `owner_only_bola`. It explicitly permits local
