@@ -6,6 +6,8 @@ Other languages: [日本語](ja/README.md)
 
 ## Start using the project
 
+- [Plan a test with Claude Code or Codex](user-guide/using-ai-agents.md)
+- [Inspect your own OpenAPI file offline](user-guide/your-openapi.md)
 - [Getting Started: detect BOLA locally](user-guide/getting-started.md)
 - [Install requirements](user-guide/installation.md)
 - [Configure a Security Profile](user-guide/security-profile.md)

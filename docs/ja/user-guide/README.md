@@ -1,12 +1,19 @@
-# User Guide
+# ユーザーガイド
 
-[Claude Code と Codex で Agent Skill を試す](manual-evaluation.md) — 3 つの会話例と結果の記録表があります。
+[English](../../user-guide/README.md) · [初期設定](installation.md) · [トラブルシューティング](troubleshooting.md)
 
-Agent Skillsの利用方法は[Agent SkillによるAPIセキュリティテスト](agent-skill.md)を参照してください。Claude Code・Codexでの実地評価は未完了です。[Phase 11の評価手順](agent-skill.md#phase-11の評価)を参照してください。
+| やりたいこと | 手順 | ゴール |
+| --- | --- | --- |
+| まずサンプルで試す | [クイックスタート](getting-started.md) | 注文の閲覧を許可する場合と拒否する場合を手元で確認する |
+| Claude Code や Codex に相談する | [AI とテストを計画する](using-ai-agents.md) | 必要な質問に答えて、アクセス条件と未確認事項を整理する |
+| 自分の仕様書を使う | [OpenAPI をオフラインで解析する](your-openapi.md) | テスト候補と、テストを生成できない理由を調べる |
 
-このガイドは、API開発者がローカルのBOLA（オブジェクト単位の認可不備）検証を体験し、許可された自分のAPIに対してセキュリティテストを準備するためのものです。
+## さらに詳しく
 
-まずは[はじめに：BOLAの脆弱性を検出する](getting-started.md)を読み、その後、[Security Profileの設定](security-profile.md)、[テストの生成](generating-tests.md)、[テストの実行](running-tests.md)、[結果の読み方](interpreting-results.md)へ進んでください。初期設定は[インストール](installation.md)、問題が発生した場合は[トラブルシューティング](troubleshooting.md)を参照します。
+- [Security Profile](security-profile.md) → [テストの生成](generating-tests.md) → [テストの実行](running-tests.md) → [結果の読み方](interpreting-results.md)
+- [Agent Skill の詳細](agent-skill.md) · [2 つのクライアントを比較する](manual-evaluation.md)
+
+## 対応範囲
 
 [サンプルAPI](../../../examples/demo/server.py)には、認可が正しく動く状態と、意図的にBOLAを含む状態を用意しています。架空のユーザーとデータだけを使い、外部APIは呼び出しません。**本番用のAPIではありません。**
 

@@ -1,12 +1,19 @@
 # User Guide
 
-Other languages: [日本語](../ja/user-guide/README.md)
+[日本語](../ja/user-guide/README.md) · [Setup](installation.md) · [Troubleshooting](troubleshooting.md)
 
-[Try the Agent Skill with Claude Code and Codex](manual-evaluation.md) · Three sample conversations and a results table.
+| I want to… | Start here | Expected outcome |
+| --- | --- | --- |
+| Try the sample | [Quick start](getting-started.md) | See when a local order read should succeed or fail. |
+| Work with Claude Code or Codex | [Plan a test with an AI agent](using-ai-agents.md) | Answer policy questions and review unresolved assumptions. |
+| Use my own specification | [Inspect OpenAPI offline](your-openapi.md) | Identify candidates and understand why generation may be blocked. |
 
-To use the early Claude Code/Codex integration, see the [Agent Skill guide](../agent-skill-usage.md). See the [Phase 11 evaluation protocol and matrix](../phase11-evaluation.md); live cross-client model evaluation is pending.
+## Further reading
 
-The User Guide takes API developers from a local demo to their own authorized API tests. Start with [Getting Started](getting-started.md), then use [Security Profile](security-profile.md), [Test Generation](generating-tests.md), [Running Tests](running-tests.md), [Results](interpreting-results.md), and [Troubleshooting](troubleshooting.md).
+- [Security Profile](security-profile.md) → [Test generation](generating-tests.md) → [Running tests](running-tests.md) → [Results](interpreting-results.md)
+- [Agent Skill reference](../agent-skill-usage.md) · [Compare two clients](manual-evaluation.md) · [Phase 11 evaluation](../phase11-evaluation.md)
+
+## Coverage
 
 The [local sample API](../../examples/demo/server.py) deliberately supports both correct and broken object authorization. It uses synthetic identities, never external services. It is **not** a production service.
 

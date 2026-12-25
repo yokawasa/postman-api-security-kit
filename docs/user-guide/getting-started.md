@@ -2,15 +2,11 @@
 
 This hands-on example uses a **loopback-only**, synthetic API. You will see an authorized owner read succeed, a different user denied in secure mode, and the same user improperly allowed in vulnerable mode.
 
+[日本語](../ja/user-guide/getting-started.md) · [User Guide](README.md)
+
 ## Prerequisites
 
-Python 3.12 or later; an available local TCP port (default 8765); and [Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-overview/) for the Collection execution steps. Python package dependencies are listed in `requirements-dev.txt`. Postman CLI may require its own sign-in or authentication setup; follow its official instructions.
-
-```bash
-git clone https://github.com/yokawasa/postman-api-security-kit.git
-cd postman-api-security-kit
-python -m pip install -r requirements-dev.txt
-```
+Complete [setup](installation.md) and activate the environment at the repository root. Use a free local port (8765 below). Steps 3 and 4 need a configured Postman CLI. You can also [check the sample with Python alone](#without-postman-cli).
 
 ## Step 1: Start the safe example API
 
@@ -37,13 +33,16 @@ The owner gets `200` with `DEMO-OWNER-CANARY-DO-NOT-SHARE`; the peer gets `403`.
 In **terminal B**, from the repository root:
 
 ```bash
-python examples/demo/prepare.py --port 8765 --output /tmp/postman-bola-secure
+source .venv/bin/activate
+demo=$(mktemp -d)
+echo "$demo"
+python examples/demo/prepare.py --port 8765 --output "$demo/package"
 ```
 
 This helper checks the local demo's service identifier and mode at `/health`, constructs a **demo-only** reviewed Security Profile from the synthetic fixtures, and invokes the **same production generator** used for real APIs. It creates:
 
 ```text
-/tmp/postman-bola-secure/
+$demo/package/
 ├── security.collection.json
 ├── security.environment.json
 └── coverage-manifest.json
@@ -51,11 +50,13 @@ This helper checks the local demo's service identifier and mode at `/health`, co
 
 Expect **1 generated scenario / 2 requests**. Other catalog tests remain unbound and are listed in the manifest. The environment file contains only fixed synthetic demo values; do not substitute real credentials or commit it.
 
+Keep terminal B open. The remaining commands use its `$demo` variable.
+
 ## Step 3: Execute with Postman CLI
 
 ```bash
-postman collection run /tmp/postman-bola-secure/security.collection.json \
-  -e /tmp/postman-bola-secure/security.environment.json \
+postman collection run "$demo/package/security.collection.json" \
+  -e "$demo/package/security.environment.json" \
   --no-report-events --ignore-redirects
 ```
 
@@ -76,7 +77,7 @@ This is intentional. Do **not** interpret a failing security test as a failed de
 ## Step 5: Review results
 
 ```bash
-python -m json.tool /tmp/postman-bola-secure/coverage-manifest.json
+python -m json.tool "$demo/package/coverage-manifest.json"
 ```
 
 The manifest records what was **generated**; it does not show actual run results. See [Interpreting Results](interpreting-results.md).
@@ -92,3 +93,7 @@ This checks the local API's 200/403/401 behavior, vulnerable 200 disclosure and 
 ## Safety
 
 This example intentionally includes a security vulnerability. The server binds only to `127.0.0.1`, uses no database or real credentials, and must not be deployed or exposed on a shared network. The helper only connects directly to `127.0.0.1`, ignores proxy environment variables, rejects redirects, and checks the expected service identifier and mode. This static health payload is a sanity check, not authentication: another local process could imitate it. Only prepare against the demo process you started.
+
+## Finish
+
+Press `Ctrl+C` in terminal A to stop the server. Next, [work with an AI agent](using-ai-agents.md) or [inspect your own OpenAPI file](your-openapi.md).
