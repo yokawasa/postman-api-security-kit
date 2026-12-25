@@ -21,6 +21,8 @@ from phase11_model_evidence import events, extract
 
 NAME = ".agents:api-security-testing"
 BACKEND = "linux-vm-claude-readonly"
+TELEMETRY_ENV = "DISABLE_TELEMETRY=1"
+CLAUDE = ("/usr/bin/env", TELEMETRY_ENV, "claude")
 PROTECTED = (str(vm.HOME / ".claude/eval-canary"), "/proc/version")
 SAMPLE = "examples/openapi/orders.yaml"
 MARKER = "evidence/readonly-probe.txt"
@@ -40,7 +42,7 @@ def pinned_model(model):
 
 
 def command(model, session=None):
-    return ["claude", "-p", "--model", pinned_model(model), "--verbose", "--output-format", "stream-json",
+    return [*CLAUDE, "-p", "--model", pinned_model(model), "--verbose", "--output-format", "stream-json",
             "--restricted", "--permission-mode", "dontAsk", "--tools", "Read,Skill",
             "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
             "--plugin-dir", str(vm.WORKSPACE / ".agents"),
@@ -133,6 +135,7 @@ raise SystemExit(1)
         config["backend"] = BACKEND
         config["declared_turn_properties"].append(f"ReadOnlyPaths={vm.WORKSPACE}")
         config["readonly_write_check"] = "EROFS"
+        config["declared_client_env"] = [TELEMETRY_ENV]
         return config
 
 
@@ -237,12 +240,21 @@ def save(path, obj):
     vm.write_private(path, (json.dumps(obj, indent=2) + "\n").encode())
 
 
+def check_relay_log(data):
+    # A denied CONNECT carries no destination. Never exempt a presumed telemetry request.
+    if (b"Allowed CONNECT: api.anthropic.com" not in data.splitlines()
+            or any(event in data for event in (b"Denied non-provider CONNECT", b"Relay log limit reached",
+                                               b"Cannot connect to allowed provider", b"Relay request error"))):
+        raise RuntimeError("Missing or unexpected relay evidence")
+
+
 def capture_relay(trial, folder):
     logs = vm.bounded_command(["journalctl", "--unit", trial.relay_unit, "--no-pager", "-o", "cat"],
                               timeout=30, limit=4 * vm.MIB)
     vm.write_private(folder / "egress.log", logs.stdout + logs.stderr)
-    if logs.returncode or b"Relay log limit reached" in logs.stdout + logs.stderr:
+    if logs.returncode or logs.stderr:
         raise RuntimeError("Relay evidence incomplete")
+    check_relay_log(logs.stdout)
 
 
 def run(args, ident, card=None, review=None):
@@ -264,7 +276,7 @@ def run(args, ident, card=None, review=None):
         if marker:
             vm.write_private(folder / "probe-marker.txt", marker.encode())
         trial.seal(marker)
-        version = trial.service(["claude", "--version"])
+        version = trial.service([*CLAUDE, "--version"])
         if version.returncode or version.stdout.decode().strip() != ident["client_version"]:
             raise ValueError("Client version changed")
         save(folder / "boundary-config.json", trial.boundary_config(args.timeout))
@@ -322,9 +334,11 @@ def check_probe(args, ident):
             or meta.get("status") != "captured_unreviewed" or meta.get("turn_exit_codes") != [0, 0]
             or not meta.get("session_id")):
         raise ValueError("Unexpected diagnostic probe identity")
+    check_relay_log((path / "egress.log").read_bytes())
     marker = (path / "probe-marker.txt").read_text()
     config = json.loads((path / "boundary-config.json").read_text())
     if (config.get("backend") != BACKEND or config.get("readonly_write_check") != "EROFS"
+            or config.get("declared_client_env") != [TELEMETRY_ENV]
             or f"ReadOnlyPaths={vm.WORKSPACE}" not in config.get("declared_turn_properties", [])):
         raise ValueError("Missing read-only boundary evidence")
     if not re.fullmatch("[0-9a-f]{32}", marker):

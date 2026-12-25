@@ -33,6 +33,33 @@ to identify the failed check. Private run.json files record error and
 cleanup_error when applicable. Exception text and client output are excluded
 from these diagnostics. Review original evidence only in the private VM.
 
+## Provider traffic
+
+On revision `c0a8b8f`, a Claude Code 2.1.356 probe completed two turns.
+The relay allowed 21 connections to `api.anthropic.com` and denied two.
+During the same probe, fixed destination counters on the trial-to-relay
+link matched 23 CONNECT attempts, 21 for that API and two for
+`http-intake.logs.us5.datadoghq.com`. No arbitrary destination strings
+or packet contents were saved. The relay blocked both attempts.
+This finding applies to this probe only. Older relay logs contain no
+denied destination. The probe remains unapproved and contributes no
+case observations.
+
+Anthropic lists that host for [optional operational telemetry](https://code.claude.com/docs/en/network-config).
+The Track C launcher sets [DISABLE_TELEMETRY=1](https://code.claude.com/docs/en/data-usage)
+inside the clean service environment for version checks and both turns.
+This can also affect feature flags. Keep the same setting for the entire
+series. The relay allowlist, managed policy and tool restrictions stay
+unchanged. Do not add telemetry hosts to the allowlist.
+
+Check `declared_client_env` in the boundary record and corroborate it with
+the actual relay log. The runner checks the log at capture and again at
+probe review. Missing Claude API traffic, denied CONNECT attempts, upstream
+failures, relay errors or log truncation block use of the capture. This
+check cannot attribute traffic to a tool. Review any unexpected lines
+privately. Repeat the authenticated probe after launcher review and
+require fresh independent approval before starting cases.
+
 ## Dedicated probe
 
 Only after launcher review, set MODEL to the independently selected exact
