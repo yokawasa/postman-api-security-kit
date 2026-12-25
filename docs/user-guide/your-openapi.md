@@ -1,6 +1,6 @@
 # Inspect your own OpenAPI file offline
 
-[日本語](../ja/user-guide/your-openapi.md) · [User Guide](README.md)
+[User Guide](README.md) · [Japanese](../ja/user-guide/your-openapi.md)
 
 Use a local file you are allowed to process. No AI client, Postman installation or running API is needed. You will get a list of candidate operations, a Security Profile to review and a report explaining which tests can be generated.
 

@@ -1,6 +1,6 @@
 # 自分の OpenAPI ファイルをオフラインで解析する
 
-[English](../../user-guide/your-openapi.md) · [日本語 User Guide](README.md)
+[ユーザーガイド](README.md) · [English](../../user-guide/your-openapi.md)
 
 手元での処理が許可されたファイルを使います。AI クライアント、Postman、稼働中の API は不要です。テスト候補、確認用の Security Profile、テストを生成できるかどうかを示すレポートが得られます。
 

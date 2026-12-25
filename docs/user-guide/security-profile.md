@@ -1,5 +1,7 @@
 # Security Profile for Real APIs
 
+[User Guide](README.md) · [Japanese](../ja/user-guide/security-profile.md)
+
 OpenAPI generally tells us **which API operations exist**, not **who owns data or should be denied**. A Security Profile supplies actors, roles, tenants, resource ownership, intended authorization decisions, workflow metadata and fixture aliases. The [schema](../../schema/security-profile.schema.json) and [design notes](../security-profile.md) define the format.
 
 ```bash

@@ -1,6 +1,6 @@
 # Claude Code と Codex で Agent Skill を試す
 
-[English](../../user-guide/manual-evaluation.md) · [日本語 User Guide](README.md)
+[ユーザーガイド](README.md) · [English](../../user-guide/manual-evaluation.md)
 
 まず、注文を閲覧できる人をエージェントが勝手に決めないか確認します。付属の架空の注文 API だけを使います。最初のチェックに Python、Postman、Lima、対象 API の認証情報は不要です。モデルの利用には各クライアントのログインと通信が必要です。
 
@@ -49,13 +49,10 @@ A は上の会話で続けます。B は新しいセッションで手順 1 を�
 
 ## 3. 手元で解析結果を照合する
 
-この手順は利用者が別のターミナルで実行します。macOS または Linux で Python 3.12 以上を使います。セットアップ済みの場合は仮想環境の有効化から始めます。
+[インストール](installation.md)の手順で Python 環境を準備してください。その後、利用者自身が別のターミナルでリポジトリ直下から次のコマンドを実行します。
 
 ```bash
-python3 --version
-python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
 python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 ```
 

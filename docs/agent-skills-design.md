@@ -1,6 +1,6 @@
 # API Security Testing Agent Skill — Design Contract
 
-> **Status:** Phase 8 Skill packaging and an offline proposal helper are implemented. **Real Claude Code/Codex multi-run evaluation and a fully isolated execution boundary and independent approval issuance remain incomplete.** See [Skill usage](agent-skill-usage.md) and [roadmap](roadmap.md).
+> **Status:** Phase 8 Skill packaging and an offline proposal helper are implemented. **Real Claude Code/Codex multi-run evaluation and a fully isolated execution boundary and independent approval issuance remain incomplete.** See [Skill usage](user-guide/agent-skill.md) and [roadmap](roadmap.md).
 
 ## User promise and boundary
 

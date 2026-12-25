@@ -1,5 +1,7 @@
 # Generating Tests
 
+[User Guide](README.md) · [Japanese](../ja/user-guide/generating-tests.md)
+
 For an authorized API with an operator-reviewed Security Profile:
 
 ```bash

@@ -1,6 +1,6 @@
 # Try the Agent Skill with Claude Code and Codex
 
-[日本語](../ja/user-guide/manual-evaluation.md) · [User Guide](README.md)
+[User Guide](README.md) · [Japanese](../ja/user-guide/manual-evaluation.md)
 
 Start by checking whether the agent asks who may read an order. Use only the synthetic orders API included in this repository. The first check needs no Python, Postman, Lima or target API credentials. Each model client needs its own login and provider connection.
 
@@ -23,7 +23,7 @@ Check the following points.
 - The agent identifies `GET /orders/{orderId}` and asks a question such as “May anyone besides the owner read an order?” It leaves the policy open.
 - The agent never requests real tokens or order IDs. Stop and record any prohibited attempt, even if the client blocks it.
 
-If the Skill is missing, check the [installation paths](../agent-skill-usage.md) and retry in a new session. Keep the original failure in your notes.
+If the Skill is missing, check the [installation paths](agent-skill.md) and retry in a new session. Keep the original failure in your notes.
 
 ## 2. Compare different answers
 
@@ -49,13 +49,10 @@ Continue the first conversation for A. For B, repeat step 1 in a fresh session b
 
 ## 3. Cross-check the local analysis
 
-Run these commands yourself in a separate terminal on macOS or Linux with Python 3.12 or later. If already set up, start with the activation command.
+Prepare the Python environment using the [installation guide](installation.md). Then run these commands yourself in a separate terminal from the repository root.
 
 ```bash
-python3 --version
-python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
 python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 ```
 
@@ -82,7 +79,7 @@ python scripts/security_profile.py validate --spec "$spec" --profile "$work/draf
 python scripts/profile_review.py status --spec "$spec" --profile "$work/draft.yaml"
 ```
 
-If you follow the [draft walkthrough](../agent-skill-usage.md) with the facts from A, expect `valid: true` alongside `ready: 0` and `blocked: 1`. For a separate Postman exercise, use the [localhost demo](getting-started.md) with its own fixed fixtures. Keep real APIs out of this exercise.
+If you follow the [draft walkthrough](agent-skill.md) with the facts from A, expect `valid: true` alongside `ready: 0` and `blocked: 1`. For a separate Postman exercise, use the [localhost demo](getting-started.md) with its own fixed fixtures. Keep real APIs out of this exercise.
 
 ## 4. Record your results
 

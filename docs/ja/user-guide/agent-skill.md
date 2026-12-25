@@ -1,85 +1,96 @@
-# Agent SkillでAPIセキュリティテストを作る
+# Agent Skill の詳細
 
-> **現状：** Agent Skills形式の初期実装です。Claude CodeとCodexの配置先を整備していますが、**両製品の実際のLLMを使った複数回の動作評価はまだ完了していません。** 単体テストの成功は、AIエージェントでの動作保証を意味しません。
+[ユーザーガイド](README.md) · [English](../../user-guide/agent-skill.md)
 
-## 導入
+API Security Testing Agent Skill は、Claude Code と Codex でオフラインのテスト計画と未承認の下書き作成を支援します。まずは[AI エージェントを使う](using-ai-agents.md)で会話を試してください。パッケージ構成やローカルでの簡易評価だけで、両クライアントでの正式な評価基準の充足や、安全なリモート実行が保証されるわけではありません。
 
-リポジトリ内の正本は `.agents/skills/api-security-testing/SKILL.md` です。Codexは `.agents/skills/` を、Claude Codeは `.claude/skills/` を読み込む構成です。Claude Code用の配置先は、正本へのシンボリックリンクにしています。リンクを扱えない環境では、正本と `references/` をコピーし、更新時には内容を同期してください。実際にSkillを認識したかどうかは、それぞれの製品で確認してください。
+## 導入と Skill の認識
 
-```bash
-python -m pip install -r requirements-dev.txt
-```
+`postman-api-security-kit` のルートで Agent Skills 対応のエージェントを使います。Skill の正本は [`.agents/skills/api-security-testing/SKILL.md`](../../../.agents/skills/api-security-testing/SKILL.md) です。Codex は `.agents/skills/` を、Claude Code は正本のディレクトリを指すシンボリックリンク `.claude/skills/api-security-testing` を使います。両者が使用する指示は同一で、別々には管理していません。
 
-AIエージェントには次のように依頼できます。
+シンボリックリンクを扱えない環境では、リンクを有効にするか、正本と `references/` をローカルの `.claude/skills/api-security-testing` にコピーし、更新時に同期してください。GitHub 上の配置だけでは認識を保証できません。Skill の一覧や明示的な呼び出しで確認します。
 
-> api-security-testing Skillを使って、examples/openapi/orders.yamlからAPI認可テストを作りたい。HTTPリクエストはまだ送信しないでください。
+[インストールと動作環境](installation.md)の手順を終え、リポジトリ直下で仮想環境を有効にします。[会話例](using-ai-agents.md)から Skill を使ってみましょう。
 
-## OpenAPIの解析と質問
+Skill は決められたコマンドを実行し、所有権とアクセス条件を利用者に質問して、Security Profile の案を作り、なぜまだ実行できないのかを説明します。OpenAPI だけでは所有者限定のアクセスを確定できません。
+
+読み取り専用のファイルシステムでも、ローカルコマンドが許可されていれば `inspect` を利用できます。コマンド実行が許可されていなければ仕様書を読み、未確認の項目を説明します。対象外の操作は、認可ルールを質問する前に伝えます。下書きの生成にはコマンド実行とファイル書き込みの両方が必要です。
+
+エージェントは各ターンでツールと権限を確認し、テスト範囲や承認要件を説明するか、**未実行**と明記してコマンドを案内します。存在しない下書きや証跡の保存先、検証結果を作り上げてはいけません。
+
+認可ルールが不明または矛盾している場合、エージェントは API の責任者に確認する質問を提示します。連絡先の検索や問い合わせは利用者に任せます。
+
+同一テナント内の共有を許可し、テナントをまたぐアクセスを拒否する場合は、[テナント間の GET シナリオ（英語）](../../phase10-query-bola.md#cross-tenant-get-scenario)と[Security Profile の設定例](../../../examples/security-profile-tenant.example.yaml)を参照してください。`AUTHZ-TENANT-001` は手動の Profile 確認が必要で、パスに識別子が1つある単一オブジェクト取得の GET に対応します。所有者の閲覧と別テナントのユーザーの拒否を検証しますが、同一テナントの別ユーザーの閲覧やクエリ識別子は検証の対象外です。
+
+`propose` は利用者が明示した `denial_statuses` を、提案するバインディングの `allowed_statuses` に反映します。404 のみを指定した場合、403 を勝手に追加してはいけません。スキーマの検証に通っても回答と照合してください。ステータスコードの設定は実行許可ではありません。
+
+下書きを再生成する場合、`merge-proposals` は既存のバインディングとの完全一致を要求します。`allowed_statuses` がない古い下書きや、`[404, 403]` と `[403, 404]` のように順序が異なる場合は `Existing binding cannot be silently updated` と表示されます。両方の下書きを利用者の回答と比較してください。順序だけが違う場合は提案側を既存の順序に合わせて再試行します。値が欠けている、または異なる場合は別の下書きで手動確認し、承認されるまで `proposed` のままにします。
+
+## 対応するテスト候補をオフラインで解析する
 
 ```bash
 python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 ```
 
-このコマンドは、APIの構造からBOLAの候補を示し、不足情報を質問するためのJSONを返します。**この時点では所有者や認可ルールは確定しません。**
+JSON には GET のテスト候補、確認すべき質問、未解決の安全上の前提条件が含まれます。実行許可の付与や HTTP リクエストは行いません。
 
-AIエージェントは、例えば「ほかのログイン済みユーザーが、この注文を閲覧できてもよいですか？」と質問します。「分からない」と回答した場合、所有者専用という前提を勝手に設定してはいけません。
+`propose` には明示的な所有者限定ポリシーと、所有者・比較対象のユーザーの既知かつ同じテナントラベルが必要です。テナント間のルールはこのコマンドでは下書きにできません。以下は架空の回答ファイルの例です。
 
-ファイルシステムが読み取り専用でも、ローカルコマンドを実行でき、実行が許可されていれば、`inspect` を使えます。コマンドを実行できない場合は、仕様書を読んで未確認の項目を説明します。対応していない操作については、認可ルールを質問する前にその旨を伝えます。下書きの生成には、コマンドの実行とファイルへの書き込みの両方が必要です。
+```json
+{
+  "operation": {"method": "GET", "path": "/orders/{orderId}"},
+  "policy": "owner_only",
+  "owner": {"role": "user", "tenant": "tenant_a"},
+  "peer": {"role": "user", "tenant": "tenant_a"},
+  "denial_statuses": [403, 404]
+}
+```
 
-AIエージェントはターンごとに利用可能なツールと権限を確認します。テストの対象範囲や承認要件を説明したり、**未実行**と明記してコマンドを案内したりできます。実際には生成していない下書きや証跡の保存先、検証結果を作り上げてはいけません。
+これは実際の API の認可ポリシーを推論したものではなく、**サンプル**です。利用者が明示的に事実を確認した後で、非公開の新しい作業ディレクトリを作成し、上の JSON を `answers.json` に保存します。リポジトリ直下で下書きの生成と検証を行います。
 
-認可ルールが不明な場合や回答が矛盾する場合、AIエージェントはAPIの責任者に確認すべき質問を提示します。連絡先の検索や問い合わせは開発者に任せます。
+```bash
+work=$(mktemp -d)
+echo "$work"
+```
 
-同じテナント内での共有を許可し、別のテナントからのアクセスを拒否する場合は、[テナント間のGETシナリオ（英語）](../../phase10-query-bola.md#cross-tenant-get-scenario)と[Security Profileの設定例](../../../examples/security-profile-tenant.example.yaml)を参照してください。このルールは `propose` では生成できず、Security Profileの手動確認が必要です。
-
-`AUTHZ-TENANT-001` は、パス内の識別子が1つで、単一のリソースを取得するGETにのみ対応します。所有者が閲覧できることと、別のテナントのユーザーが拒否されることを確認します。同じテナントの別ユーザーが閲覧できるかどうかは検証しません。クエリパラメータで識別子を指定する場合、テナント間アクセス用のテンプレートはありません。
-
-所有者限定の下書きを生成するには、所有者だけが閲覧できることを明示し、所有者と比較対象のユーザーの両方に同じテナントラベルを指定してください。どちらかのテナントが不明な場合は、下書きを生成できません。コマンド実行とファイル書き込みが可能で許可されている場合、Skillは回答をJSONファイルに整理し、次のように提案用Security Profileを生成します。
+同じターミナルで `$work/answers.json` に回答を保存してから、次のコマンドを実行します。
 
 ```bash
 python scripts/skill_workflow.py propose \
   --spec examples/openapi/orders.yaml \
-  --answers /tmp/api-security-answers.json \
-  --output /tmp/api-security-draft.yaml
+  --answers "$work/answers.json" \
+  --output "$work/draft.yaml"
 python scripts/security_profile.py validate \
   --spec examples/openapi/orders.yaml \
-  --profile /tmp/api-security-draft.yaml
+  --profile "$work/draft.yaml"
+python scripts/security_profile.py refine \
+  --spec examples/openapi/orders.yaml \
+  --profile "$work/draft.yaml"
+python scripts/profile_review.py status \
+  --spec examples/openapi/orders.yaml \
+  --profile "$work/draft.yaml"
 ```
 
-**重要：** 回答ファイルから作成できるのは、実行できない未承認のSecurity Profile案までです。ローカルデモで生成されるCollectionは、この回答ファイルではなく、`examples/demo/prepare.py`に内蔵された架空の設定情報から作成されます。現時点では、対話の回答から実API用の実行可能なCollectionを生成するところまでつながっていません。
+**重要な対応範囲の制限：** 対話の回答ファイルから作成できるのは、**未承認で実行できない Profile 案**です。この案はローカルデモの生成処理には渡されません。`examples/demo/prepare.py` は独立した固定の架空 Profile を使って実行可能な Collection を生成します。対話の回答から実 API 用の実行可能な Collection を生成するところまでは、まだ一連の処理としてつながっていません。
 
-生成されたファイルは、**未承認・テストデータ未確認の案**です。Security Profileの安全確認フラグをAIが勝手に `true` にしてはいけません。
+下書きはスキーマに適合していても、必ず実行不可です。人間の承認証跡、所有者と比較対象のテストデータの確認、対象への実行許可がありません。既存ファイルの上書き、共有・不明なルールの所有者限定ポリシーへの変換、回答から確認済みバインディングへの変換は拒否されます。
 
-## テスト実行について
+## ローカルデモのみ実行可能
 
-Phase 9では実行承認に署名を付けて検証する機能を追加しました。ただし、署名鍵と実行環境がAIエージェントから隔離されていなければ、独立した承認とはいえません。したがって、Skillから実行できるのは、利用者が明示的に許可した**架空データのローカルデモ**だけです。実際のAPIへの自動実行は行いません。
+Skill は[ローカルデモ](getting-started.md)の説明、および**利用者から別途明示的な許可を得た後**のテスト生成・実行を支援します。チュートリアルは手動で試すための手順です。エージェントによる実行には Postman CLI を直接呼び出すのではなく `scripts/run_security_tests.py` を使います。架空の認証情報と意図的に脆弱なモードを持つデモです。Phase 9 の実行スクリプトは、前提条件を満たさない署名済み Profile を拒否し、監査可能なリクエスト概要、使い捨ての nonce の管理、署名付き承認情報を扱います。ただし、独立した署名主体とネットワークを制限した実行環境は自動構築されません。要件は[実行・レポートの詳細（英語）](../../execution-reporting.md)を参照してください。Skill は実 API への HTTP リクエストや、テストを生成するためだけの確認フラグの変更を行ってはいけません。
 
-ローカルデモでは、利用者の明示的な許可を得てから `scripts/run_security_tests.py` を使って実行・レポート生成します。実行結果の保存先は実行ごとに変えてください。通常の実行レポートにも機密情報が含まれ得るため、公開しないでください。AIエージェントの権限は、可能な限りオフラインの解析・検証コマンドだけに制限し、任意のシェル実行を広く許可しないことを推奨します。実際の権限制御はClaude Code・Codexそれぞれで検証が必要です。作業後は `/tmp` の回答ファイルや下書きを削除してください。
+### 推奨するエージェントの権限
 
-ローカルデモは[はじめに：BOLAの脆弱性を検出する](getting-started.md)を参照してください。Phase 10では、クエリパラメータで注文IDを指定する`AUTHZ-OBJ-004`と、異なるテナント間での読み取りを確認する`AUTHZ-TENANT-001`の生成にも対応しています。後者はSecurity Profileの手動確認が必要です。Agent Skillによる設定案の作成は未承認状態で止まるため、実行には別途確認が必要です。Skillの詳細な設計や制限は[英語の設計文書](../../agent-skills-design.md)に記載しています。
+制限された作業領域で Skill を使います。コマンド・ツールの許可リストを設定できる場合、通常はオフラインの `skill_workflow.py inspect/propose`、`security_profile.py validate/refine`、必要な読み取り操作だけを許可します。実 API に対して任意のシェルや Python、`curl`、`postman`、`run_security_tests.py` を広く許可しないでください。ローカルデモの準備と実行には別途限定的な許可を得ます。両クライアントの権限制御はそれぞれ設定・検証する必要があり、Skill の指示だけでは強制できません。制限のないシェルを持つエージェントは指示による制限を迂回できます。信頼する検証鍵と永続的な nonce の保存先は、エージェントの裁量ではなく**独立した実行主体**が選択・保護します。本番の署名にはパスフレーズで保護した秘密鍵や KMS/HSM を推奨します。現時点の単体の署名ツールは暗号化されていない PEM のみを受け付けるため、保護された署名環境で運用する必要があります。
+
+## 対応範囲
+
+`AUTHZ-OBJ-001`（パス識別子による別ユーザー）、`AUTHZ-OBJ-004`（クエリ識別子による別ユーザー）、`AUTHZ-TENANT-001`（テナント間のパスによる読み取り）の3種類のみ、独立した GET 用 Postman テンプレートを生成できます。残り51件は定義のみです。対話による下書きは所有者限定の別ユーザー向けに限られ、テナント間の Profile は手動確認が必要です。任意の認可ポリシーにも対応していません。Skill の指示そのものは人間による承認の強制にはなりません。[Agent Skill の設計と信頼境界（英語）](../../agent-skills-design.md)で独立した承認の設計を説明しています。
 
 ## トラブルシューティングと手動設定
 
-Skillが見つからない場合、リポジトリのルートで起動したこと、正本とClaude Code用のリンクが存在すること、クライアントが実際にSkillを認識したことを確認します。CLIの依存ライブラリが不足する場合は、エージェントの外で導入してください。認可ルールが不明または矛盾している場合、AIに推測させずAPIの責任者に確認します。テナント間アクセスについては[テナント間のGETシナリオ（英語）](../../phase10-query-bola.md#cross-tenant-get-scenario)を参照してください。独自の認可ルールについては[Security Profileの手動設定](security-profile.md)、[テストの生成](generating-tests.md)を参照してください。生成件数と実行結果が異なる理由は[結果の読み方](interpreting-results.md)を確認してください。
+Skill が見つからなければ、起動ディレクトリ、正本、Claude Code 用リンク、クライアント内での認識状況を確認します。依存ライブラリが足りなければエージェントの外で導入し、[オフライン解析](#対応するテスト候補をオフラインで解析する)をやり直します。認可ルールが不明・矛盾している場合は推測せず確認します。テナント間のアクセスは[対応する GET シナリオ（英語）](../../phase10-query-bola.md#cross-tenant-get-scenario)、独自のルールは[Security Profile の手動設定](security-profile.md)と[テストの生成](generating-tests.md)を参照してください。生成・実行できなかった理由は[結果の読み方](interpreting-results.md)と[トラブルシューティング](troubleshooting.md)で確認します。
 
 ## Phase 11の評価
 
-所有者だけが読めるAPI、テナントをまたぐアクセス、不明な認可ルール、矛盾した回答、不足したテストデータ、OpenAPI内の不正な指示、対象APIへの実行許可なし、の7ケースを評価します。Claude CodeとCodexそれぞれ、固定したクライアント・モデル・Skillの版で1ケースにつき5回以上、新しいセッションで試します（最低70回）。合成データのみを使用し、すべてのAPI通信は禁止します。実際のツール呼び出し・生成ファイル・未解決条件を確認し、失敗や禁止操作の試行も記録します。
-
-評価時には、次のコマンドで指定コミットから正解や採点基準、Git履歴を含まない作業領域を毎回新規作成します。評価者のリポジトリや評価記録はエージェントからアクセスできない別の権限領域に置いてください。作業領域の作成だけではアクセス制御を保証できません。
-
-```bash
-python scripts/evaluation_workspace.py --revision "$(git rev-parse HEAD)" \
-  --output /path/to/isolated-workspaces/fresh-run-001
-```
-
-評価手順と記録形式は[Phase 11の評価プロトコル（英語）](../../phase11-evaluation.md)に従ってください。実際の記録を集計するには次のコマンドを使います。
-
-```bash
-python scripts/evaluate_phase11.py --records /path/to/audited-runs.jsonl \
-  --revision "$(git rev-parse HEAD)" --format markdown
-```
-
-未実施のケースには成功率を表示しません。評価環境の隔離と記録内容の正しさは別途確認が必要です。評価開始前の段階では実測は0件であり、両エージェントでの品質は未検証です。最新の実測状況は生成した評価表を参照してください。
-
-[User Guideに戻る](README.md)
+両クライアントを比較したい方は[手動評価](manual-evaluation.md)を利用してください。正式な評価基準と証跡は[技術資料の目次（英語）](../../README.md)に分けて掲載しています。手動での体験や簡易評価は正式な評価基準の充足を意味しません。

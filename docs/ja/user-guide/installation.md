@@ -1,6 +1,6 @@
 # インストールと動作確認
 
-[English](../../user-guide/installation.md) · [日本語 User Guide](README.md)
+[ユーザーガイド](README.md) · [English](../../user-guide/installation.md)
 
 macOS のターミナルまたは Linux の Bash で進めます。Git と Python 3.12 以上を用意してください。オフラインでの確認に Postman アカウントや API キーは不要です。
 

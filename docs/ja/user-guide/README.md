@@ -1,17 +1,34 @@
 # ユーザーガイド
 
-[English](../../user-guide/README.md) · [初期設定](installation.md) · [トラブルシューティング](troubleshooting.md)
+[ドキュメント](../README.md) · [English](../../user-guide/README.md)
 
-| やりたいこと | 手順 | ゴール |
+認可テストの計画、Security Profile の作成と確認、Postman テストの生成、明示的にテストが許可された API での実行までを説明します。
+
+## 1. インストール
+
+まずは[インストールと動作環境](installation.md)を確認してください。オフラインの作業には Postman アカウントや対象 API の認証情報は不要です。
+
+## 2. チュートリアルを選ぶ
+
+| 目的 | チュートリアル | 学べること |
 | --- | --- | --- |
-| まずサンプルで試す | [クイックスタート](getting-started.md) | 注文の閲覧を許可する場合と拒否する場合を手元で確認する |
-| Claude Code や Codex に相談する | [AI とテストを計画する](using-ai-agents.md) | 必要な質問に答えて、アクセス条件と未確認事項を整理する |
-| 自分の仕様書を使う | [OpenAPI をオフラインで解析する](your-openapi.md) | テスト候補と、テストを生成できない理由を調べる |
+| まず動く例を試す | [はじめに：BOLA の脆弱性を検出する](getting-started.md) | 架空データを使うローカル API のテストを生成・実行する。 |
+| AI エージェントに相談する | [Claude Code・Codex を使う](using-ai-agents.md) | 認可ルールを明確にし、必要に応じて未承認の Security Profile の下書きを作成する。 |
+| 自分の API 仕様書を使う | [自分の OpenAPI 仕様書を使う](your-openapi.md) | オフラインでテスト候補を抽出し、Profile の初期化とテスト生成の確認を行う。 |
 
-## さらに詳しく
+## 3. API テストの流れ
 
-- [Security Profile](security-profile.md) → [テストの生成](generating-tests.md) → [テストの実行](running-tests.md) → [結果の読み方](interpreting-results.md)
-- [Agent Skill の詳細](agent-skill.md) · [2 つのクライアントを比較する](manual-evaluation.md)
+1. [Security Profile の設定](security-profile.md) — 認可ルールとテストデータを定義・確認する。
+2. [テストの生成](generating-tests.md) — Postman Collection、環境ファイル、カバレッジ情報を生成する。
+3. [テストの実行](running-tests.md) — 明示的な実行許可と確認済みの前提条件がある場合のみ実行する。
+4. [結果の読み方](interpreting-results.md) — 生成、実行、成功を区別する。
+
+## 4. 補足情報
+
+- [Agent Skill の詳細](agent-skill.md) — 認識方法、対応する認可ルール、権限、手動での下書き作成。
+- [Claude Code と Codex を比較する](manual-evaluation.md) — サンプル仕様書を使った任意の手動評価。
+- [追加の認可テスト例（英語）](../../phase10-query-bola.md) — クエリの識別子を使う BOLA とテナント間の読み取り。
+- [トラブルシューティング](troubleshooting.md)
 
 ## 対応範囲
 
@@ -21,4 +38,3 @@
 
 Postman CLIを使わない場合もPythonの単体テストでサンプルAPIの正常・脆弱な動作を確認できます。ただし、生成されたPostmanのJavaScriptを実行するにはPostman CLIが必要です。
 
-[ドキュメントの目次に戻る](../README.md)

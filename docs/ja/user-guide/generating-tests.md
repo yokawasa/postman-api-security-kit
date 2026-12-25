@@ -1,5 +1,7 @@
 # Postmanテストの生成
 
+[ユーザーガイド](README.md) · [English](../../user-guide/generating-tests.md)
+
 許可されたAPIと、担当者による確認が済んだSecurity Profileを用意して実行します。
 
 ```bash
@@ -31,4 +33,4 @@ PY
 
 **すぐにリクエスト入りのCollectionを確認したい場合は、[はじめに](getting-started.md)のローカル専用デモ、または[クエリBOLA・テナント間認可デモ（英語）](../../phase10-query-bola.md)を使ってください。** デモ用の承認設定を実際のAPIへコピーしないでください。
 
-[結果の読み方](interpreting-results.md) ／ [User Guideへ戻る](README.md)
+[結果の読み方](interpreting-results.md)

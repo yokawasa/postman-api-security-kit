@@ -1,17 +1,34 @@
 # User Guide
 
-[日本語](../ja/user-guide/README.md) · [Setup](installation.md) · [Troubleshooting](troubleshooting.md)
+[Documentation](../README.md) · [Japanese](../ja/user-guide/README.md)
 
-| I want to… | Start here | Expected outcome |
+Learn how to plan authorization tests, create and review a Security Profile, generate Postman tests, and run tests against an explicitly authorized target.
+
+## 1. Installation
+
+Start with [Installation and requirements](installation.md). The offline workflow needs neither a Postman account nor target API credentials.
+
+## 2. Choose a tutorial
+
+| Goal | Tutorial | What you will learn |
 | --- | --- | --- |
-| Try the sample | [Quick start](getting-started.md) | See when a local order read should succeed or fail. |
-| Work with Claude Code or Codex | [Plan a test with an AI agent](using-ai-agents.md) | Answer policy questions and review unresolved assumptions. |
-| Use my own specification | [Inspect OpenAPI offline](your-openapi.md) | Identify candidates and understand why generation may be blocked. |
+| Try a working example | [Getting Started: Detect a BOLA Vulnerability](getting-started.md) | Generate and run tests against the synthetic localhost API. |
+| Plan tests with an AI agent | [Using Claude Code or Codex](using-ai-agents.md) | Clarify access rules and optionally create an unapproved Security Profile draft. |
+| Use your own API specification | [Your Own OpenAPI Specification](your-openapi.md) | Inspect candidates offline, initialize a profile, and preview test generation. |
 
-## Further reading
+## 3. API testing workflow
 
-- [Security Profile](security-profile.md) → [Test generation](generating-tests.md) → [Running tests](running-tests.md) → [Results](interpreting-results.md)
-- [Agent Skill reference](../agent-skill-usage.md) · [Compare two clients](manual-evaluation.md) · [Phase 11 evaluation](../phase11-evaluation.md)
+1. [Security Profile](security-profile.md) — define and review authorization rules and fixtures.
+2. [Generating Tests](generating-tests.md) — create the Postman Collection, environment and coverage manifest.
+3. [Running Tests](running-tests.md) — execute only with explicit authorization and verified prerequisites.
+4. [Interpreting Results](interpreting-results.md) — distinguish generated, executed and passed tests.
+
+## 4. Further guidance
+
+- [Agent Skill reference](agent-skill.md) — discovery, supported policies, permissions and manual draft workflow.
+- [Compare Claude Code and Codex](manual-evaluation.md) — optional, manual evaluation using the sample specification.
+- [Additional authorization demos](../phase10-query-bola.md) — query-identifier BOLA and cross-tenant reads.
+- [Troubleshooting](troubleshooting.md)
 
 ## Coverage
 

@@ -1,6 +1,6 @@
 # Set up the toolkit
 
-[日本語](../ja/user-guide/installation.md) · [User Guide](README.md)
+[User Guide](README.md) · [Japanese](../ja/user-guide/installation.md)
 
 Use Terminal on macOS or a Bash shell on Linux. You need Git and Python 3.12 or later. No Postman account or API key is needed for the offline steps.
 

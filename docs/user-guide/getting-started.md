@@ -1,8 +1,8 @@
 # Getting Started: Detect a BOLA Vulnerability
 
-This hands-on example uses a **loopback-only**, synthetic API. You will see an authorized owner read succeed, a different user denied in secure mode, and the same user improperly allowed in vulnerable mode.
+[User Guide](README.md) · [Japanese](../ja/user-guide/getting-started.md)
 
-[日本語](../ja/user-guide/getting-started.md) · [User Guide](README.md)
+This hands-on example uses a **loopback-only**, synthetic API. You will see an authorized owner read succeed, a different user denied in secure mode, and the same user improperly allowed in vulnerable mode.
 
 ## Prerequisites
 

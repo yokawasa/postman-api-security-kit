@@ -1,5 +1,7 @@
 # トラブルシューティング
 
+[ユーザーガイド](README.md) · [English](../../user-guide/troubleshooting.md)
+
 | 症状 | 考えられる原因 | 対処方法 |
 | --- | --- | --- |
 | Collectionの `"item": []` が空 | Security Profileが未承認、またはテストデータの情報が不足 | `coverage-manifest.json` の `unmet_requirements` を確認する。生成例はローカルデモで確認する |
@@ -15,5 +17,3 @@
 | Security Profileの雛形から実行可能なテストが出ない | OpenAPIだけでは所有権や認可ルールを推測できない | [Security Profileの設定](security-profile.md)に従い、マニフェストを確認する |
 
 デモの通信は必ず `127.0.0.1` の範囲に限定し、意図的に脆弱なAPIを公開ネットワークに接続しないでください。
-
-[User Guideへ戻る](README.md)

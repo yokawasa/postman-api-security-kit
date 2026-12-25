@@ -1,5 +1,7 @@
 # Troubleshooting
 
+[User Guide](README.md) · [Japanese](../ja/user-guide/troubleshooting.md)
+
 | Symptom | Likely cause | Next step |
 | --- | --- | --- |
 | Collection contains `"item": []` | The profile is unapproved or its fixture metadata is incomplete | Inspect `coverage-manifest.json` and `unmet_requirements`; use the local demo for a generated example |

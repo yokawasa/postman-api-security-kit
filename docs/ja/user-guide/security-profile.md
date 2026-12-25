@@ -1,5 +1,7 @@
 # 実際のAPI向けSecurity Profile
 
+[ユーザーガイド](README.md) · [English](../../user-guide/security-profile.md)
+
 OpenAPIでは通常、**どのAPIがあるか**は分かっても、**誰がデータを所有し、誰のアクセスを拒否するべきか**までは分かりません。Security Profileは、ユーザーの役割、テナント、リソース所有権、認可ルール、業務フロー、テストデータの参照名を補います。形式の詳細は[JSON Schema](../../../schema/security-profile.schema.json)と[技術仕様（英語）](../../security-profile.md)を参照してください。
 
 ## 雛形の生成
@@ -27,4 +29,4 @@ python scripts/security_profile.py refine --spec your-openapi.yaml --profile /tm
 
 架空データで動作を試したい場合は、実API向けのフラグを手動変更せず、[はじめに](getting-started.md)の手順を使ってください。
 
-[テストの生成](generating-tests.md) ／ [User Guideへ戻る](README.md)
+[テストの生成](generating-tests.md)

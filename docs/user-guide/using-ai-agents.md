@@ -1,6 +1,6 @@
 # Plan an authorization test with Claude Code or Codex
 
-[日本語](../ja/user-guide/using-ai-agents.md) · [User Guide](README.md)
+[User Guide](README.md) · [Japanese](../ja/user-guide/using-ai-agents.md)
 
 Use the included orders example to decide who should be able to read an order. You can stop after the conversation or create a proposed Security Profile, a file describing the access rule and the facts that still need review. No Postman installation is required.
 
@@ -13,7 +13,7 @@ source .venv/bin/activate
 claude
 ```
 
-The checkout includes the Skill. Codex uses [the canonical file](../../.agents/skills/api-security-testing/SKILL.md). Claude Code uses the `.claude/skills/api-security-testing` link to the same directory. Check the client's Skill list or activity history for `api-security-testing`. If missing, check the [discovery instructions](../agent-skill-usage.md) and restart from the project root.
+The checkout includes the Skill. Codex uses [the canonical file](../../.agents/skills/api-security-testing/SKILL.md). Claude Code uses the `.claude/skills/api-security-testing` link to the same directory. Check the client's Skill list or activity history for `api-security-testing`. If missing, check the [discovery instructions](agent-skill.md) and restart from the project root.
 
 Use the client's permission controls to limit the first exchange to Skill use and reading the sample. The model provider receives conversation context. Keep secrets, customer data and private specs out of the chat.
 
@@ -50,7 +50,7 @@ work=$(mktemp -d)
 echo "$work"
 ```
 
-Replace `<folder>` below with the printed path. Allow only the necessary local commands and writes to that directory. If the client cannot use it, keep the restrictions and use the [manual draft steps](manual-evaluation.md) yourself.
+Replace `<folder>` below with the printed path. Allow only the necessary local commands and writes to that directory. If the client cannot use it, keep the restrictions and use the [manual draft steps](agent-skill.md#inspect-supported-candidates-offline) yourself.
 
 > For the sample only, run local inspect, write the answers to <folder>/answers.json, propose <folder>/draft.yaml, validate it and check its status. Show what actually ran. Do not change approvals, send HTTP requests or run Postman.
 

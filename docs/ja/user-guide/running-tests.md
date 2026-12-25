@@ -1,5 +1,7 @@
 # セキュリティテストの実行
 
+[ユーザーガイド](README.md) · [English](../../user-guide/running-tests.md)
+
 実際のAPIを検証するときは、ソース管理の外にあるPostman環境ファイルへ、許可されたベースURL、所有者と別ユーザーの有効なトークン、確認済みの所有者リソースID、所有者の応答に含まれる固有の確認用文字列を設定します。
 
 現在のBOLAテストが使う変数名は次のとおりです。
@@ -49,4 +51,4 @@ RUN_POSTMAN_SMOKE=1 python -m unittest discover -s tests -p test_postman_runtime
 
 このテストは実際のデモ用パッケージを用意し、正常なAPIで成功することと、脆弱なAPIで失敗することを確認します。通常の単体テストでは、この追加テストは明示的に有効化しない限りスキップされます。GitHub ActionsのBOLAデモ用ワークフローでも正常・脆弱の両状態を検証します。
 
-[結果の読み方](interpreting-results.md) ／ [User Guideへ戻る](README.md)
+[結果の読み方](interpreting-results.md)

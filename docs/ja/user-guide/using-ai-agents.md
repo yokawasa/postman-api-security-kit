@@ -1,6 +1,6 @@
 # Claude Code・Codex と対話して認可テストを計画する
 
-[English](../../user-guide/using-ai-agents.md) · [日本語 User Guide](README.md)
+[ユーザーガイド](README.md) · [English](../../user-guide/using-ai-agents.md)
 
 付属の注文 API を例に、誰が注文を閲覧できるべきかを整理します。会話だけで終えても、アクセス条件と未確認事項を記した Security Profile の下書きまで作っても構いません。Postman は不要です。
 
@@ -50,7 +50,7 @@ work=$(mktemp -d)
 echo "$work"
 ```
 
-次の依頼文の `<folder>` を表示されたパスに置き換えます。必要なローカルコマンドと、そのフォルダへの書き込みだけを許可します。クライアントから利用できない場合は制限を維持し、[手動で下書きを作る手順](manual-evaluation.md)を使ってください。
+次の依頼文の `<folder>` を表示されたパスに置き換えます。必要なローカルコマンドと、そのフォルダへの書き込みだけを許可します。クライアントから利用できない場合は制限を維持し、[手動で下書きを作る手順](agent-skill.md#対応するテスト候補をオフラインで解析する)を使ってください。
 
 > 先ほどのサンプルに限り、手元で inspect を実行し、回答を <folder>/answers.json に保存してください。<folder>/draft.yaml を提案用に作成し、検証とステータス確認まで行ってください。実際に行った操作を示してください。承認設定の変更、HTTP 通信、Postman 実行は禁止です。
 
