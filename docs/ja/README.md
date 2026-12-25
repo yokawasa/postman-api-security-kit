@@ -1,17 +1,10 @@
-# ドキュメント (日本語)
+# ドキュメント（日本語）
 
-[日本語 User Guide](user-guide/README.md)では、ローカルのBOLA検証から、許可されたAPIに対するセキュリティテストの準備・実行までを説明します。
+## ユーザーガイド
 
-## User Guide
+**[ユーザーガイド](user-guide/README.md)** — インストール、チュートリアル、APIセキュリティテストの準備・実行、トラブルシューティングの入口です。
 
-- [はじめに：BOLAの脆弱性を検出する](user-guide/getting-started.md)
-- [インストールと動作環境](user-guide/installation.md)
-- [Security Profileの設定](user-guide/security-profile.md)
-- [テストの生成](user-guide/generating-tests.md)
-- [テストの実行](user-guide/running-tests.md)
-- [結果の読み方](user-guide/interpreting-results.md)
-- [トラブルシューティング](user-guide/troubleshooting.md)
+## 技術資料とプロジェクト情報
 
-仕様や内部設計については[こちら](../README.md)を参照してください。
-
-**現在の制限：** Postmanで実行可能なテストの生成に対応しているのは `AUTHZ-OBJ-001` のみです。ほかのカタログ項目はテスト定義であり、実行済みのセキュリティ検証を意味しません。
+- [技術資料・開発計画・評価記録（英語）](../README.md)
+- [プロジェクト紹介サイト（日本語）](https://yokawasa.github.io/postman-api-security-kit/)

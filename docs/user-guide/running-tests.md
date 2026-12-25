@@ -1,5 +1,7 @@
 # Running Security Tests
 
+[User Guide](README.md) · [Japanese](../ja/user-guide/running-tests.md)
+
 For a real authorized test target, fill the generated Postman environment *outside version control* with an approved base URL, owner/non-owner tokens, a verified owner resource ID and a unique string present in the legitimate owner's response.
 
 Current variable names for the BOLA template:

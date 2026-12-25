@@ -1,5 +1,7 @@
 # Interpreting Results
 
+[User Guide](README.md) · [Japanese](../ja/user-guide/interpreting-results.md)
+
 Do not mix up **generated**, **executed**, and **passed**.
 
 `coverage-manifest.json` records the number of catalog tests, how many **scenarios** have generated Postman requests, and per-test reasons for `blocked`, `unbound`, `unsupported`, `not_applicable` or `generated`. It is **not** a security scan report and contains no runtime pass/fail results.

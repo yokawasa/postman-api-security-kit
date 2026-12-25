@@ -1,16 +1,48 @@
-# インストールと動作環境
+# インストールと動作確認
 
-プロジェクトのルートディレクトリから、Python 3.12以降で実行します。
+[ユーザーガイド](README.md) · [English](../../user-guide/installation.md)
+
+macOS のターミナルまたは Linux の Bash で進めます。Git と Python 3.12 以上を用意してください。オフラインでの確認に Postman アカウントや API キーは不要です。
+
+## 1. ファイルを用意する
+
+すでにダウンロード済みなら、`requirements-dev.txt` があるリポジトリ直下に移動します。初めての方は次を実行します。
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
+git clone https://github.com/yokawasa/postman-api-security-kit.git
+cd postman-api-security-kit
 ```
 
-このコマンドは、YAMLの処理とJSON Schemaの検証などに必要なPythonライブラリを導入し、単体テストを実行します。**Collectionを生成するだけならPostmanアカウントは必要ありません。** Postman Collectionを実行する場合は、[Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-overview/)を別途導入・設定してください。
+## 2. 初回のみ依存パッケージを導入する
 
-ローカルのサンプルAPIには利用可能なポートが必要です。APIサーバー自体はPython標準ライブラリだけで動作するため、Docker、クラウドアカウント、データベース、外部APIキーは不要です。
+最初の行で Python のバージョンを確認します。3.12 未満なら、最初の 2 行の `python3` を新しい Python のコマンドに置き換えます。利用できる `.venv` があれば作成の行を省略してください。
 
-最初の一連の操作は[はじめに](getting-started.md)を参照してください。実際のAPIを検証する場合は[Security Profileの設定](security-profile.md)へ進みます。サンプル専用のトークンや承認済みフラグを実APIへ流用しないでください。
+```bash
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pip check
+```
 
-[User Guideへ戻る](README.md)
+最後に `No broken requirements found.` と表示されれば準備完了です。パッケージの導入時には配布元との通信が必要です。新しいターミナルでは毎回、リポジトリ直下に移動して次を実行してください。
+
+```bash
+source .venv/bin/activate
+```
+
+## 3. サンプルをオフラインで解析する
+
+```bash
+python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
+```
+
+`"supported": true`、`GET`、`/orders/{orderId}` があれば、テスト候補を検出できています。`"execution": "not_authorized"` は正常です。`yaml` が見つからない場合は、`python -m pip --version` の出力に `.venv` が含まれるかを確認して手順 2 をやり直します。
+
+## 次に試すこと
+
+- [ローカルデモ](getting-started.md)には空いているローカルポートが必要です。Collection を実行する場合は [Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-overview/) を別途導入・設定します。
+- [AI と対話する](using-ai-agents.md)場合は、導入済みの Claude Code または Codex にログインしておきます。
+- [自分の OpenAPI を解析する](your-openapi.md)場合は、モデルも API への接続も不要です。
+
+作業が終わったら `deactivate` で仮想環境を抜けます。困ったときは[トラブルシューティング](troubleshooting.md)を参照してください。

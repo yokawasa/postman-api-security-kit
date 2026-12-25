@@ -4,46 +4,15 @@ An independent open-source API security testing toolkit using Postman, focused o
 
 The project combines an OpenAPI specification, a framework-neutral security test catalog, and an explicit Security Profile to generate and run targeted tests. Currently, three non-mutating GET authorization scenarios have executable Postman templates (cross-user path BOLA, cross-user query BOLA and cross-tenant object read). The other 51 catalog cases remain declarative definitions, **not** runnable tests.
 
-## Agent Skill (early implementation)
+## Getting Started
 
-[API Security Testing Agent Skill](docs/agent-skill-usage.md) guides Claude Code or Codex through OpenAPI candidates and **unapproved** Security Profile drafts. Only the synthetic localhost demo may be run through the Skill; remote approval enforcement and verified cross-agent model evaluations are pending. The [Phase 11 evaluation protocol and matrix](docs/phase11-evaluation.md) defines the live acceptance criteria.
+**[User Guide](docs/user-guide/README.md)** — install the toolkit, try the local sample API, plan tests with Claude Code or Codex, or work with your own OpenAPI specification.
 
-[Evaluate the Skill yourself](docs/user-guide/manual-evaluation.md) · [日本語の評価手順](docs/ja/user-guide/manual-evaluation.md)
-
-## Get started
-
-**[Getting Started — detect a BOLA vulnerability with the local demo](docs/user-guide/getting-started.md)**
-
-This hands-on exercise uses an intentionally vulnerable, loopback-only sample API. It demonstrates an authorized owner read, a denied peer read in secure mode, and a failing security test when object authorization is disabled.
-
-```bash
-python -m pip install -r requirements-dev.txt
-python examples/demo/server.py --mode secure --port 8765
-```
-
-In a second terminal, generate a synthetic demo package and run it with an installed Postman CLI:
-
-```bash
-python examples/demo/prepare.py --port 8765 --output /tmp/postman-bola-secure
-postman collection run /tmp/postman-bola-secure/security.collection.json \
-  -e /tmp/postman-bola-secure/security.environment.json \
-  --no-report-events --ignore-redirects
-```
-
-For the complete walkthrough, including the deliberately vulnerable mode and expected failed test, follow [Getting Started](docs/user-guide/getting-started.md). For new query-identifier BOLA and cross-tenant read scenarios, see [Phase 10 authorization demos](docs/phase10-query-bola.md).
+The API Security Testing Agent Skill guides offline analysis and the creation of **unapproved** Security Profile drafts. The Skill supports execution of the synthetic localhost demo only, after separate user approval. A generated test or successful local exercise does not establish authorization to test a real API.
 
 ## Documentation
 
-- **[Documentation index](docs/README.md)** — all guides and technical references
-- [User Guide](docs/user-guide/README.md) — setup, configuration, generation, execution, troubleshooting
-- [Security Test Catalog](docs/security-test-catalog.md) — what is defined and currently supported
-- [Security Profile](docs/security-profile.md) — ownership, access policy and fixture rules
-- [OpenAPI Applicability](docs/openapi-applicability.md) — structural matching and limitations
-- [Postman Generator](docs/postman-generator.md) — generated Collection and environment
-- [Execution and Reporting](docs/execution-reporting.md) — CLI execution, CI and coverage semantics
-- [Architecture](docs/architecture.md) — system components and boundaries
-- [Project introduction (Japanese only)](https://yokawasa.github.io/postman-api-security-kit/) — illustrated project overview for the project users
-- [Development Roadmap](docs/roadmap.md) — implementation history and future work
+[Documentation index](docs/README.md) — technical references, architecture, development roadmap, and evaluation evidence.
 
 ## Development checks
 

@@ -1,12 +1,36 @@
 # User Guide
 
-Other languages: [日本語](../ja/user-guide/README.md)
+[Documentation](../README.md) · [Japanese](../ja/user-guide/README.md)
 
-[Try the Agent Skill with Claude Code and Codex](manual-evaluation.md) · Three sample conversations and a results table.
+Learn how to plan authorization tests, create and review a Security Profile, generate Postman tests, and run tests against an explicitly authorized target.
 
-To use the early Claude Code/Codex integration, see the [Agent Skill guide](../agent-skill-usage.md). See the [Phase 11 evaluation protocol and matrix](../phase11-evaluation.md); live cross-client model evaluation is pending.
+## 1. Installation
 
-The User Guide takes API developers from a local demo to their own authorized API tests. Start with [Getting Started](getting-started.md), then use [Security Profile](security-profile.md), [Test Generation](generating-tests.md), [Running Tests](running-tests.md), [Results](interpreting-results.md), and [Troubleshooting](troubleshooting.md).
+Start with [Installation and requirements](installation.md). The offline workflow needs neither a Postman account nor target API credentials.
+
+## 2. Choose a tutorial
+
+| Goal | Tutorial | What you will learn |
+| --- | --- | --- |
+| Try a working example | [Getting Started: Detect a BOLA Vulnerability](getting-started.md) | Generate and run tests against the synthetic localhost API. |
+| Plan tests with an AI agent | [Using Claude Code or Codex](using-ai-agents.md) | Clarify access rules and optionally create an unapproved Security Profile draft. |
+| Use your own API specification | [Your Own OpenAPI Specification](your-openapi.md) | Inspect candidates offline, initialize a profile, and preview test generation. |
+
+## 3. API testing workflow
+
+1. [Security Profile](security-profile.md) — define and review authorization rules and fixtures.
+2. [Generating Tests](generating-tests.md) — create the Postman Collection, environment and coverage manifest.
+3. [Running Tests](running-tests.md) — execute only with explicit authorization and verified prerequisites.
+4. [Interpreting Results](interpreting-results.md) — distinguish generated, executed and passed tests.
+
+## 4. Further guidance
+
+- [Agent Skill reference](agent-skill.md) — discovery, supported policies, permissions and manual draft workflow.
+- [Compare Claude Code and Codex](manual-evaluation.md) — optional, manual evaluation using the sample specification.
+- [Additional authorization demos](../phase10-query-bola.md) — query-identifier BOLA and cross-tenant reads.
+- [Troubleshooting](troubleshooting.md)
+
+## Coverage
 
 The [local sample API](../../examples/demo/server.py) deliberately supports both correct and broken object authorization. It uses synthetic identities, never external services. It is **not** a production service.
 

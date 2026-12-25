@@ -1,16 +1,12 @@
 # はじめに：BOLAの脆弱性を検出する
 
+[ユーザーガイド](README.md) · [English](../../user-guide/getting-started.md)
+
 この手順では、**自分のPC内だけで動く**サンプルAPIを使い、オブジェクト単位の認可不備（BOLA）のテストを体験します。正しい状態では別ユーザーのアクセスが拒否され、脆弱な状態では同じアクセスが許可されます。
 
 ## 準備するもの
 
-Python 3.12以降、利用可能なローカルのポート（既定値は8765）、Collectionを実行するための[Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-overview/)が必要です。Postman CLIのインストール・認証については公式案内を参照してください。Pythonの依存ライブラリは `requirements-dev.txt` に定義されています。
-
-```bash
-git clone https://github.com/yokawasa/postman-api-security-kit.git
-cd postman-api-security-kit
-python -m pip install -r requirements-dev.txt
-```
+[初期設定](installation.md)を終え、リポジトリ直下で仮想環境を有効にします。ポート 8765 が空いていることを確認してください。手順 3 と 4 には設定済みの Postman CLI が必要です。未導入の場合は[Python だけで確認](#postman-cliがない場合)できます。
 
 ## 1. 正常なサンプルAPIを起動する
 
@@ -37,13 +33,16 @@ curl -i -H 'Authorization: Bearer demo-peer-token' http://127.0.0.1:8765/orders/
 リポジトリのルートで、**ターミナルB**から次を実行します。
 
 ```bash
-python examples/demo/prepare.py --port 8765 --output /tmp/postman-bola-secure
+source .venv/bin/activate
+demo=$(mktemp -d)
+echo "$demo"
+python examples/demo/prepare.py --port 8765 --output "$demo/package"
 ```
 
 この補助スクリプトは、ローカルAPIの `/health` にある識別子と動作モードを確認し、架空データ専用のSecurity Profileを組み立てます。Collectionの生成には、実API向けと同じ生成処理を使います。
 
 ```text
-/tmp/postman-bola-secure/
+$demo/package/
 ├── security.collection.json
 ├── security.environment.json
 └── coverage-manifest.json
@@ -51,11 +50,13 @@ python examples/demo/prepare.py --port 8765 --output /tmp/postman-bola-secure
 
 **1シナリオ・2リクエスト**が生成される想定です。ほかのカタログ項目は未設定としてマニフェストに記録されます。環境ファイルには架空のデモ用の値だけが入ります。実際の認証情報と置き換えたり、Gitにコミットしたりしないでください。
 
+ターミナル B を開いたままにしてください。後の手順でも同じ `$demo` を使います。
+
 ## 3. Postman CLIでテストする
 
 ```bash
-postman collection run /tmp/postman-bola-secure/security.collection.json \
-  -e /tmp/postman-bola-secure/security.environment.json \
+postman collection run "$demo/package/security.collection.json" \
+  -e "$demo/package/security.environment.json" \
   --no-report-events --ignore-redirects
 ```
 
@@ -76,7 +77,7 @@ python examples/demo/server.py --mode vulnerable --port 8765
 ## 5. 生成内容を確認する
 
 ```bash
-python -m json.tool /tmp/postman-bola-secure/coverage-manifest.json
+python -m json.tool "$demo/package/coverage-manifest.json"
 ```
 
 ここには**生成されたテスト**の情報が記録されています。実行時の合否は含まれません。詳しくは[結果の読み方](interpreting-results.md)を参照してください。
@@ -95,4 +96,6 @@ Pythonの単体テストで、正常な `200/403/401`、脆弱な `200`、Collec
 
 補助スクリプトは `127.0.0.1` への直接接続のみを許可し、プロキシ設定と転送を無視し、想定するサービス識別子と動作モードを確認します。ただし、この識別子は認証ではないため、別のローカルプロセスが同じ応答を模倣できる可能性があります。**自分で起動したデモサーバーにのみ接続してください。**
 
-[User Guideへ戻る](README.md)
+## 終了する
+
+ターミナル A で `Ctrl+C` を押してサーバーを停止します。続けて[AI とテストを計画する](using-ai-agents.md)か、[自分の OpenAPI を解析する](your-openapi.md)手順に進めます。

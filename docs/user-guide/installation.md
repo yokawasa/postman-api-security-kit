@@ -1,14 +1,48 @@
-# Installation and Requirements
+# Set up the toolkit
 
-Use Python 3.12+ from the project root:
+[User Guide](README.md) · [Japanese](../ja/user-guide/installation.md)
+
+Use Terminal on macOS or a Bash shell on Linux. You need Git and Python 3.12 or later. No Postman account or API key is needed for the offline steps.
+
+## 1. Get the files
+
+If you already have a checkout, open its root directory, where `requirements-dev.txt` lives. Otherwise run
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
+git clone https://github.com/yokawasa/postman-api-security-kit.git
+cd postman-api-security-kit
 ```
 
-This installs development-time YAML and JSON Schema libraries. The generator runs offline and requires no Postman account to **generate** Collections. To execute Postman Collections, install and configure [Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-overview/) separately.
+## 2. Install dependencies once
 
-The loopback demo requires a local TCP port and uses only the Python standard library for its server. No Docker, cloud account, database, or external API key is necessary.
+Check the first line below before proceeding. If the version is older than 3.12, select a newer interpreter for the first two commands. Skip the creation step if you already have a suitable `.venv`.
 
-See [Getting Started](getting-started.md) for the first complete exercise. For real APIs, use [Security Profile](security-profile.md); the demo credentials and flags must never be reused.
+```bash
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pip check
+```
+
+Expect `No broken requirements found.` Installing dependencies needs access to the package index. For each new terminal, return to the checkout and activate the environment.
+
+```bash
+source .venv/bin/activate
+```
+
+## 3. Check the sample offline
+
+```bash
+python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
+```
+
+Look for `"supported": true`, `GET` and `/orders/{orderId}`. The sample has a candidate operation. `"execution": "not_authorized"` is expected. If Python cannot import `yaml`, check that `python -m pip --version` points inside `.venv` and repeat step 2.
+
+## Choose the next step
+
+- [Try the localhost demo](getting-started.md). The server needs a free local port. Install and configure [Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-overview/) separately for Collection execution.
+- [Use an AI agent](using-ai-agents.md) with an installed, signed-in Claude Code or Codex client.
+- [Inspect your own OpenAPI file](your-openapi.md) locally without a model or an API connection.
+
+Run `deactivate` when finished. See [Troubleshooting](troubleshooting.md) for common errors.

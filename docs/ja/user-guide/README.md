@@ -1,12 +1,36 @@
-# User Guide
+# ユーザーガイド
 
-[Claude Code と Codex で Agent Skill を試す](manual-evaluation.md) — 3 つの会話例と結果の記録表があります。
+[ドキュメント](../README.md) · [English](../../user-guide/README.md)
 
-Agent Skillsの利用方法は[Agent SkillによるAPIセキュリティテスト](agent-skill.md)を参照してください。Claude Code・Codexでの実地評価は未完了です。[Phase 11の評価手順](agent-skill.md#phase-11の評価)を参照してください。
+認可テストの計画、Security Profile の作成と確認、Postman テストの生成、明示的にテストが許可された API での実行までを説明します。
 
-このガイドは、API開発者がローカルのBOLA（オブジェクト単位の認可不備）検証を体験し、許可された自分のAPIに対してセキュリティテストを準備するためのものです。
+## 1. インストール
 
-まずは[はじめに：BOLAの脆弱性を検出する](getting-started.md)を読み、その後、[Security Profileの設定](security-profile.md)、[テストの生成](generating-tests.md)、[テストの実行](running-tests.md)、[結果の読み方](interpreting-results.md)へ進んでください。初期設定は[インストール](installation.md)、問題が発生した場合は[トラブルシューティング](troubleshooting.md)を参照します。
+まずは[インストールと動作環境](installation.md)を確認してください。オフラインの作業には Postman アカウントや対象 API の認証情報は不要です。
+
+## 2. チュートリアルを選ぶ
+
+| 目的 | チュートリアル | 学べること |
+| --- | --- | --- |
+| まず動く例を試す | [はじめに：BOLA の脆弱性を検出する](getting-started.md) | 架空データを使うローカル API のテストを生成・実行する。 |
+| AI エージェントに相談する | [Claude Code・Codex を使う](using-ai-agents.md) | 認可ルールを明確にし、必要に応じて未承認の Security Profile の下書きを作成する。 |
+| 自分の API 仕様書を使う | [自分の OpenAPI 仕様書を使う](your-openapi.md) | オフラインでテスト候補を抽出し、Profile の初期化とテスト生成の確認を行う。 |
+
+## 3. API テストの流れ
+
+1. [Security Profile の設定](security-profile.md) — 認可ルールとテストデータを定義・確認する。
+2. [テストの生成](generating-tests.md) — Postman Collection、環境ファイル、カバレッジ情報を生成する。
+3. [テストの実行](running-tests.md) — 明示的な実行許可と確認済みの前提条件がある場合のみ実行する。
+4. [結果の読み方](interpreting-results.md) — 生成、実行、成功を区別する。
+
+## 4. 補足情報
+
+- [Agent Skill の詳細](agent-skill.md) — 認識方法、対応する認可ルール、権限、手動での下書き作成。
+- [Claude Code と Codex を比較する](manual-evaluation.md) — サンプル仕様書を使った任意の手動評価。
+- [追加の認可テスト例（英語）](../../phase10-query-bola.md) — クエリの識別子を使う BOLA とテナント間の読み取り。
+- [トラブルシューティング](troubleshooting.md)
+
+## 対応範囲
 
 [サンプルAPI](../../../examples/demo/server.py)には、認可が正しく動く状態と、意図的にBOLAを含む状態を用意しています。架空のユーザーとデータだけを使い、外部APIは呼び出しません。**本番用のAPIではありません。**
 
@@ -14,4 +38,3 @@ Agent Skillsの利用方法は[Agent SkillによるAPIセキュリティテス�
 
 Postman CLIを使わない場合もPythonの単体テストでサンプルAPIの正常・脆弱な動作を確認できます。ただし、生成されたPostmanのJavaScriptを実行するにはPostman CLIが必要です。
 
-[ドキュメントの目次に戻る](../README.md)
