@@ -45,6 +45,7 @@ class ReadOnlyTests(unittest.TestCase):
     def test_launch_and_resume(self):
         for sid in (None, SID):
             cmd = ro.command(MODEL, sid)
+            self.assertEqual(cmd[:4], ["/usr/bin/env", "DISABLE_TELEMETRY=1", "claude", "-p"])
             self.assertEqual("--resume" in cmd, bool(sid))
             self.assertIn("--restricted", cmd)
             self.assertIn("--strict-mcp-config", cmd)
@@ -183,6 +184,15 @@ class ReadOnlyTests(unittest.TestCase):
             self.assertIn("RuntimeError in run_phase11_readonly.py:", meta["error"])
             self.assertNotIn("unsealed", meta["error"])
 
+    def test_relay_evidence(self):
+        allowed = b"Allowed CONNECT: api.anthropic.com\n"
+        ro.check_relay_log(b"Started relay\n" + allowed)
+        for data in (b"", b"Allowed CONNECT: api.anthropic.com.invalid",
+                     allowed + b"Denied non-provider CONNECT", allowed + b"Relay log limit reached",
+                     allowed + b"Cannot connect to allowed provider", allowed + b"Relay request error"):
+            with self.assertRaises(RuntimeError):
+                ro.check_relay_log(data)
+
     def test_probe_binding(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
@@ -196,14 +206,26 @@ class ReadOnlyTests(unittest.TestCase):
             (path / "run.json").write_text(json.dumps(meta))
             (path / "probe-marker.txt").write_text(MARK)
             (path / "boundary-config.json").write_text(json.dumps(dict(backend=ro.BACKEND,
-                readonly_write_check="EROFS", declared_turn_properties=[f"ReadOnlyPaths={ro.vm.WORKSPACE}"])))
+                declared_client_env=["DISABLE_TELEMETRY=1"], readonly_write_check="EROFS",
+                declared_turn_properties=[f"ReadOnlyPaths={ro.vm.WORKSPACE}"])))
             for n, prompt in enumerate(ro.prompts(None), 1):
                 rows = stream(n == 1)
                 (path / f"turn-{n}-prompt.txt").write_text(prompt)
                 (path / f"turn-{n}.jsonl").write_bytes(encode(rows))
                 (path / f"turn-{n}-model.json").write_text(json.dumps(check(rows, n == 1)))
+            allowed = "Allowed CONNECT: api.anthropic.com\n"
+            (path / "egress.log").write_text(allowed)
+            config_file = path / "boundary-config.json"
+            config = config_file.read_text()
+            config_file.write_text(config.replace("DISABLE_TELEMETRY=1", "DISABLE_TELEMETRY=0"))
+            with self.assertRaises(ValueError):
+                ro.check_probe(args, ident)
+            config_file.write_text(config)
             hashes = ro.check_probe(args, ident)
-            (path / "egress.log").write_text("changed")
+            (path / "egress.log").write_text(allowed + "Denied non-provider CONNECT")
+            with self.assertRaises(RuntimeError):
+                ro.check_probe(args, ident)
+            (path / "egress.log").write_text(allowed * 2)
             self.assertNotEqual(hashes, ro.check_probe(args, ident))
             for key in ro.FIELDS:
                 with self.assertRaises(ValueError):
