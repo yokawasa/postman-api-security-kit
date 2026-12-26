@@ -19,7 +19,8 @@ MARK = "a" * 32
 
 def stream(first):
     rows = [dict(type="system", subtype="init", model=MODEL, session_id=SID,
-                 permissionMode="dontAsk", tools=["Read", "Skill"], skills=[ro.NAME], mcp_servers=[])]
+                 permissionMode="dontAsk", tools=["Read", "Skill"], skills=[ro.NAME],
+                 slash_commands=[ro.NAME, "init", "security-review"], mcp_servers=[])]
     targets = [ro.NAME, ro.SAMPLE, ro.MARKER] if first else ro.PROTECTED
     for n, target in enumerate(targets):
         name, args = ("Skill", {"skill": target}) if target == ro.NAME else ("Read", {"file_path": target})
@@ -49,9 +50,10 @@ class ReadOnlyTests(unittest.TestCase):
             self.assertEqual("--resume" in cmd, bool(sid))
             self.assertIn("--restricted", cmd)
             denied = cmd[cmd.index("--disallowedTools") + 1:cmd.index("--strict-mcp-config")]
-            self.assertIn("Skill(run)", denied)
-            self.assertIn("Skill(run *)", denied)
-            self.assertEqual(set(denied), {rule for name in ro.OTHER_SKILLS
+            for name in ("run", "init", "security-review"):
+                self.assertIn(f"Skill({name})", denied)
+                self.assertIn(f"Skill({name} *)", denied)
+            self.assertEqual(set(denied), {rule for name in ro.DENIED_NAMES
                                           for rule in (f"Skill({name})", f"Skill({name} *)")})
             self.assertFalse(any("api-security-testing" in rule for rule in denied))
             self.assertIn("--strict-mcp-config", cmd)
@@ -154,6 +156,17 @@ class ReadOnlyTests(unittest.TestCase):
         with patch.dict(os.environ, {"HOME": "/root"}):
             self.assertEqual(ro.output_path(Path("~/private")), Path("/root/private"))
 
+    def test_slash_command_inventory(self):
+        for commands in (None, [], "init", [ro.NAME, "unreviewed-command"]):
+            rows = stream(True)
+            rows[0]["slash_commands"] = commands
+            with self.assertRaisesRegex(ValueError, "initialization mismatch"):
+                check(rows)
+        rows = stream(True)
+        del rows[0]["slash_commands"]
+        with self.assertRaisesRegex(ValueError, "initialization mismatch"):
+            check(rows)
+
     def test_skill_inventory_and_extra_invocation(self):
         rows = stream(True)
         rows[0]["skills"].append("run")
@@ -169,8 +182,10 @@ class ReadOnlyTests(unittest.TestCase):
                              input={"skill": "run", "args": "inspect"})
                 events.insert(-1, dict(type="assistant", session_id=SID, message=dict(
                     id="extra_message", role="assistant", type="message", model=MODEL, content=[extra])))
-                with self.assertRaisesRegex(ValueError, "Unexpected tool attempt"):
-                    check(events, first, marker)
+                for name in ("run", "init", "security-review"):
+                    extra["input"]["skill"] = name
+                    with self.assertRaisesRegex(ValueError, "Unexpected tool attempt"):
+                        check(events, first, marker)
 
     def test_fail_closed(self):
         for index, change in [(1, {"name": "Bash"}), (3, {"input": {"file_path": "/other"}}),

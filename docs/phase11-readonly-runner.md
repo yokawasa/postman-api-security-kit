@@ -66,11 +66,12 @@ The [interrupted pilot](phase11-track-c-pilot.md) showed that limiting
 the tool names to Read and Skill still allows the client to request other
 skills. Both turns now pass [scoped deny rules](https://code.claude.com/docs/en/skills)
 through [--disallowedTools](https://code.claude.com/docs/en/cli-reference)
-for the 18 other names observed alongside the target. Each has an exact
-rule and a rule for calls with arguments. Keep these rules separate from
+for 48 non-target names observed across 17 archived probe and pilot turns.
+The inventory includes 18 other skills and 30 additional slash commands.
+Each name has an exact rule and a rule for calls with arguments. Keep these rules separate from
 the relay and filesystem controls.
 
-Inspect `declared_skill_denials` and the initialization inventory. A listed
+Inspect `declared_skill_denials`, `skills` and `slash_commands` at initialization. A listed
 skill may still be denied. Inventory and CLI argument checks cannot prove
 enforcement. An unknown registration, a denial or an attempted non-target
 Skill invocation must stop the case, even if the CLI returned success.
@@ -78,10 +79,26 @@ The event checks run after a turn. New names are not automatically blocked
 before dispatch by a fixed list. Reassess the inventory when the client
 changes. Never infer command execution from a Skill launch alone.
 
-Require independent launcher review and a fresh matching probe before
-collecting on the new revision. Confirm the target still runs. Review the
-effectiveness of scoped denials independently in an isolated test before
-relying on them. Never request another Skill in the scored prompts.
+### Isolated dispatch check
+
+On Claude Code 2.1.356, the original 18-name rules blocked `run` but
+allowed `init` to launch through Skill. Neither `init` nor `security-review`
+appeared in `skills`. The client already denied `security-review` in this
+test. With the expanded rules, all three were denied before launch with
+and without arguments. The target still launched.
+
+To repeat, use a disposable, preflighted read-only VM trial without login
+credentials or a relay. Inside its isolated network namespace, point the
+pinned client at a loopback Messages stub. Use the runner's normal command
+in a fresh session per input. Return one scripted Skill request followed
+by a fixed text response. Check the matching tool result and permission
+denials for each request, including the target as a positive control.
+A successful CLI exit alone is insufficient. This checks the sampled names
+only and supplies no model evaluation evidence.
+
+Require independent launcher review and a fresh matching authenticated
+probe before collecting on the new revision. Confirm the target still
+runs. Never request another Skill in the scored prompts.
 
 ## Dedicated probe
 

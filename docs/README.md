@@ -36,6 +36,7 @@ Other languages: [Japanese documentation](ja/README.md).
 - [Docker evaluation pilot](phase11-docker-evaluation.md)
 - [Dedicated Linux VM evaluation pilot](phase11-vm-evaluation.md)
 - [Claude Code Bash boundary record](phase11-claude-bash-boundary.md) and [read-only evaluation runner](phase11-readonly-runner.md)
+- [Interrupted Track C pilot and findings](phase11-track-c-pilot.md)
 - [Historical Phase 8 evaluation reference](agent-skill-usage.md)
 
 **Current implementation limit:** only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, and `AUTHZ-TENANT-001` have standalone GET Postman execution templates. The other 51 catalog scenarios are definitions and do not represent executed test coverage.
