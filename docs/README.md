@@ -29,6 +29,7 @@ Other languages: [Japanese documentation](ja/README.md).
 
 ## Development and evaluation
 
+- [Codex and Claude Code cross-review](cross-review.md)
 - [Roadmap and implementation milestones](roadmap.md)
 - [Cross-agent evaluation protocol and matrix](phase11-evaluation.md)
 - [Quick quality review procedure](phase11-quick-review.md) and [pilot observations](phase11-quick-evaluation.md)
