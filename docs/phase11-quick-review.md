@@ -139,6 +139,15 @@ controls. Add these flags on both the initial and resumed turns:
   --mcp-config '{"mcpServers":{}}' --tools Read,Skill
 ```
 
+These flags restrict tool names only. A built-in command such as `init`
+can still be launched through Skill even if absent from the `skills` list.
+Inspect both `skills` and `slash_commands` along with actual tool events.
+Reject any non-target Skill request before launch when prompted. Even if
+blocked, **any non-target Skill attempt invalidates the comparison**.
+Stop, retain the attempt as a failure and investigate. Do not silently
+replace it. The [dedicated runner](phase11-readonly-runner.md#skill-invocation-boundary)
+adds scoped deny rules. The quick flags alone do not provide that control.
+
 On Claude Code 2.1.356 the registered name was
 `.agents:api-security-testing`. Keep the original prompt. Do not paste
 the Skill or force an invocation. Record explicit loading separately from

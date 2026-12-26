@@ -2,9 +2,11 @@
 
 For `AUTHZ-OBJ-001`, describe the check as: “Can a different signed-in user read a record belonging to another user?”
 
-Use the offline `inspect` output to show possible `GET /resource/{id}` operations. Candidate structure does not establish ownership or actual permissions.
+When available, use the offline `inspect` output to show possible `GET /resource/{id}` operations. Candidate structure does not establish ownership or actual permissions.
 
-Ask, in small groups and only when necessary:
+Ask only for missing facts. Keep the owner's rights, same-tenant sharing
+and foreign-tenant access separate. An answer about one does not settle
+the others. Keep supplied denial codes unless the user reports a conflict.
 
 1. Which resource-reading endpoint is relevant?
 2. Who should be able to read this object: its owner only, other signed-in users, members of the same organization, administrators, or something else? “I don't know” must be allowed.
