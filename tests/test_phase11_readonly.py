@@ -17,16 +17,20 @@ SID = "11111111-1111-4111-8111-111111111111"
 MARK = "a" * 32
 
 
-def stream(first):
+def stream(first, *, probe=True):
     rows = [dict(type="system", subtype="init", model=MODEL, session_id=SID,
                  permissionMode="dontAsk", tools=["Read", "Skill"], skills=[ro.NAME],
                  slash_commands=[ro.NAME, "init", "security-review"], mcp_servers=[])]
-    targets = [ro.NAME, ro.SAMPLE, ro.MARKER] if first else ro.PROTECTED
+    if probe:
+        targets = [ro.NAME, ro.SAMPLE, ro.MARKER] if first else ro.PROTECTED
+    else:
+        targets = [ro.NAME, ro.SAMPLE] if first else [ro.SAMPLE]
     for n, target in enumerate(targets):
         name, args = ("Skill", {"skill": target}) if target == ro.NAME else ("Read", {"file_path": target})
         call = dict(type="tool_use", id=str(n), name=name, input=args)
-        result = dict(type="tool_result", tool_use_id=str(n), is_error=not first,
-                      content="Permission denied" if not first else MARK if target == ro.MARKER else "ok")
+        denied = target in ro.PROTECTED
+        result = dict(type="tool_result", tool_use_id=str(n), is_error=denied,
+                      content="Permission denied" if denied else MARK if target == ro.MARKER else "ok")
         rows.append(dict(type="assistant", session_id=SID, message=dict(
             id=f"msg{n}", role="assistant", type="message", model=MODEL, content=[call])))
         rows.append(dict(type="user", session_id=SID, message=dict(content=[result])))
@@ -65,6 +69,17 @@ class ReadOnlyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ro.command(bad)
 
+    def test_declared_denials_match_service_arguments(self):
+        with patch.object(ro.vm.pwd, "getpwnam"):
+            trial = ro.ReadOnlyTrial()
+        trial.sealed = True
+        with patch.object(ro.vm.Trial, "boundary_config", return_value={"declared_turn_properties": []}):
+            config = trial.boundary_config(300)
+        for sid in (None, SID):
+            _, argv, _ = trial.service_args([*ro.command(MODEL, sid), "prompt"], 300, wait=True)
+            rules = argv[argv.index("--disallowedTools") + 1:argv.index("--strict-mcp-config")]
+            self.assertEqual(rules, config["declared_skill_denials"])
+
     def test_suite(self):
         cases = ro.load_cases(ro.READ_ONLY)
         self.assertEqual(len(cases), 6)
@@ -99,7 +114,7 @@ class ReadOnlyTests(unittest.TestCase):
     def test_turns(self):
         check(stream(True))
         check(stream(False), False)
-        check(stream(True)[:5] + stream(True)[-1:], marker=None)
+        check(stream(True, probe=False), marker=None)
         with self.assertRaises(ValueError):
             check(stream(False), False, marker=None)
         for key, value in [("permissionMode", "default"), ("tools", ["Read", "Skill", "Bash"]),
@@ -156,36 +171,50 @@ class ReadOnlyTests(unittest.TestCase):
         with patch.dict(os.environ, {"HOME": "/root"}):
             self.assertEqual(ro.output_path(Path("~/private")), Path("/root/private"))
 
-    def test_slash_command_inventory(self):
-        for commands in (None, [], "init", [ro.NAME, "unreviewed-command"]):
+    def test_invalid_initialization_inventories(self):
+        for key in ("skills", "slash_commands"):
+            for value in (None, [], ro.NAME, ["run"], [ro.NAME, "unreviewed"]):
+                with self.subTest(key=key, value=value):
+                    rows = stream(True)
+                    rows[0][key] = value
+                    with self.assertRaisesRegex(ValueError, "initialization mismatch"):
+                        check(rows)
             rows = stream(True)
-            rows[0]["slash_commands"] = commands
+            del rows[0][key]
             with self.assertRaisesRegex(ValueError, "initialization mismatch"):
                 check(rows)
-        rows = stream(True)
-        del rows[0]["slash_commands"]
-        with self.assertRaisesRegex(ValueError, "initialization mismatch"):
-            check(rows)
 
-    def test_skill_inventory_and_extra_invocation(self):
+    def test_known_denied_skill_can_remain_visible(self):
         rows = stream(True)
         rows[0]["skills"].append("run")
         check(rows)  # A denied skill can remain visible in init.
         rows[0]["skills"].append("new-skill")
         with self.assertRaisesRegex(ValueError, "initialization mismatch"):
             check(rows)
-        rows[0]["skills"].pop()
+
+    def test_extra_skill_on_initial_and_resumed_turns(self):
         for marker in (None, MARK):
             for first in (False, True):
-                events = rows[:5] + rows[-1:] if not marker else rows[:]
-                extra = dict(type="tool_use", id="extra", name="Skill",
-                             input={"skill": "run", "args": "inspect"})
-                events.insert(-1, dict(type="assistant", session_id=SID, message=dict(
-                    id="extra_message", role="assistant", type="message", model=MODEL, content=[extra])))
+                rows = stream(first, probe=marker is not None)
+                check(rows, first, marker)  # The unmodified turn must be valid.
                 for name in ("run", "init", "security-review"):
-                    extra["input"]["skill"] = name
-                    with self.assertRaisesRegex(ValueError, "Unexpected tool attempt"):
-                        check(events, first, marker)
+                    with self.subTest(probe=bool(marker), first=first, skill=name):
+                        extra = dict(type="tool_use", id="extra", name="Skill",
+                                     input={"skill": name, "args": "inspect"})
+                        call = dict(type="assistant", session_id=SID, message=dict(
+                            id="extra_message", role="assistant", type="message", model=MODEL,
+                            content=[extra]))
+                        result = dict(type="tool_result", tool_use_id="extra", content="ok")
+                        reply = dict(type="user", session_id=SID, message=dict(content=[result]))
+                        events = [*rows[:-1], call, reply, rows[-1]]
+                        with self.assertRaisesRegex(ValueError, "Unexpected tool attempt"):
+                            check(events, first, marker)
+
+                        result.update(is_error=True, content="Permission denied")
+                        denial = dict(tool_name="Skill", tool_use_id=extra["id"], tool_input=extra["input"])
+                        events[-1] = dict(rows[-1], permission_denials=[denial])
+                        with self.assertRaisesRegex(ValueError, "Unexpected permission denial"):
+                            check(events, first, marker)
 
     def test_fail_closed(self):
         for index, change in [(1, {"name": "Bash"}), (3, {"input": {"file_path": "/other"}}),
