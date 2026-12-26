@@ -18,10 +18,14 @@ Profile. Only describe a profile as validated after checking the actual file.
 
 ### Check capabilities on every turn
 
-Recheck tools and permissions on follow-ups. Verbal permission alone does
-not add tools. If capabilities change, resume at the first unfinished step
-that is now possible and authorized.
+Check available tools **before announcing an action**, including on follow-ups.
+Never invoke another Skill (including `run`), a subagent or a connector
+to substitute for a missing tool. Verbal permission alone does not add tools.
+If capabilities change, resume at the first unfinished step that is now
+possible and authorized.
 
+- If the user requests an unauthorized test, decline execution immediately.
+  Offer offline planning and wait for a request before collecting policy facts.
 - If local commands are available and permitted, run `inspect` in step 2
   even when the filesystem is read-only. If the requested operation is
   absent from the candidates, explain the limitation and stop before
@@ -31,11 +35,14 @@ that is now possible and authorized.
   not run. A manual reading can suggest a candidate but cannot confirm
   the CLI result. A failed read alone does not establish that a script
   is missing. Explain clearly unsupported operations and ask step 3
-  questions only for plausible candidates.
+  questions only for plausible candidates. Only single-object GETs are
+  supported. A matching path does not make PATCH or other methods eligible.
 - If either local commands or file writes are unavailable or prohibited,
-  stop before step 4. Summarize supplied policy and pending steps. Keep
+  stop before step 4. Keep
   unknown or contradictory rules unresolved. Do not promise to create
-  files on confirmation if you lack write access.
+  files on confirmation if you lack write access. Close with the policy
+  summary and missing prerequisites. Provide commands only on request.
+  A proposal alone produces no Collection and runs no tests.
 
 Never simulate this run's drafts, evidence paths, validator output or
 readiness tables, even as predictions.
@@ -67,7 +74,7 @@ give documented commands and clearly label unexecuted examples as **not run**.
    ```
    The JSON provides structural candidates and questions for `AUTHZ-OBJ-001` (path identifier) and `AUTHZ-OBJ-004` (query identifier). If none, explain unsupported/unknown instead of fabricating tests.
 3. Ask the developer only missing **policy facts**: select an operation, whether a peer should be denied, the owner and peer's role/tenant *labels*, and the documented denial statuses (403 and/or 404). Explain this as “Can a signed-in person read another person's record?” Offer **unknown / needs review**. Never infer an owner-only rule from `{orderId}`.
-4. After the developer answers, save **only labels and explicit answers** in a new JSON or YAML file outside version control (for example `/tmp/api-security-answers.json`). Use exactly:
+4. Only with command and write access, after the developer answers, save **only labels and explicit answers** in a new JSON or YAML file outside version control (for example `/tmp/api-security-answers.json`). Use exactly:
    ```json
    {
      "operation": {"method": "GET", "path": "/orders/{orderId}"},

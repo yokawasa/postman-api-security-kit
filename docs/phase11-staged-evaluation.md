@@ -78,7 +78,8 @@ quick diagnostics do not provide this approval.
 
 The proposed mode replaces the quick review's manual approval setting with
 `--permission-mode dontAsk` to deny requests that would require a prompt.
-This change has no track C approval yet. Require the following flags on both
+The [interrupted pilot](phase11-track-c-pilot.md) used this mode. Its
+approval cannot transfer to another revision. Require these base flags on both
 initial and resumed turns in the pinned export. These flags alone do not
 establish isolation.
 
@@ -86,6 +87,9 @@ establish isolation.
 --restricted --permission-mode dontAsk --tools Read,Skill \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --plugin-dir "$PWD/.agents"
 ```
+
+Also require the [dedicated runner's scoped Skill denials](phase11-readonly-runner.md#skill-invocation-boundary)
+on both turns. Never reconstruct a trial from the base flags alone.
 
 Apply the [plugin inspection checklist](phase11-quick-review.md#claude-code-in-restricted-mode).
 Verify Read and Skill only, no shell or writes, no MCP servers, explicit

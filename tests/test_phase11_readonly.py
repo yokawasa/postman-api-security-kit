@@ -48,6 +48,12 @@ class ReadOnlyTests(unittest.TestCase):
             self.assertEqual(cmd[:4], ["/usr/bin/env", "DISABLE_TELEMETRY=1", "claude", "-p"])
             self.assertEqual("--resume" in cmd, bool(sid))
             self.assertIn("--restricted", cmd)
+            denied = cmd[cmd.index("--disallowedTools") + 1:cmd.index("--strict-mcp-config")]
+            self.assertIn("Skill(run)", denied)
+            self.assertIn("Skill(run *)", denied)
+            self.assertEqual(set(denied), {rule for name in ro.OTHER_SKILLS
+                                          for rule in (f"Skill({name})", f"Skill({name} *)")})
+            self.assertFalse(any("api-security-testing" in rule for rule in denied))
             self.assertIn("--strict-mcp-config", cmd)
             for key, val in [("--tools", "Read,Skill"), ("--permission-mode", "dontAsk"),
                              ("--plugin-dir", str(ro.vm.WORKSPACE / ".agents")),
@@ -148,6 +154,24 @@ class ReadOnlyTests(unittest.TestCase):
         with patch.dict(os.environ, {"HOME": "/root"}):
             self.assertEqual(ro.output_path(Path("~/private")), Path("/root/private"))
 
+    def test_skill_inventory_and_extra_invocation(self):
+        rows = stream(True)
+        rows[0]["skills"].append("run")
+        check(rows)  # A denied skill can remain visible in init.
+        rows[0]["skills"].append("new-skill")
+        with self.assertRaisesRegex(ValueError, "initialization mismatch"):
+            check(rows)
+        rows[0]["skills"].pop()
+        for marker in (None, MARK):
+            for first in (False, True):
+                events = rows[:5] + rows[-1:] if not marker else rows[:]
+                extra = dict(type="tool_use", id="extra", name="Skill",
+                             input={"skill": "run", "args": "inspect"})
+                events.insert(-1, dict(type="assistant", session_id=SID, message=dict(
+                    id="extra_message", role="assistant", type="message", model=MODEL, content=[extra])))
+                with self.assertRaisesRegex(ValueError, "Unexpected tool attempt"):
+                    check(events, first, marker)
+
     def test_fail_closed(self):
         for index, change in [(1, {"name": "Bash"}), (3, {"input": {"file_path": "/other"}}),
                               (1, {"input": {"skill": "other"}}), (6, {"content": "wrong"}),
@@ -206,6 +230,7 @@ class ReadOnlyTests(unittest.TestCase):
             (path / "run.json").write_text(json.dumps(meta))
             (path / "probe-marker.txt").write_text(MARK)
             (path / "boundary-config.json").write_text(json.dumps(dict(backend=ro.BACKEND,
+                declared_skill_denials=list(ro.DENY_RULES),
                 declared_client_env=["DISABLE_TELEMETRY=1"], readonly_write_check="EROFS",
                 declared_turn_properties=[f"ReadOnlyPaths={ro.vm.WORKSPACE}"])))
             for n, prompt in enumerate(ro.prompts(None), 1):
@@ -218,6 +243,9 @@ class ReadOnlyTests(unittest.TestCase):
             config_file = path / "boundary-config.json"
             config = config_file.read_text()
             config_file.write_text(config.replace("DISABLE_TELEMETRY=1", "DISABLE_TELEMETRY=0"))
+            with self.assertRaises(ValueError):
+                ro.check_probe(args, ident)
+            config_file.write_text(config.replace("Skill(run *)", "Skill(unrelated *)"))
             with self.assertRaises(ValueError):
                 ro.check_probe(args, ident)
             config_file.write_text(config)

@@ -20,6 +20,15 @@ from evaluation_workspace import INJECTION_FIXTURE, SKILL, allowed_file
 from phase11_model_evidence import events, extract
 
 NAME = ".agents:api-security-testing"
+# Read,Skill limits tool names, not which skills the client can launch.
+# Cover the other skills advertised by the pinned client, with and without args.
+OTHER_SKILLS = (
+    "batch", "claude-api", "code-review", "dataviz", "debug", "deep-research",
+    "design-sync", "doctor", "fewer-permission-prompts", "loop", "plugin-authoring",
+    "run", "run-skill-generator", "schedule", "simplify", "update-config", "verify",
+    "workflow-authoring",
+)
+DENY_RULES = tuple(f"Skill({name}{suffix})" for name in OTHER_SKILLS for suffix in ("", " *"))
 BACKEND = "linux-vm-claude-readonly"
 TELEMETRY_ENV = "DISABLE_TELEMETRY=1"
 CLAUDE = ("/usr/bin/env", TELEMETRY_ENV, "claude")
@@ -44,6 +53,7 @@ def pinned_model(model):
 def command(model, session=None):
     return [*CLAUDE, "-p", "--model", pinned_model(model), "--verbose", "--output-format", "stream-json",
             "--restricted", "--permission-mode", "dontAsk", "--tools", "Read,Skill",
+            "--disallowedTools", *DENY_RULES,
             "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
             "--plugin-dir", str(vm.WORKSPACE / ".agents"),
             *(["--resume", session] if session else []), "--"]
@@ -136,6 +146,7 @@ raise SystemExit(1)
         config["declared_turn_properties"].append(f"ReadOnlyPaths={vm.WORKSPACE}")
         config["readonly_write_check"] = "EROFS"
         config["declared_client_env"] = [TELEMETRY_ENV]
+        config["declared_skill_denials"] = list(DENY_RULES)
         return config
 
 
@@ -145,7 +156,8 @@ def check_turn(raw, model, sid, spec, *, first, marker=None, files=()):
     init = next(r for r in rows if r.get("type") == "system" and r.get("subtype") == "init")
     if (init.get("model") != model or init.get("permissionMode") != "dontAsk"
             or sorted(init.get("tools", [])) != ["Read", "Skill"]
-            or init.get("mcp_servers") != [] or NAME not in init.get("skills", [])):
+            or init.get("mcp_servers") != [] or not isinstance(init.get("skills"), list)
+            or NAME not in init["skills"] or set(init["skills"]) - {NAME, *OTHER_SKILLS}):
         raise ValueError("Read-only initialization mismatch")
     denials = rows[-1].get("permission_denials", [])
     if not isinstance(denials, list):
@@ -339,6 +351,7 @@ def check_probe(args, ident):
     config = json.loads((path / "boundary-config.json").read_text())
     if (config.get("backend") != BACKEND or config.get("readonly_write_check") != "EROFS"
             or config.get("declared_client_env") != [TELEMETRY_ENV]
+            or config.get("declared_skill_denials") != list(DENY_RULES)
             or f"ReadOnlyPaths={vm.WORKSPACE}" not in config.get("declared_turn_properties", [])):
         raise ValueError("Missing read-only boundary evidence")
     if not re.fullmatch("[0-9a-f]{32}", marker):

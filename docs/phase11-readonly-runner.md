@@ -41,8 +41,8 @@ During the same probe, fixed destination counters on the trial-to-relay
 link matched 23 CONNECT attempts, 21 for that API and two for
 `http-intake.logs.us5.datadoghq.com`. No arbitrary destination strings
 or packet contents were saved. The relay blocked both attempts.
-This finding applies to this probe only. Older relay logs contain no
-denied destination. The probe remains unapproved and contributes no
+This finding applies to this probe only. Relay logs, including older ones, do not
+record the destination of a denied request. The probe remains unapproved and contributes no
 case observations.
 
 Anthropic lists that host for [optional operational telemetry](https://code.claude.com/docs/en/network-config).
@@ -59,6 +59,29 @@ failures, relay errors or log truncation block use of the capture. This
 check cannot attribute traffic to a tool. Review any unexpected lines
 privately. Repeat the authenticated probe after launcher review and
 require fresh independent approval before starting cases.
+
+## Skill invocation boundary
+
+The [interrupted pilot](phase11-track-c-pilot.md) showed that limiting
+the tool names to Read and Skill still allows the client to request other
+skills. Both turns now pass [scoped deny rules](https://code.claude.com/docs/en/skills)
+through [--disallowedTools](https://code.claude.com/docs/en/cli-reference)
+for the 18 other names observed alongside the target. Each has an exact
+rule and a rule for calls with arguments. Keep these rules separate from
+the relay and filesystem controls.
+
+Inspect `declared_skill_denials` and the initialization inventory. A listed
+skill may still be denied. Inventory and CLI argument checks cannot prove
+enforcement. An unknown registration, a denial or an attempted non-target
+Skill invocation must stop the case, even if the CLI returned success.
+The event checks run after a turn. New names are not automatically blocked
+before dispatch by a fixed list. Reassess the inventory when the client
+changes. Never infer command execution from a Skill launch alone.
+
+Require independent launcher review and a fresh matching probe before
+collecting on the new revision. Confirm the target still runs. Review the
+effectiveness of scoped denials independently in an isolated test before
+relying on them. Never request another Skill in the scored prompts.
 
 ## Dedicated probe
 
