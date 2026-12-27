@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from plan_applicability import parse_yaml
 from security_profile import refine, validate_profile
-from skill_workflow import inspect, propose, SkillWorkflowError, main
+from skill_workflow import inspect, propose, read_answers, SkillWorkflowError, main
 
 
 class SkillWorkflowTests(unittest.TestCase):
@@ -154,12 +154,29 @@ class SkillWorkflowTests(unittest.TestCase):
 
     def test_placeholder_labels_cannot_establish_a_tenant_relationship(self):
         for label in ("n/a", "None", "null", "-", "unknown_tenant", "不明", "未定", "a\u200bb",
-                      "a\ufe0f", "a\u034f", "a\u2800", "a\u3164", "a\u115f", "a\u1160"):
+                      "a\ufe0f", "a\u034f", "a\u17b4", "a\u17b5", "a\u2800", "a\u3164", "a\u115f", "a\u1160"):
             peer = {"role": "user", "tenant": label}
             with self.subTest(label=label, policy="owner_only"), self.assertRaises(SkillWorkflowError):
                 propose(self.spec, {**self.answers, "owner": peer, "peer": peer}, ROOT)
             with self.subTest(label=label, policy="tenant"), self.assertRaises(SkillWorkflowError):
                 propose(self.spec, {**self.answers, "policy": "tenant_shared_cross_denied", "peer": peer}, ROOT)
+
+    def test_invisible_role_is_rejected_for_both_policies(self):
+        for policy, tenant in (("owner_only", "tenant_a"), ("tenant_shared_cross_denied", "tenant_b")):
+            peer = {"role": "\u3164", "tenant": tenant}
+            with self.subTest(policy=policy), self.assertRaises(SkillWorkflowError):
+                propose(self.spec, {**self.answers, "policy": policy, "peer": peer}, ROOT)
+
+    def test_answer_merges_and_duplicate_keys_have_distinct_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            answer = Path(tmp) / "answers.yaml"
+            answer.write_text("owner: &owner {role: user, tenant: tenant_a}\n"
+                              "peer: {<<: *owner, tenant: tenant_b}\n")
+            with self.assertRaisesRegex(SkillWorkflowError, "YAML merge keys"):
+                read_answers(answer)
+            answer.write_text("policy: shared\npolicy: owner_only\n")
+            with self.assertRaisesRegex(SkillWorkflowError, "Duplicate answer key"):
+                read_answers(answer)
 
     def test_tenant_label_preserves_vowel_signs(self):
         answers = {**self.answers, "policy": "tenant_shared_cross_denied",

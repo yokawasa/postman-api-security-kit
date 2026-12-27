@@ -101,6 +101,10 @@ class AnswerLoader(yaml.SafeLoader):
     """Reject conflicting answers instead of silently keeping the last one."""
 
     def construct_mapping(self, node, deep=False):
+        if isinstance(node, yaml.MappingNode) and any(
+            key.tag == "tag:yaml.org,2002:merge" for key, _ in node.value
+        ):
+            raise SkillWorkflowError("YAML merge keys are unsupported. Write each answer explicitly.")
         result = super().construct_mapping(node, deep)
         if len(result) != len(node.value):
             raise SkillWorkflowError("Duplicate answer key")
@@ -136,11 +140,11 @@ def _actor(answer: object, label: str) -> dict:
                 or value != value.strip() or not value.isprintable()
                 or _label_key(value) in MISSING_LABELS):
             raise SkillWorkflowError(f"{label}.{key} requires a known single-line label (max 64 characters)")
-    # Reject invisible fillers and variation selectors, preserving ordinary vowel signs.
-    for char in _label_key(answer["tenant"]):
-        if (char in "\u034f\u115f\u1160\u2800" or "\ufe00" <= char <= "\ufe0f"
-                or "\U000e0100" <= char <= "\U000e01ef" or "\u180b" <= char <= "\u180f"):
-            raise SkillWorkflowError("Use tenant labels without invisible fillers or variation selectors")
+        # Reject invisible fillers and variation selectors, preserving ordinary vowel signs.
+        for char in _label_key(value):
+            if (char in "\u034f\u115f\u1160\u17b4\u17b5\u2800" or "\ufe00" <= char <= "\ufe0f"
+                    or "\U000e0100" <= char <= "\U000e01ef" or "\u180b" <= char <= "\u180f"):
+                raise SkillWorkflowError("Use labels without invisible fillers or variation selectors")
     return {**answer, "fixture": label, "fixture_status": "missing"}
 
 
