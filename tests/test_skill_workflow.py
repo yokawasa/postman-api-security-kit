@@ -60,6 +60,7 @@ class SkillWorkflowTests(unittest.TestCase):
 
     def test_missing_unknown_shared_and_cross_tenant_fail_closed(self):
         scenarios = [
+            {**self.answers, "policy": "owner_only_except_admins"},
             {**self.answers, "policy": "unknown"},
             {**self.answers, "policy": "shared"},
             {**self.answers, "peer": {"role": "user", "tenant": "tenant_b"}},
@@ -124,16 +125,17 @@ class SkillWorkflowTests(unittest.TestCase):
                     "--output", str(profile)
                 ]))
             self.assertEqual(old, profile.read_text())
-            bad = dict(self.answers)
-            bad["policy"] = "unknown"
-            answer.write_text(json.dumps(bad), encoding="utf-8")
             absent = root / "absent.yaml"
-            with redirect_stderr(io.StringIO()):
-                self.assertEqual(1, main([
-                    "propose", "--spec", str(spec), "--answers", str(answer),
-                    "--output", str(absent)
-                ]))
-            self.assertFalse(absent.exists())
+            for change in ({"policy": "unknown"}, {"exceptions": ["admin"]},
+                           {"denial_statuses": [401, 403]},
+                           {"denial_statuses": [200]}):
+                with self.subTest(change=change), redirect_stderr(io.StringIO()):
+                    answer.write_text(json.dumps({**self.answers, **change}), encoding="utf-8")
+                    self.assertEqual(1, main([
+                        "propose", "--spec", str(spec), "--answers", str(answer),
+                        "--output", str(absent)
+                    ]))
+                    self.assertFalse(absent.exists())
 
 
 if __name__ == "__main__":
