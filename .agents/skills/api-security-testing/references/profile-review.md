@@ -1,8 +1,46 @@
 # Proposed Security Profile and readiness
 
-Use `scripts/skill_workflow.py propose` to create a **new** YAML draft. The helper accepts supported `AUTHZ-OBJ-001` (path identifier) and `AUTHZ-OBJ-004` (query identifier) GET candidates with explicit owner-only intent, explicit role labels, matching known tenant labels and documented denial status 403/404. Cross-tenant access requires manual Security Profile review; the candidate report alone does not establish ownership or tenant policy.
+## Local inspection
 
-Run `scripts/security_profile.py validate` and `refine` before explaining any result. The proposer leaves every actor/resource fixture as `missing`, the binding as `proposed`, and target authorization/isolation as `false`. This is intentional, not an error.
+Use only with a permitted local command tool, including when files are
+read-only. For a request for instructions alone, label examples **not run**.
+
+```bash
+python scripts/skill_workflow.py inspect --spec path/to/openapi.yaml
+```
+
+The JSON provides structural candidates and questions for `AUTHZ-OBJ-001` (path identifier) and `AUTHZ-OBJ-004` (query identifier). If none, explain unsupported/unknown instead of fabricating tests.
+
+## Draft and validate
+
+Proceed only with command and write permission and explicit owner-only
+access. Require role labels for both actors, matching known tenant labels
+and documented denial statuses of 403, 404 or both. Stop before writing
+if the set includes any other code. Different accounts can have the same role.
+Summarize the supplied policy before writing. Stop if any decision is
+unknown, contradictory, shared, subject to exceptions or cross-tenant.
+
+1. After the developer answers, save **only labels and explicit answers** in a new JSON or YAML file outside version control (for example `/tmp/api-security-answers.json`). Use exactly:
+   ```json
+   {
+     "operation": {"method": "GET", "path": "/orders/{orderId}"},
+     "policy": "owner_only",
+     "owner": {"role": "user", "tenant": "tenant_a"},
+     "peer": {"role": "user", "tenant": "tenant_a"},
+     "denial_statuses": [403, 404]
+   }
+   ```
+   Replace the example operation, labels and denial codes with the developer's explicit answers.
+2. Use the deterministic proposer. Check that the proposed binding's `allowed_statuses` matches the developer's `denial_statuses` exactly. Report any mismatch even if schema validation passes. The proposer **never** creates approved flags or overwrites an existing profile:
+   ```bash
+   python scripts/skill_workflow.py propose --spec path/to/openapi.yaml --answers /tmp/api-security-answers.json --output /tmp/api-security-draft.yaml
+   python scripts/security_profile.py validate --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
+   python scripts/security_profile.py refine --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
+   python scripts/profile_review.py status --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
+   ```
+   Use the structured `profile_review.py status` output to explain missing authorization, fixture, and rule prerequisites. Proposed edits to an existing profile must be written to a new file with `profile_review.py merge-proposals`; never overwrite a confirmed or verified field. Show the draft policy in plain language, especially unknown/blocked prerequisites. The answers-file path ends at this blocked draft; the localhost demo uses a **separate synthetic profile**, not these answers. Delete temporary answer and draft files once no longer needed. The draft must remain `review_state: proposed`, `fixture_status: missing`, `authorization_confirmed: false`, `isolated_environment: false`.
+
+## Review the result
 
 Present the review summary:
 

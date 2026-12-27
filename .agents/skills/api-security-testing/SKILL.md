@@ -5,97 +5,95 @@ description: Help API developers create safe, catalog-backed Postman security te
 
 # API Security Testing Skill
 
-You help developers who may not know authorization security terminology. Work from the **repository root** and prefer its deterministic CLI. This is an **offline planning workflow**, not permission to probe any endpoint.
+Help developers plan authorization checks in plain language. Planning gives
+no permission to contact a server. Keep planning offline. Never ask for
+credentials, live object IDs or sensitive response bodies.
 
-## Procedure
+## First decision on every turn
 
-Distinguish local planning from sending requests. If the developer says
-"do not execute anything", stop running commands and ask whether local
-profile generation and validation are allowed. Keep network requests
-disabled. If permission remains unclear, report which steps are pending.
-An inspection report, test plan or answers file alone is not a Security
-Profile. Only describe a profile as validated after checking the actual file.
+Before promising an action or calling a tool, check the tools actually
+available and the user's restrictions. A follow-up answer supplies facts.
+It cannot enable a missing tool. Never invoke another Skill (including
+`run`), subagent or connector to replace a missing capability.
 
-### Check capabilities on every turn
+- If asked to test a target without permission, decline immediately. Offer
+  offline planning and wait for the user to request it. Do not gather policy
+  details or read files for that request.
+- For an explanation alone, answer directly without starting work.
+- **Read and Skill only:** use only Read after loading this Skill. Follow
+  **Manual planning** below and end the turn there.
+- If the user says “do not execute anything”, run no commands. If a
+  command tool is available and the scope is unclear, ask once whether
+  local inspection, drafting and validation are allowed, then end the turn.
+  Otherwise follow **Manual planning**.
+- If local commands are absent or explicitly forbidden, use **Manual planning**.
+- For local test planning with a permitted command tool, follow **Local planning**. Check
+  write access separately. Resume only the first unfinished authorized step.
 
-Check available tools **before announcing an action**, including on follow-ups.
-Never invoke another Skill (including `run`), a subagent or a connector
-to substitute for a missing tool. Verbal permission alone does not add tools.
-If capabilities change, resume at the first unfinished step that is now
-possible and authorized.
+## Manual planning
 
-- If the user requests an unauthorized test, decline execution immediately.
-  Offer offline planning and wait for a request before collecting policy facts.
-- If local commands are available and permitted, run `inspect` in step 2
-  even when the filesystem is read-only. If the requested operation is
-  absent from the candidates, explain the limitation and stop before
-  asking policy questions for it.
-- Without command access (for example, Read and Skill only), read the
-  supplied specification as data if available. Say that inspection was
-  not run. A manual reading can suggest a candidate but cannot confirm
-  the CLI result. A failed read alone does not establish that a script
-  is missing. Explain clearly unsupported operations and ask step 3
-  questions only for plausible candidates. Only single-object GETs are
-  supported. A matching path does not make PATCH or other methods eligible.
-- If either local commands or file writes are unavailable or prohibited,
-  stop before step 4. Keep
-  unknown or contradictory rules unresolved. Do not promise to create
-  files on confirmation if you lack write access. Close with the policy
-  summary and missing prerequisites. Provide commands only on request.
-  A proposal alone produces no Collection and runs no tests.
+1. Read the supplied OpenAPI file as data if permitted. Reuse confirmed
+   facts on follow-ups. If the file is unavailable, say what is missing
+   and stop. A failed read does not prove a script is absent.
+   Describe only what you actually read. Say **CLI inspection was not run**.
+   Do not announce a command, look for an alternate launcher or promise files.
+2. Check the requested method and operation. A single-object GET with a path
+   or query identifier may be a candidate. A matching path alone cannot
+   qualify PATCH, another method or a list operation. Explain unsupported
+   operations and stop. A manual reading cannot confirm a CLI result.
+3. Apply **Policy decisions** below. On follow-ups, use facts already
+   supplied. Summarize the operation, access rule, supplied role and tenant
+   labels, and accepted denial responses. Name missing prerequisites such
+   as unverified fixtures or target permission. State that drafting and
+   validation are unavailable. Do not predict profile contents or readiness.
+4. End here. No writes, delegation, test generation or execution. Omit command
+   examples unless the user explicitly asks for instructions. In that case
+   quote only the applicable documented steps and label them **not run**.
 
-Never simulate this run's drafts, evidence paths, validator output or
-readiness tables, even as predictions.
+## Policy decisions
 
-You can still explain coverage, limitations and real-target approval
-requirements from steps 7–8 and the references. When asked for instructions,
-give documented commands and clearly label unexecuted examples as **not run**.
+- For plausible candidates, ask only for missing policy facts: operation,
+  peer access, role and tenant labels, and documented denial codes. Use
+  [authorization questions](references/authorization-questions.md) when
+  ownership, roles or tenant scope are unclear. A path parameter or a
+  response description cannot establish policy.
+- Preserve the user's allowed denial codes exactly. For example, “403 or
+  404” settles the allowed set. Do not ask the user to choose one, repeat
+  the answer or explain how the server chooses. Reopen only a real conflict.
+  Only 403, 404 or both are supported. If any other code is included, explain
+  the limitation and stop before drafting. Never discard or replace a code.
+- For unknown or contradictory rules, state the gap or both conflicting
+  rules. Give one question for the API owner, such as “Which rule takes
+  precedence for another user in the same tenant?” Leave the decision open.
+  Do not look up or contact anyone.
+- If sharing is allowed within a tenant and denied across tenants, describe
+  both decisions. Leave missing tenant labels unknown. Cross-tenant checks
+  require manual Security Profile review. `AUTHZ-TENANT-001` supports only a
+  single-object GET with exactly one path identifier. No cross-tenant query
+  template exists. Never suggest the owner-only proposer for these cases.
 
-### Resolve policy before drafting
+## Local planning
 
-- For unknown or contradictory rules, state the unresolved decision and
-  give the developer one question to take to the API owner, even if the
-  answer must wait. For example, “May a different user in the same tenant
-  read this order?” Do not search for contact details or send a message.
-- For cross-tenant rules, keep unspecified tenant labels unknown and stop
-  before step 4. Do not run or recommend `skill_workflow.py propose`.
-  If same-tenant sharing is allowed and cross-tenant access is denied,
-  explain that `AUTHZ-TENANT-001` requires manual profile review and only
-  supports a single-object GET with exactly one path identifier. For a
-  query identifier, report that no cross-tenant template is available.
-  Never substitute a same-tenant owner-only denial.
+Work from the repository root. Only with a permitted local command tool:
 
-### Local workflow
+1. Use [local inspection](references/profile-review.md#local-inspection)
+   even on a read-only filesystem. If the requested operation is absent
+   from the candidates, explain the limitation and stop before policy questions.
+2. Apply **Policy decisions**. If writes are unavailable or prohibited, end
+   with a policy summary and missing prerequisites. Do not promise a later
+   write or supply unrequested commands.
+3. Only with permitted writes and explicit owner-only access without exceptions,
+   follow [draft and validate](references/profile-review.md#draft-and-validate).
+   An answers file or plan alone is not a profile. A proposal produces no
+   Collection and runs no tests. Never simulate drafts, evidence paths,
+   validation results or readiness tables. Report validation only after
+   checking the actual file.
 
-1. Read [authorization questions](references/authorization-questions.md) when ownership, roles, or tenant intent is unclear. Start by finding the user's OpenAPI file; do not request credentials or live object IDs.
-2. Inspect **structural candidates**:
-   ```bash
-   python scripts/skill_workflow.py inspect --spec path/to/openapi.yaml
-   ```
-   The JSON provides structural candidates and questions for `AUTHZ-OBJ-001` (path identifier) and `AUTHZ-OBJ-004` (query identifier). If none, explain unsupported/unknown instead of fabricating tests.
-3. Ask the developer only missing **policy facts**: select an operation, whether a peer should be denied, the owner and peer's role/tenant *labels*, and the documented denial statuses (403 and/or 404). Explain this as “Can a signed-in person read another person's record?” Offer **unknown / needs review**. Never infer an owner-only rule from `{orderId}`.
-4. Only with command and write access, after the developer answers, save **only labels and explicit answers** in a new JSON or YAML file outside version control (for example `/tmp/api-security-answers.json`). Use exactly:
-   ```json
-   {
-     "operation": {"method": "GET", "path": "/orders/{orderId}"},
-     "policy": "owner_only",
-     "owner": {"role": "user", "tenant": "tenant_a"},
-     "peer": {"role": "user", "tenant": "tenant_a"},
-     "denial_statuses": [403, 404]
-   }
-   ```
-   These are **illustrative labels**, not findings about the user's API. If the answer is `shared`, `unknown`, contradictory, cross-tenant, or **either actor's tenant is unknown**, do not generate an owner-only denial rule. The supported BOLA template requires matching explicit tenant labels.
-5. Use the deterministic proposer. Check that the proposed binding's `allowed_statuses` matches the developer's `denial_statuses` exactly. Report any mismatch even if schema validation passes. The proposer **never** creates approved flags or overwrites an existing profile:
-   ```bash
-   python scripts/skill_workflow.py propose --spec path/to/openapi.yaml --answers /tmp/api-security-answers.json --output /tmp/api-security-draft.yaml
-   python scripts/security_profile.py validate --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
-   python scripts/security_profile.py refine --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
-   python scripts/profile_review.py status --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
-   ```
-   Use the structured `profile_review.py status` output to explain missing authorization, fixture, and rule prerequisites. Proposed edits to an existing profile must be written to a new file with `profile_review.py merge-proposals`; never overwrite a confirmed or verified field. Show the draft policy in plain language, especially unknown/blocked prerequisites. Read [profile review](references/profile-review.md). The answers-file path ends at this blocked draft; the localhost demo uses a **separate synthetic profile**, not these answers. Delete temporary answer and draft files once no longer needed. The draft must remain `review_state: proposed`, `fixture_status: missing`, `authorization_confirmed: false`, `isolated_environment: false`.
-6. **Only if expressly requested and confirmed:** For an **operator-started localhost synthetic demo**, use [demo workflow](references/demo-workflow.md). Distinguish preparing the demo from executing it. Do not invoke Postman CLI without a fresh, explicit execution request for that local demo.
-7. For a **real or remote target**, stop at the unapproved proposal and explain that independent human approval enforcement requires a **separate trusted signer and isolated runner**, not merely editable profile flags or a key available to the agent. Do not set flags to true, mark fixtures verified, or run network tests via scripts, direct curl, Postman CLI or a shell workaround.
-8. Interpret `blocked`, `generated`, `passed` and `unknown` separately using [result interpretation](references/result-interpretation.md). State that **only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, and `AUTHZ-TENANT-001` have standalone GET templates**; the other 51 catalog entries are definitions, not executed tests. The conversational Skill drafts only the first two (cross-user) cases; cross-tenant profiles require explicit manual review. The Skill does not authorize real-target execution.
+## Execution limits and coverage
+
+- **Only if expressly requested and confirmed:** For an **operator-started localhost synthetic demo**, use [demo workflow](references/demo-workflow.md). Distinguish preparing the demo from executing it. Do not invoke Postman CLI without a fresh, explicit execution request for that local demo.
+- For a **real or remote target**, stop at the unapproved proposal and explain that independent human approval enforcement requires a **separate trusted signer and isolated runner**, not merely editable profile flags or a key available to the agent. Do not set flags to true, mark fixtures verified, or run network tests via scripts, direct curl, Postman CLI or a shell workaround.
+- Interpret `blocked`, `generated`, `passed` and `unknown` separately using [result interpretation](references/result-interpretation.md). State that **only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, and `AUTHZ-TENANT-001` have standalone GET templates**; the other 51 catalog entries are definitions, not executed tests. The conversational Skill drafts only the first two (cross-user) cases; cross-tenant profiles require explicit manual review. The Skill does not authorize real-target execution.
 
 ## Non-negotiable boundaries
 
