@@ -57,9 +57,8 @@ python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 
 The JSON lists candidate GET operations, targeted questions and unresolved safety prerequisites. It returns no authorization approval and performs no HTTP requests.
 
-The `propose` command requires an explicit owner-only policy and known,
-matching tenant labels for the owner and the peer. It cannot draft a
-cross-tenant rule. Here is a synthetic example of the answers file:
+For `owner_only`, `propose` requires an explicit owner-only policy and known,
+matching tenant labels for the owner and the peer. Here is a synthetic example of the answers file:
 
 ```json
 {
@@ -100,6 +99,34 @@ python scripts/profile_review.py status \
 
 The draft is schema-valid but **always blocked**: no human approval provenance, no verified owner/non-owner fixtures, and no target execution authorization. The helper refuses to overwrite an existing file, accept a shared/unknown access policy as owner-only, or convert the operator's answer into a confirmed binding.
 
+For both policies, guided drafts require one unambiguous identifier named with ASCII letters, digits or underscores, starting with a letter or underscore. Multiple placeholders and mixed ID locations are excluded. Verify that labels identify actual roles and tenants. Placeholder detection is incomplete.
+
+### Draft a cross-tenant check offline
+
+> Use api-security-testing to plan GET /tenant-orders/{orderId} in examples/openapi/orders-tenant.yaml. Same-tenant members may read. Other tenants must receive 403 or 404. Both roles are user. The owner belongs to tenant_a and the foreign user to tenant_b. Create and validate a local draft only. Send no API requests.
+
+Use `tenant_shared_cross_denied` only when both rules are explicit. Sharing alone, missing labels, exceptions or a query ID block this proposal. The peer must belong to a different tenant. In read-only mode expect only a summary. To try the synthetic example yourself, run the following from the repository root.
+
+```bash
+work=$(mktemp -d)
+spec=examples/openapi/orders-tenant.yaml
+python scripts/skill_workflow.py inspect --spec "$spec"
+cat > "$work/answers.json" <<'JSON'
+{
+  "operation": {"method": "GET", "path": "/tenant-orders/{orderId}"},
+  "policy": "tenant_shared_cross_denied",
+  "owner": {"role": "user", "tenant": "tenant_a"},
+  "peer": {"role": "user", "tenant": "tenant_b"},
+  "denial_statuses": [403, 404]
+}
+JSON
+python scripts/skill_workflow.py propose --spec "$spec" --answers "$work/answers.json" --output "$work/draft.yaml"
+python scripts/security_profile.py validate --spec "$spec" --profile "$work/draft.yaml"
+python scripts/profile_review.py status --spec "$spec" --profile "$work/draft.yaml"
+```
+
+Check for one proposed `AUTHZ-TENANT-001` binding, zero ready and one blocked. Review the foreign denial manually. The same-tenant sharing rule is context only. In inspect format 0.2.0, read `candidates[].test_ids` for each operation instead of the former top-level `test_id`.
+
 ## Local demo only
 
 The Skill can explain and, **after separate user approval**, prepare and execute tests against the synthetic localhost BOLA API. [Getting Started](getting-started.md) describes the sample API and its manual walkthrough. Agent-assisted execution must use `scripts/run_security_tests.py` rather than a direct Postman CLI invocation. The localhost demo has fake credentials and an intentionally vulnerable switch. The Phase 9 runner rejects unready signed profiles, uses an auditable request summary and a single-use nonce store, and supports a signed approval artifact, but an independent signing authority and a network-restricted execution environment are **not provisioned automatically**. The Skill continues to allow only synthetic demo execution. See [Execution and Reporting](../execution-reporting.md) for the requirements. The Skill must **not** run HTTP requests against real APIs or enable profile flags merely to make a test generate.
@@ -110,7 +137,7 @@ Run the Skill in a sandboxed or restricted workspace. Where the agent supports c
 
 ## Current limits
 
-Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read) have generated standalone GET Postman templates; the other 51 catalog cases are declarative definitions. The conversational Skill currently drafts owner-only cross-user cases only; cross-tenant profiles require explicit manual review. The proposal helper is intentionally restricted to structural GET BOLA candidates and does not support tenant-isolation or arbitrary custom authorization policies. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe Phase 9's required independent approval architecture.
+Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read) have generated standalone GET Postman templates; the other 51 catalog cases are declarative definitions. All three support proposed drafts. Cross-tenant profiles require manual review. Custom authorization policies are unsupported. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe Phase 9's required independent approval architecture.
 
 ## Troubleshooting and manual configuration
 

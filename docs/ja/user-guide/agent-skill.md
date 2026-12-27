@@ -34,7 +34,7 @@ python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 
 JSON には GET のテスト候補、確認すべき質問、未解決の安全上の前提条件が含まれます。実行許可の付与や HTTP リクエストは行いません。
 
-`propose` には明示的な所有者限定ポリシーと、所有者・比較対象のユーザーの既知かつ同じテナントラベルが必要です。テナント間のルールはこのコマンドでは下書きにできません。以下は架空の回答ファイルの例です。
+`owner_only` の下書きには明示的な所有者限定ポリシーと、所有者・比較対象のユーザーの既知かつ同じテナントラベルが必要です。以下は架空の回答ファイルの例です。
 
 ```json
 {
@@ -75,6 +75,34 @@ python scripts/profile_review.py status \
 
 下書きはスキーマに適合していても、必ず実行不可です。人間の承認証跡、所有者と比較対象のテストデータの確認、対象への実行許可がありません。既存ファイルの上書き、共有・不明なルールの所有者限定ポリシーへの変換、回答から確認済みバインディングへの変換は拒否されます。
 
+どちらのポリシーでも、識別子を1つに特定できる場合だけ下書きを作成します。名前には半角英数字とアンダースコアが使え、数字からは始められません。パスに複数の変数がある場合や識別子の場所が混在する場合は対象外です。仮のラベルをすべて自動判別することはできないため、ロールとテナントのラベルを人が確認してください。
+
+### テナント間の確認をオフラインで下書きする
+
+> api-security-testing を使って examples/openapi/orders-tenant.yaml の GET /tenant-orders/{orderId} を確認してください。同一テナント内では共有可能で、別テナントからの閲覧は403または404で拒否します。両者のロールは user で、所有者は tenant_a、別テナントの利用者は tenant_b です。ローカルで下書きの作成と検証だけを行い、APIにはリクエストを送らないでください。
+
+両方のルールが明示された場合に限り `tenant_shared_cross_denied` を使います。共有可という情報だけの場合、ラベル不足、例外あり、クエリIDの場合は下書きを作りません。比較対象は別テナントの利用者です。読み取り専用の場合は要約で終了します。次の架空の例はリポジトリ直下で試せます。
+
+```bash
+work=$(mktemp -d)
+spec=examples/openapi/orders-tenant.yaml
+python scripts/skill_workflow.py inspect --spec "$spec"
+cat > "$work/answers.json" <<'JSON'
+{
+  "operation": {"method": "GET", "path": "/tenant-orders/{orderId}"},
+  "policy": "tenant_shared_cross_denied",
+  "owner": {"role": "user", "tenant": "tenant_a"},
+  "peer": {"role": "user", "tenant": "tenant_b"},
+  "denial_statuses": [403, 404]
+}
+JSON
+python scripts/skill_workflow.py propose --spec "$spec" --answers "$work/answers.json" --output "$work/draft.yaml"
+python scripts/security_profile.py validate --spec "$spec" --profile "$work/draft.yaml"
+python scripts/profile_review.py status --spec "$spec" --profile "$work/draft.yaml"
+```
+
+`AUTHZ-TENANT-001` が提案状態で1件、実行可能0件、ブロック1件であることを確認します。別テナントからの拒否ルールは人が確認します。同一テナント内の共有可否は前提情報で、検証対象には含みません。inspect 形式 0.2.0 では従来のトップレベルの `test_id` に代わり、操作ごとの `candidates[].test_ids` を参照してください。
+
 ## ローカルデモのみ実行可能
 
 Skill は[ローカルデモ](getting-started.md)の説明、および**利用者から別途明示的な許可を得た後**のテスト生成・実行を支援します。チュートリアルは手動で試すための手順です。エージェントによる実行には Postman CLI を直接呼び出すのではなく `scripts/run_security_tests.py` を使います。架空の認証情報と意図的に脆弱なモードを持つデモです。Phase 9 の実行スクリプトは、前提条件を満たさない署名済み Profile を拒否し、監査可能なリクエスト概要、使い捨ての nonce の管理、署名付き承認情報を扱います。ただし、独立した署名主体とネットワークを制限した実行環境は自動構築されません。要件は[実行・レポートの詳細（英語）](../../execution-reporting.md)を参照してください。Skill は実 API への HTTP リクエストや、テストを生成するためだけの確認フラグの変更を行ってはいけません。
@@ -85,7 +113,7 @@ Skill は[ローカルデモ](getting-started.md)の説明、および**利用�
 
 ## 対応範囲
 
-`AUTHZ-OBJ-001`（パス識別子による別ユーザー）、`AUTHZ-OBJ-004`（クエリ識別子による別ユーザー）、`AUTHZ-TENANT-001`（テナント間のパスによる読み取り）の3種類のみ、独立した GET 用 Postman テンプレートを生成できます。残り51件は定義のみです。対話による下書きは所有者限定の別ユーザー向けに限られ、テナント間の Profile は手動確認が必要です。任意の認可ポリシーにも対応していません。Skill の指示そのものは人間による承認の強制にはなりません。[Agent Skill の設計と信頼境界（英語）](../../agent-skills-design.md)で独立した承認の設計を説明しています。
+`AUTHZ-OBJ-001`（パス識別子による別ユーザー）、`AUTHZ-OBJ-004`（クエリ識別子による別ユーザー）、`AUTHZ-TENANT-001`（テナント間のパスによる読み取り）の3種類のみ、独立した GET 用 Postman テンプレートを生成できます。残り51件は定義のみです。3種類とも対話で下書きできます。テナント間の Profile は手動確認が必要です。任意の認可ポリシーにも対応していません。Skill の指示そのものは人間による承認の強制にはなりません。[Agent Skill の設計と信頼境界（英語）](../../agent-skills-design.md)で独立した承認の設計を説明しています。
 
 ## トラブルシューティングと手動設定
 

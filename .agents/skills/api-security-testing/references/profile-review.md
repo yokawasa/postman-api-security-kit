@@ -9,16 +9,21 @@ read-only. For a request for instructions alone, label examples **not run**.
 python scripts/skill_workflow.py inspect --spec path/to/openapi.yaml
 ```
 
-The JSON provides structural candidates and questions for `AUTHZ-OBJ-001` (path identifier) and `AUTHZ-OBJ-004` (query identifier). If none, explain unsupported/unknown instead of fabricating tests.
+The JSON provides structural candidates and questions for `AUTHZ-OBJ-001` (path identifier), `AUTHZ-OBJ-004` (query identifier) and `AUTHZ-TENANT-001` (path identifier). If none, explain unsupported/unknown instead of fabricating tests.
 
 ## Draft and validate
 
-Proceed only with command and write permission and explicit owner-only
-access. Require role labels for both actors, matching known tenant labels
-and documented denial statuses of 403, 404 or both. Stop before writing
-if the set includes any other code. Different accounts can have the same role.
-Summarize the supplied policy before writing. Stop if any decision is
-unknown, contradictory, shared, subject to exceptions or cross-tenant.
+Require command and write permission. Summarize the policy first. Use
+only an operation and test ID listed together in `candidates`. Require
+explicit role and tenant labels for both actors and denial codes of 403,
+404 or both. Stop on unknowns, exceptions, other codes or contradictions.
+
+- `owner_only` requires owner-only access and matching known tenant labels.
+- `tenant_shared_cross_denied` requires explicit sharing within the tenant
+  AND denial across tenants, one path ID and distinct known tenants.
+  Use the owner and a foreign user as the two actors. The draft tests
+  only foreign denial with an owner baseline. It needs manual review.
+  Shared access alone is insufficient. Never infer policy from labels.
 
 1. After the developer answers, save **only labels and explicit answers** in a new JSON or YAML file outside version control (for example `/tmp/api-security-answers.json`). Use exactly:
    ```json
@@ -30,7 +35,7 @@ unknown, contradictory, shared, subject to exceptions or cross-tenant.
      "denial_statuses": [403, 404]
    }
    ```
-   Replace the example operation, labels and denial codes with the developer's explicit answers.
+   For cross-tenant denial set `policy` to `tenant_shared_cross_denied` and use the foreign user for `peer`. Replace the example operation, labels and denial codes with the developer's explicit answers.
 2. Use the deterministic proposer. Check that the proposed binding's `allowed_statuses` matches the developer's `denial_statuses` exactly. Report any mismatch even if schema validation passes. The proposer **never** creates approved flags or overwrites an existing profile:
    ```bash
    python scripts/skill_workflow.py propose --spec path/to/openapi.yaml --answers /tmp/api-security-answers.json --output /tmp/api-security-draft.yaml
