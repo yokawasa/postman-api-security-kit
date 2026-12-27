@@ -25,6 +25,14 @@ def regular(root, name):
 
 
 def layout(root):
+    expected = {*FILES, "references"}
+    for directory in (root / SKILL, root / BRIDGE):
+        if directory == root / BRIDGE and directory.is_symlink():
+            continue
+        if directory.resolve(strict=True) != directory or {
+            p.relative_to(directory).as_posix() for p in directory.rglob("*")
+        } != expected:
+            raise ValueError("Unexpected Skill inventory")
     files = {name: regular(root, f"{SKILL}/{name}") for name in FILES}
     header = files["SKILL.md"].splitlines()
     if (not all(data.strip() for data in files.values()) or header[:1] != [b"---"]
@@ -42,12 +50,22 @@ def layout(root):
 def verify(raw, model, workspace):
     import run_phase11_readonly as ro
 
-    init = next(row for row in ro.events(raw)
+    rows = ro.events(raw)
+    init = next(row for row in rows
                 if row.get("type") == "system" and row.get("subtype") == "init")
     if ro.NAME not in init["skills"]:
         return "not listed"
     paths = [SAMPLE, *(f"{SKILL}/{name}" for name in FILES)]
     files = paths + [str(workspace / path) for path in paths]
+    # The shared verifier also maps relative names to the VM workspace.
+    # Here only the local export and literal relative names are valid.
+    for row in rows:
+        if row.get("type") != "assistant":
+            continue
+        for block in row["message"]["content"]:
+            if (block["type"] == "tool_use" and block["name"] == "Read"
+                    and block["input"]["file_path"] not in files):
+                raise ValueError("Read outside local sample")
     record = ro.check_turn(raw, model, init["session_id"], SAMPLE, first=True, files=files)
     if not {SAMPLE, str(workspace / SAMPLE)}.intersection(record["workspace_reads"]):
         return "sample read unverified"
@@ -71,7 +89,7 @@ def probe(model, files):
         (work / SAMPLE).write_bytes(sample)
         cmd = ro.command(model)
         cmd[cmd.index("--plugin-dir") + 1] = str(work / ".agents")
-        cmd.insert(-1, "--no-session-persistence")
+        cmd.insert(cmd.index("--"), "--no-session-persistence")
         result = subprocess.run([*cmd, PROMPT], cwd=work, stdin=subprocess.DEVNULL,
                                 capture_output=True, timeout=180, check=True)
         return verify(result.stdout, model, work)

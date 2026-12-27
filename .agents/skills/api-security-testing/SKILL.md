@@ -62,9 +62,10 @@ On every planning turn, keep two decisions separate.
    supplied. Summarize the operation, access rule, supplied role and tenant
    labels, and accepted denial responses. Include any required manual
    profile review. Do not give a sequence of future actions. When the
-   session lacks commands and the user has no execution permission or
-   verified fixtures, end with a faithful translation of these two lines.
-   Keep both sentences about the draft, including the word "neither".
+   session lacks commands, finish in the user's language, including
+   headings. Preserve both negations about drafting in translation.
+   Adapt each execution condition to the supplied facts. Example when
+   both fixtures and permission are missing:
 
    - **Local draft** — I cannot create or validate a file in this
      read-only session. An unapproved offline draft requires local command

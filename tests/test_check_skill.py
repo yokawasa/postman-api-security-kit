@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_skill as check
-from test_phase11_readonly import MODEL, encode, stream
+from test_phase11_readonly import MODEL, encode, ro, stream
 
 
 class SkillCheckTests(unittest.TestCase):
@@ -29,6 +29,11 @@ class SkillCheckTests(unittest.TestCase):
             shutil.copytree(check.ROOT / check.SKILL, source)
             shutil.copytree(source, bridge)
             self.assertEqual(check.layout(check.ROOT), check.layout(root))
+            stale = bridge / "references/old.md"
+            stale.write_text("obsolete")
+            with self.assertRaises(ValueError):
+                check.layout(root)
+            stale.unlink()
             (bridge / "SKILL.md").write_text("stale")
             with self.assertRaises(ValueError):
                 check.layout(root)
@@ -49,10 +54,20 @@ class SkillCheckTests(unittest.TestCase):
         rows[0]["skills"] = []
         self.assertEqual("not listed", check.verify(encode(rows), MODEL, check.ROOT))
 
+    def test_local_read_evidence(self):
+        rows = stream(True, probe=False)
+        args = rows[3]["message"]["content"][0]["input"]
+        args["file_path"] = str(ro.vm.WORKSPACE / check.SAMPLE)
+        with self.assertRaises(ValueError):
+            check.verify(encode(rows), MODEL, check.ROOT)
+        args["file_path"] = str(check.ROOT / check.SAMPLE)
+        self.assertEqual("verified", check.verify(encode(rows), MODEL, check.ROOT))
+
     def test_probe_scope_and_output(self):
         def client(cmd, **kwargs):
             work = kwargs["cwd"]
             self.assertEqual(str(work / ".agents"), cmd[cmd.index("--plugin-dir")+1])
+            self.assertEqual(["--no-session-persistence", "--", check.PROMPT], cmd[-3:])
             self.assertIn("--restricted", cmd)
             self.assertIn("Read,Skill", cmd)
             self.assertIn("Skill(run)", cmd)
@@ -61,8 +76,9 @@ class SkillCheckTests(unittest.TestCase):
             return check.subprocess.CompletedProcess(cmd, 0, stdout=b"private failure")
 
         output = io.StringIO()
-        with patch("subprocess.run", side_effect=client), redirect_stdout(output):
+        with patch("subprocess.run", side_effect=client) as run, redirect_stdout(output):
             self.assertEqual(2, check.main(["--claude-model", MODEL]))
+        run.assert_called_once()
         self.assertNotIn("private failure", output.getvalue())
 
     def test_changed_sample_blocks_client(self):
