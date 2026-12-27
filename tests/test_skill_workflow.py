@@ -134,7 +134,7 @@ class SkillWorkflowTests(unittest.TestCase):
         for tenant in (None, "tenant_a", "TENANT_A", "tenant_a ", "unknown"):
             with self.subTest(tenant=tenant), self.assertRaises(SkillWorkflowError):
                 propose(self.spec, {**answers, "peer": {"role": "user", "tenant": tenant}}, ROOT)
-        for a, b in (("café", "cafe\u0301"), ("tenant_a", "ｔｅｎａｎｔ_a")):
+        for a, b in (("tenant a", "tenant  a"), ("café", "cafe\u0301"), ("tenant_a", "ｔｅｎａｎｔ_a")):
             with self.subTest(labels=(a, b)), self.assertRaises(SkillWorkflowError):
                 propose(self.spec, {**answers, "owner": {"role": "user", "tenant": a},
                                     "peer": {"role": "user", "tenant": b}}, ROOT)
@@ -154,7 +154,7 @@ class SkillWorkflowTests(unittest.TestCase):
 
     def test_placeholder_labels_cannot_establish_a_tenant_relationship(self):
         for label in ("n/a", "None", "null", "-", "unknown_tenant", "不明", "未定", "a\u200bb",
-                      "a\ufe0f", "a\u034f", "a\u17b4", "a\u17b5", "a\u2800", "a\u3164", "a\u115f", "a\u1160"):
+                      "a\ufe0f", "a\u034f", "a\u17b4", "a\u17b5", "a\U00016fe4", "a\u2800", "a\u3164", "a\u115f", "a\u1160"):
             peer = {"role": "user", "tenant": label}
             with self.subTest(label=label, policy="owner_only"), self.assertRaises(SkillWorkflowError):
                 propose(self.spec, {**self.answers, "owner": peer, "peer": peer}, ROOT)
@@ -192,6 +192,11 @@ class SkillWorkflowTests(unittest.TestCase):
             spec["paths"][path] = item
             with self.subTest(path=path):
                 self.assertFalse(inspect(spec, ROOT)["supported"])
+            for policy, tenant in (("owner_only", "tenant_a"), ("tenant_shared_cross_denied", "tenant_b")):
+                answers = {**self.answers, "operation": {"method": "GET", "path": path}, "policy": policy,
+                           "peer": {"role": "user", "tenant": tenant}}
+                with self.subTest(path=path, policy=policy), self.assertRaises(SkillWorkflowError):
+                    propose(spec, answers, ROOT)
 
     def test_tenant_cli_rejects_invalid_files_and_preserves_draft(self):
         answers = {**self.answers, "policy": "tenant_shared_cross_denied",

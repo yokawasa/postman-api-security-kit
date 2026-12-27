@@ -92,6 +92,7 @@ def inspect(spec: dict, root: Path) -> dict:
         "notice": (
             "Structural candidates are not proven authorization rules. "
             "Never put credentials or live object identifiers in answers. "
+            "Manually check tenant labels for lookalike characters before relying on them. "
             "No API calls are performed."
         ),
     }
@@ -142,7 +143,7 @@ def _actor(answer: object, label: str) -> dict:
             raise SkillWorkflowError(f"{label}.{key} requires a known single-line label (max 64 characters)")
         # Reject invisible fillers and variation selectors, preserving ordinary vowel signs.
         for char in _label_key(value):
-            if (char in "\u034f\u115f\u1160\u17b4\u17b5\u2800" or "\ufe00" <= char <= "\ufe0f"
+            if (char in "\u034f\u115f\u1160\u17b4\u17b5\u2800\U00016fe4" or "\ufe00" <= char <= "\ufe0f"
                     or "\U000e0100" <= char <= "\U000e01ef" or "\u180b" <= char <= "\u180f"):
                 raise SkillWorkflowError("Use labels without invisible fillers or variation selectors")
     return {**answer, "fixture": label, "fixture_status": "missing"}
@@ -169,8 +170,10 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
     resource = "tenant_resource" if tenant_case else "owner_resource"
     owner = _actor(answers["owner"], "owner")
     peer = _actor(answers["peer"], actor)
+    # Exact agreement establishes sameness. Cosmetic differences alone
+    # cannot establish distinct tenants. Never rewrite the supplied labels.
     if tenant_case:
-        if _label_key(owner["tenant"]) == _label_key(peer["tenant"]):
+        if _label_key(owner["tenant"]).split() == _label_key(peer["tenant"]).split():
             raise SkillWorkflowError("Cross-tenant denial requires distinct tenant labels")
     elif owner["tenant"] != peer["tenant"]:
         raise SkillWorkflowError("Owner-only denial requires matching tenant labels")
