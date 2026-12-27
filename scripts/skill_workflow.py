@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline, structured inputs for the Agent Skill's guided BOLA workflow.
 
-Only the supported cross-user read scenario is considered. This helper never
+This helper drafts cross-user and cross-tenant reads only. It never
 grants target authorization, verifies credentials or sends HTTP requests.
 """
 from __future__ import annotations
@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
+import unicodedata
 
 import yaml
 
@@ -21,53 +23,63 @@ class SkillWorkflowError(ValueError):
     """Incomplete, unsupported or conflicting proposed intent."""
 
 
-TEST_ID = "AUTHZ-OBJ-001"
-SUPPORTED_TEST_IDS = ("AUTHZ-OBJ-001", "AUTHZ-OBJ-004")
-FORMAT_VERSION = "0.1.0"
+TENANT_ID = "AUTHZ-TENANT-001"
+TENANT_POLICY = "tenant_shared_cross_denied"
+SUPPORTED_TEST_IDS = ("AUTHZ-OBJ-001", "AUTHZ-OBJ-004", TENANT_ID)
+FORMAT_VERSION = "0.2.0"
+MISSING_LABELS = frozenset({
+    "unknown", "unreviewed", "tbd", "?", "-", "none", "null", "n/a", "unknown_tenant",
+    "unknown_role", "未定", "不明", "未確認", "未設定",
+})
 
 
-def supported_operations(spec: dict, root: Path) -> list[dict]:
+def guided_candidates(spec: dict, root: Path) -> list[dict]:
     index, _ = catalog(root)
-    report = infer(spec, index, root)
-    seen = set()
-    candidates = []
-    for row in report["results"]:
-        if row["test_id"] not in SUPPORTED_TEST_IDS:
+    candidates = {}
+    for row in infer(spec, index, root)["results"]:
+        ident = row["test_id"]
+        if ident not in SUPPORTED_TEST_IDS:
             continue
         for item in row["candidate_operations"]:
-            operation = {"method": item["method"], "path": item["path"]}
-            key = (operation["method"], operation["path"])
-            if key not in seen:
-                candidates.append(operation)
-                seen.add(key)
-    return candidates
-
-
-def candidate_test_ids(spec: dict, root: Path, operation: dict) -> list[str]:
-    index, _ = catalog(root)
-    report = infer(spec, index, root)
-    return [row["test_id"] for row in report["results"]
-            if row["test_id"] in SUPPORTED_TEST_IDS and any(
-                {"method": candidate["method"], "path": candidate["path"]} == operation
-                for candidate in row["candidate_operations"]
-            )]
+            path = item["path"]
+            location = "query" if ident == "AUTHZ-OBJ-004" else "path"
+            evidence = item["identifier_evidence"]
+            if set(evidence) != {location} or len(evidence[location]) != 1:
+                continue
+            name = evidence[location][0]
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                continue
+            plain = path.replace("{" + name + "}", "", 1) if location == "path" else path
+            if (location == "path" and plain == path) or any(c in plain for c in "{}?#"):
+                continue
+            candidates.setdefault((item["method"], path), []).append(ident)
+    return [{"operation": {"method": method, "path": path}, "test_ids": ids}
+            for (method, path), ids in candidates.items()]
 
 
 def inspect(spec: dict, root: Path) -> dict:
-    candidates = supported_operations(spec, root)
+    matches = guided_candidates(spec, root)
+    candidates = [item["operation"] for item in matches]
+    policies = ["owner_only", "shared", "unknown"]
+    policy_prompt = ("Which rule applies? Choose owner_only for exclusive owner access, "
+                     "shared for general sharing or unknown for unresolved policy.")
+    if any(TENANT_ID in item["test_ids"] for item in matches):
+        policies.append(TENANT_POLICY)
+        policy_prompt += (f" Choose {TENANT_POLICY} only for same-tenant sharing with foreign denial "
+                          f"where {TENANT_ID} is listed for the selected operation.")
     return {
         "format_version": FORMAT_VERSION,
-        "test_id": TEST_ID,
+        "candidates": matches,
         "supported_test_ids": list(SUPPORTED_TEST_IDS),
         "supported": bool(candidates),
         "operations": candidates,
         "questions": [
             {"id": "operation", "prompt": "Which resource-reading endpoint should be tested?",
              "choices": candidates},
-            {"id": "policy", "prompt": "Should another signed-in user be denied access to an item they do not own?",
-             "choices": ["owner_only", "shared", "unknown"]},
+            {"id": "policy", "prompt": policy_prompt,
+             "choices": policies},
             {"id": "owner", "prompt": "What is the owner's role and tenant? Use labels only, not tokens or IDs."},
-            {"id": "peer", "prompt": "What is the other user's role and tenant? Use labels only."},
+            {"id": "peer", "prompt": "Supply role and tenant labels for the peer (foreign user for cross-tenant denial)."},
             {"id": "denial_statuses", "prompt": "Which denied statuses are documented for this endpoint?",
              "choices": [403, 404]},
         ],
@@ -80,13 +92,36 @@ def inspect(spec: dict, root: Path) -> dict:
         "notice": (
             "Structural candidates are not proven authorization rules. "
             "Never put credentials or live object identifiers in answers. "
+            "Manually check tenant labels for lookalike characters before relying on them. "
             "No API calls are performed."
         ),
     }
 
 
+class AnswerLoader(yaml.SafeLoader):
+    """Reject conflicting answers instead of silently keeping the last one."""
+
+    def construct_mapping(self, node, deep=False):
+        if isinstance(node, yaml.MappingNode) and any(
+            key.tag == "tag:yaml.org,2002:merge" for key, _ in node.value
+        ):
+            raise SkillWorkflowError("YAML merge keys are unsupported. Write each answer explicitly.")
+        result = super().construct_mapping(node, deep)
+        if len(result) != len(node.value):
+            raise SkillWorkflowError("Duplicate answer key")
+        return result
+
+
 def read_answers(path: Path) -> dict:
-    data = parse_yaml(path)
+    try:
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=AnswerLoader)
+    except SkillWorkflowError:
+        raise
+    except (yaml.YAMLError, RecursionError, ValueError, KeyError, IndexError,
+            AttributeError, TypeError, OverflowError) as exc:
+        raise SkillWorkflowError("Invalid answers file") from exc
+    if not isinstance(data, dict):
+        raise SkillWorkflowError("Answers must be a mapping")
     permitted = {"operation", "policy", "owner", "peer", "denial_statuses"}
     extra = set(data) - permitted
     if extra:
@@ -94,21 +129,24 @@ def read_answers(path: Path) -> dict:
     return data
 
 
+def _label_key(value: str) -> str:
+    return unicodedata.normalize("NFKC", value).casefold()
+
+
 def _actor(answer: object, label: str) -> dict:
     if not isinstance(answer, dict) or set(answer) != {"role", "tenant"}:
-        raise SkillWorkflowError(f"{label} requires role and tenant labels (strings or null)")
-    role = answer["role"]
-    tenant = answer["tenant"]
-    if not isinstance(role, str) or not role.strip() or len(role) > 64:
-        raise SkillWorkflowError(f"{label}.role must be a non-empty label (max 64 characters)")
-    if tenant is not None and (
-        not isinstance(tenant, str) or not tenant.strip() or len(tenant) > 64
-    ):
-        raise SkillWorkflowError(f"{label}.tenant must be null or a non-empty label")
-    # Guard against accidentally sending a credential instead of a role/tenant.
-    if any(any(c in value for c in "\r\n\t") for value in (role, tenant or "")):
-        raise SkillWorkflowError(f"{label} labels must be single-line")
-    return {"role": role, "tenant": tenant, "fixture": label, "fixture_status": "missing"}
+        raise SkillWorkflowError(f"{label} requires role and tenant labels")
+    for key, value in answer.items():
+        if (not isinstance(value, str) or not value or len(value) > 64
+                or value != value.strip() or not value.isprintable()
+                or _label_key(value) in MISSING_LABELS):
+            raise SkillWorkflowError(f"{label}.{key} requires a known single-line label (max 64 characters)")
+        # Reject invisible fillers and variation selectors, preserving ordinary vowel signs.
+        for char in _label_key(value):
+            if (char in "\u034f\u115f\u1160\u17b4\u17b5\u2800\U00016fe4" or "\ufe00" <= char <= "\ufe0f"
+                    or "\U000e0100" <= char <= "\U000e01ef" or "\u180b" <= char <= "\u180f"):
+                raise SkillWorkflowError("Use labels without invisible fillers or variation selectors")
+    return {**answer, "fixture": label, "fixture_status": "missing"}
 
 
 def propose(spec: dict, answers: dict, root: Path) -> dict:
@@ -118,30 +156,27 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
         raise SkillWorkflowError("Missing answers: " + ", ".join(missing))
     if set(answers) != required:
         raise SkillWorkflowError("Unexpected answer keys")
-    candidates = supported_operations(spec, root)
+    policy = answers["policy"]
+    if policy not in ("owner_only", TENANT_POLICY):
+        raise SkillWorkflowError("Require owner_only or explicit sharing within and denial across tenants")
+    tenant_case = policy == TENANT_POLICY
     op = answers["operation"]
-    if not isinstance(op, dict) or set(op) != {"method", "path"} or op not in candidates:
-        raise SkillWorkflowError("Selected operation is not an OpenAPI BOLA candidate")
-    matches = candidate_test_ids(spec, root, op)
-    if len(matches) != 1:
-        raise SkillWorkflowError("Operation is ambiguous across supported BOLA scenarios; review identifier location")
-    test_id = matches[0]
-    if answers["policy"] != "owner_only":
-        raise SkillWorkflowError(
-            "This cross-user denial test requires explicit owner_only intent; "
-            "shared or unknown policies must remain blocked"
-        )
+    eligible = [ident for item in guided_candidates(spec, root) if item["operation"] == op
+                for ident in item["test_ids"] if (ident == TENANT_ID) == tenant_case]
+    if len(eligible) != 1:
+        raise SkillWorkflowError("No unambiguous supported operation for this policy and identifier")
+    test_id = eligible[0]
+    actor = "foreign_tenant_user" if tenant_case else "non_owner"
+    resource = "tenant_resource" if tenant_case else "owner_resource"
     owner = _actor(answers["owner"], "owner")
-    peer = _actor(answers["peer"], "non_owner")
-    # An unknown tenant on either side cannot establish a same-tenant case.
-    # Both unknown is also insufficient: do not silently assume sameness.
-    if owner["tenant"] is None or peer["tenant"] is None or (
-        owner["tenant"] != peer["tenant"]
-    ):
-        raise SkillWorkflowError(
-            "The same known tenant must be explicitly supplied for both actors; "
-            "unknown or cross-tenant relationships require separate review"
-        )
+    peer = _actor(answers["peer"], actor)
+    # Exact agreement establishes sameness. Cosmetic differences alone
+    # cannot establish distinct tenants. Never rewrite the supplied labels.
+    if tenant_case:
+        if _label_key(owner["tenant"]).split() == _label_key(peer["tenant"]).split():
+            raise SkillWorkflowError("Cross-tenant denial requires distinct tenant labels")
+    elif owner["tenant"] != peer["tenant"]:
+        raise SkillWorkflowError("Owner-only denial requires matching tenant labels")
     statuses = answers["denial_statuses"]
     if not isinstance(statuses, list) or not statuses or any(
         type(x) is not int or x not in (403, 404) for x in statuses
@@ -156,27 +191,28 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
             "isolated_environment": False,
             "notes": "Agent-proposed only; human authorization and fixture review NOT verified."
         },
-        "actors": {"owner": owner, "non_owner": peer},
+        "actors": {"owner": owner, actor: peer},
         "resources": {
-            "owner_resource": {
+            resource: {
                 "owner_actor": "owner",
                 "tenant": owner["tenant"],
-                "fixture": "owner_resource",
+                "fixture": resource,
                 "fixture_status": "missing",
                 "protected_properties": [],
             },
         },
         "authorization": [
-            {"actor": "non_owner", "resource": "owner_resource",
+            {"actor": actor, "resource": resource,
              "operation": op["method"] + " " + op["path"], "decision": "deny"}
         ],
         "workflows": {},
         "bindings": [{
             "test_id": test_id, "operation": op,
-            "actor": "non_owner", "resources": ["owner_resource"],
+            "actor": actor, "resources": [resource],
             "decision": "deny", "review_state": "proposed",
             "allowed_statuses": list(statuses),
-            "reason": "Draft from supplied owner-only policy; human review is still required.",
+            "reason": ("Shared within tenant, denied across tenants. Human review required."
+                       if tenant_case else "Draft from supplied owner-only policy; human review is still required."),
         }],
     }
     problems = validate_profile(profile, spec, root)

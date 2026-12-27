@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from plan_applicability import parse_yaml
 from security_profile import refine, validate_profile
-from skill_workflow import inspect, propose, SkillWorkflowError, main
+from skill_workflow import inspect, propose, read_answers, SkillWorkflowError, main
 
 
 class SkillWorkflowTests(unittest.TestCase):
@@ -104,6 +104,123 @@ class SkillWorkflowTests(unittest.TestCase):
         self.assertEqual("proposed", proposed["bindings"][0]["review_state"])
         self.assertFalse(proposed["target"]["authorization_confirmed"])
 
+    def test_tenant_draft_requires_review_and_preserves_scope(self):
+        spec = parse_yaml(ROOT / "examples/openapi/orders-tenant.yaml")
+        op = {"method": "GET", "path": "/tenant-orders/{orderId}"}
+        self.assertEqual([{"operation": op, "test_ids": ["AUTHZ-OBJ-001", "AUTHZ-TENANT-001"]}],
+                         inspect(spec, ROOT)["candidates"])
+        answers = {**self.answers, "operation": op, "policy": "tenant_shared_cross_denied",
+                   "peer": {"role": "user", "tenant": "tenant_b"}, "denial_statuses": [404, 403]}
+        profile = propose(spec, answers, ROOT)
+        self.assertEqual([], validate_profile(profile, spec, ROOT))
+        binding, = profile["bindings"]
+        self.assertEqual("AUTHZ-TENANT-001", binding["test_id"])
+        self.assertEqual("foreign_tenant_user", binding["actor"])
+        self.assertEqual(["tenant_resource"], binding["resources"])
+        self.assertEqual("tenant_a", profile["resources"]["tenant_resource"]["tenant"])
+        self.assertEqual("tenant_b", profile["actors"][binding["actor"]]["tenant"])
+        self.assertEqual([404, 403], binding["allowed_statuses"])
+        self.assertEqual("proposed", binding["review_state"])
+        self.assertFalse(profile["target"]["authorization_confirmed"])
+        self.assertFalse(profile["target"]["isolated_environment"])
+        for group in ("actors", "resources"):
+            self.assertTrue(all(v["fixture_status"] == "missing" for v in profile[group].values()))
+        row = next(r for r in refine(spec, profile, ROOT)["results"] if r["test_id"] == binding["test_id"])
+        self.assertEqual("blocked", row["profile_assessments"][0]["status"])
+
+    def test_tenant_policy_rejects_ambiguous_or_unsupported_inputs(self):
+        answers = {**self.answers, "policy": "tenant_shared_cross_denied",
+                   "peer": {"role": "user", "tenant": "tenant_b"}}
+        for tenant in (None, "tenant_a", "TENANT_A", "tenant_a ", "unknown"):
+            with self.subTest(tenant=tenant), self.assertRaises(SkillWorkflowError):
+                propose(self.spec, {**answers, "peer": {"role": "user", "tenant": tenant}}, ROOT)
+        for a, b in (("tenant a", "tenant  a"), ("café", "cafe\u0301"), ("tenant_a", "ｔｅｎａｎｔ_a")):
+            with self.subTest(labels=(a, b)), self.assertRaises(SkillWorkflowError):
+                propose(self.spec, {**answers, "owner": {"role": "user", "tenant": a},
+                                    "peer": {"role": "user", "tenant": b}}, ROOT)
+        for change in ({"policy": "shared"}, {"policy": "unknown"}, {"exceptions": ["admin"]},
+                       {"denial_statuses": [403, 401]}, {"owner": {"tenant": "tenant_a"}}):
+            with self.subTest(change=change), self.assertRaises(SkillWorkflowError):
+                propose(self.spec, {**answers, **change}, ROOT)
+        query = parse_yaml(ROOT / "examples/openapi/orders-query.yaml")
+        self.assertEqual(["AUTHZ-OBJ-004"], inspect(query, ROOT)["candidates"][0]["test_ids"])
+        with self.assertRaises(SkillWorkflowError):
+            propose(query, {**answers, "operation": {"method": "GET", "path": "/orders/by-id"}}, ROOT)
+        mixed = deepcopy(self.spec)
+        mixed["paths"]["/orders/{orderId}"]["parameters"].append({"name": "otherId", "in": "query"})
+        self.assertFalse(inspect(mixed, ROOT)["supported"])
+        with self.assertRaises(SkillWorkflowError):
+            propose(mixed, answers, ROOT)
+
+    def test_placeholder_labels_cannot_establish_a_tenant_relationship(self):
+        for label in ("n/a", "None", "null", "-", "unknown_tenant", "不明", "未定", "a\u200bb",
+                      "a\ufe0f", "a\u034f", "a\u17b4", "a\u17b5", "a\U00016fe4", "a\u2800", "a\u3164", "a\u115f", "a\u1160"):
+            peer = {"role": "user", "tenant": label}
+            with self.subTest(label=label, policy="owner_only"), self.assertRaises(SkillWorkflowError):
+                propose(self.spec, {**self.answers, "owner": peer, "peer": peer}, ROOT)
+            with self.subTest(label=label, policy="tenant"), self.assertRaises(SkillWorkflowError):
+                propose(self.spec, {**self.answers, "policy": "tenant_shared_cross_denied", "peer": peer}, ROOT)
+
+    def test_invisible_role_is_rejected_for_both_policies(self):
+        for policy, tenant in (("owner_only", "tenant_a"), ("tenant_shared_cross_denied", "tenant_b")):
+            peer = {"role": "\u3164", "tenant": tenant}
+            with self.subTest(policy=policy), self.assertRaises(SkillWorkflowError):
+                propose(self.spec, {**self.answers, "policy": policy, "peer": peer}, ROOT)
+
+    def test_answer_merges_and_duplicate_keys_have_distinct_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            answer = Path(tmp) / "answers.yaml"
+            answer.write_text("owner: &owner {role: user, tenant: tenant_a}\n"
+                              "peer: {<<: *owner, tenant: tenant_b}\n")
+            with self.assertRaisesRegex(SkillWorkflowError, "YAML merge keys"):
+                read_answers(answer)
+            answer.write_text("policy: shared\npolicy: owner_only\n")
+            with self.assertRaisesRegex(SkillWorkflowError, "Duplicate answer key"):
+                read_answers(answer)
+
+    def test_tenant_label_preserves_vowel_signs(self):
+        answers = {**self.answers, "policy": "tenant_shared_cross_denied",
+                   "peer": {"role": "user", "tenant": "दिल्ली"}}
+        draft = propose(self.spec, answers, ROOT)
+        self.assertEqual("दिल्ली", draft["actors"]["foreign_tenant_user"]["tenant"])
+
+    def test_unsupported_identifier_shapes_are_excluded_for_both_policies(self):
+        for path, name in (("/v{version}/orders/{orderId}", "orderId"), ("/orders/{order-id}", "order-id")):
+            spec = deepcopy(self.spec)
+            item = spec["paths"].pop("/orders/{orderId}")
+            item["parameters"][0]["name"] = name
+            spec["paths"][path] = item
+            with self.subTest(path=path):
+                self.assertFalse(inspect(spec, ROOT)["supported"])
+            for policy, tenant in (("owner_only", "tenant_a"), ("tenant_shared_cross_denied", "tenant_b")):
+                answers = {**self.answers, "operation": {"method": "GET", "path": path}, "policy": policy,
+                           "peer": {"role": "user", "tenant": tenant}}
+                with self.subTest(path=path, policy=policy), self.assertRaises(SkillWorkflowError):
+                    propose(spec, answers, ROOT)
+
+    def test_tenant_cli_rejects_invalid_files_and_preserves_draft(self):
+        answers = {**self.answers, "policy": "tenant_shared_cross_denied",
+                   "peer": {"role": "user", "tenant": "tenant_b"}}
+        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()):
+            answer = Path(tmp) / "answers.yaml"
+            draft = Path(tmp) / "draft.yaml"
+            args = ["propose", "--spec", str(ROOT / "examples/openapi/orders.yaml"),
+                    "--answers", str(answer), "--output", str(draft)]
+            valid = yaml.safe_dump(answers)
+            duplicate = valid.replace("tenant: tenant_b", "tenant: tenant_a\n  tenant: tenant_b")
+            for raw in (duplicate.encode(), b"policy: !!timestamp abc", b"policy: !!bool maybe",
+                        b"policy: 1:" + b"0:" * 185 + b"0.0", b"[", b"[]", b"\xff", b"[" * 1500 + b"]" * 1500):
+                answer.write_bytes(raw)
+                self.assertEqual(1, main(args))
+                self.assertFalse(draft.exists())
+            answer.write_text(valid)
+            self.assertEqual(0, main(args))
+            self.assertEqual("AUTHZ-TENANT-001", parse_yaml(draft)["bindings"][0]["test_id"])
+            before = draft.read_bytes()
+            answer.write_text(yaml.safe_dump(self.answers))
+            self.assertEqual(1, main(args))
+            self.assertEqual(before, draft.read_bytes())
+
     def test_cli_no_overwrite_or_output_when_invalid(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -126,6 +243,11 @@ class SkillWorkflowTests(unittest.TestCase):
                 ]))
             self.assertEqual(old, profile.read_text())
             absent = root / "absent.yaml"
+            answer.write_text("policy: shared\n" + yaml.safe_dump(self.answers))
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(1, main(["propose", "--spec", str(spec), "--answers", str(answer),
+                                          "--output", str(absent)]))
+            self.assertFalse(absent.exists())
             for change in ({"policy": "unknown"}, {"exceptions": ["admin"]},
                            {"denial_statuses": [401, 403]},
                            {"denial_statuses": [200]}):

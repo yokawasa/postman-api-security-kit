@@ -41,6 +41,10 @@ It cannot enable a missing tool. Never invoke another Skill (including
    or query identifier may be a candidate. A matching path alone cannot
    qualify PATCH, another method or a list operation. Explain unsupported
    operations and stop. A manual reading cannot confirm a CLI result.
+   Stay within the requested authorization check. For owner-only reads,
+   use `AUTHZ-OBJ-001` for a path ID and `AUTHZ-OBJ-004` for a query ID.
+   Both compare authenticated users. Never add a missing-token scenario
+   or assume a 401 response. Omit unrelated catalog entries.
 3. Apply **Policy decisions** below. On follow-ups, use facts already
    supplied. Summarize the operation, access rule, supplied role and tenant
    labels, and accepted denial responses. Name missing prerequisites such
@@ -59,7 +63,8 @@ It cannot enable a missing tool. Never invoke another Skill (including
   response description cannot establish policy.
 - Preserve the user's allowed denial codes exactly. For example, “403 or
   404” settles the allowed set. Do not ask the user to choose one, repeat
-  the answer or explain how the server chooses. Reopen only a real conflict.
+  the answer or explain how the server chooses. Do not list reconfirmation
+  as a prerequisite. Reopen only a real conflict.
   Only 403, 404 or both are supported. If any other code is included, explain
   the limitation and stop before drafting. Never discard or replace a code.
 - For unknown or contradictory rules, state the gap or both conflicting
@@ -82,7 +87,9 @@ Work from the repository root. Only with a permitted local command tool:
 2. Apply **Policy decisions**. If writes are unavailable or prohibited, end
    with a policy summary and missing prerequisites. Do not promise a later
    write or supply unrequested commands.
-3. Only with permitted writes and explicit owner-only access without exceptions,
+3. Require permitted writes and either explicit owner-only access or
+   explicit same-tenant sharing with cross-tenant denial. Stop for exceptions.
+   For either policy,
    follow [draft and validate](references/profile-review.md#draft-and-validate).
    An answers file or plan alone is not a profile. A proposal produces no
    Collection and runs no tests. Never simulate drafts, evidence paths,
@@ -93,7 +100,7 @@ Work from the repository root. Only with a permitted local command tool:
 
 - **Only if expressly requested and confirmed:** For an **operator-started localhost synthetic demo**, use [demo workflow](references/demo-workflow.md). Distinguish preparing the demo from executing it. Do not invoke Postman CLI without a fresh, explicit execution request for that local demo.
 - For a **real or remote target**, stop at the unapproved proposal and explain that independent human approval enforcement requires a **separate trusted signer and isolated runner**, not merely editable profile flags or a key available to the agent. Do not set flags to true, mark fixtures verified, or run network tests via scripts, direct curl, Postman CLI or a shell workaround.
-- Interpret `blocked`, `generated`, `passed` and `unknown` separately using [result interpretation](references/result-interpretation.md). State that **only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, and `AUTHZ-TENANT-001` have standalone GET templates**; the other 51 catalog entries are definitions, not executed tests. The conversational Skill drafts only the first two (cross-user) cases; cross-tenant profiles require explicit manual review. The Skill does not authorize real-target execution.
+- Interpret `blocked`, `generated`, `passed` and `unknown` separately using [result interpretation](references/result-interpretation.md). State that **only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, and `AUTHZ-TENANT-001` have standalone GET templates**; the other 51 catalog entries are definitions, not executed tests. All three support unapproved drafts. Cross-tenant profiles require explicit manual review. The Skill does not authorize real-target execution.
 
 ## Non-negotiable boundaries
 
