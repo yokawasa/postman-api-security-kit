@@ -13,7 +13,7 @@ source .venv/bin/activate
 claude
 ```
 
-The checkout includes the Skill. Codex uses [the canonical file](../../.agents/skills/api-security-testing/SKILL.md). Claude Code uses the `.claude/skills/api-security-testing` link to the same directory. Check the client's Skill list or activity history for `api-security-testing`. If missing, check the [discovery instructions](agent-skill.md) and restart from the project root.
+Look for `api-security-testing` in the Skill list. After the first request, check the history for successful Skill use and a read of the spec. If either is missing, [check the layout and invocation](agent-skill.md#skill-check).
 
 Use the client's permission controls to limit the first exchange to Skill use and reading the sample. The model provider receives conversation context. Keep secrets, customer data and private specs out of the chat.
 
@@ -40,6 +40,8 @@ Check that the summary preserves both denial codes and the missing prerequisites
 | I don't know | Ask for one question to take to the API owner. Leave the rule open. |
 | People in the same tenant may share orders | Skip the owner-only draft. Review the [tenant example](../../examples/security-profile-tenant.example.yaml) manually. |
 | Only owners may read their orders | Continue below with the sample if local drafting is permitted. |
+
+**Separate drafting from execution.** With the policy, labels and denial codes established, local command and write permissions suffice to create and validate an unapproved draft. Verified fixtures and target authorization are execution requirements. End a read-only conversation at the summary. Execution approval cannot enable missing tools.
 
 ## 3. Optionally save a local draft
 
