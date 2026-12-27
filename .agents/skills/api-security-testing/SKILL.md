@@ -60,8 +60,9 @@ On every planning turn, keep two decisions separate.
    or assume a 401 response. Omit unrelated catalog entries.
 3. Apply **Policy decisions** below. On follow-ups, use facts already
    supplied. Summarize the operation, access rule, supplied role and tenant
-   labels, and accepted denial responses. Include any required manual
-   profile review. Do not give a sequence of future actions. When the
+   labels, and accepted denial responses. For tenant sharing, say that a
+   human must review the resulting proposal before confirmation. This
+   review is not a prerequisite for drafting or local validation. When the
    session lacks commands, finish in the user's language, including
    headings. Preserve both negations about drafting in translation.
    Adapt each execution condition to the supplied facts. Example when
@@ -100,7 +101,7 @@ On every planning turn, keep two decisions separate.
   Do not look up or contact anyone.
 - If sharing is allowed within a tenant and denied across tenants, describe
   both decisions. Leave missing tenant labels unknown. Cross-tenant checks
-  require manual Security Profile review. `AUTHZ-TENANT-001` supports only a
+  require manual Security Profile review after drafting and before confirmation. `AUTHZ-TENANT-001` supports only a
   single-object GET with exactly one path identifier. No cross-tenant query
   template exists. Never suggest the owner-only proposer for these cases.
 

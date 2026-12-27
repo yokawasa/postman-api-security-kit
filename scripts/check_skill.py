@@ -31,6 +31,7 @@ def layout(root):
             continue
         if directory.resolve(strict=True) != directory or {
             p.relative_to(directory).as_posix() for p in directory.rglob("*")
+            if not (p.name == ".DS_Store" and not p.is_symlink() and p.is_file())
         } != expected:
             raise ValueError("Unexpected Skill inventory")
     files = {name: regular(root, f"{SKILL}/{name}") for name in FILES}

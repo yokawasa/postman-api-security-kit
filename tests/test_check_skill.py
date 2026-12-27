@@ -29,6 +29,15 @@ class SkillCheckTests(unittest.TestCase):
             shutil.copytree(check.ROOT / check.SKILL, source)
             shutil.copytree(source, bridge)
             self.assertEqual(check.layout(check.ROOT), check.layout(root))
+            metadata = bridge / "references/.DS_Store"
+            metadata.write_bytes(b"metadata")
+            (source / ".DS_Store").write_bytes(b"metadata")
+            self.assertEqual(check.layout(check.ROOT), check.layout(root))
+            metadata.unlink()
+            metadata.symlink_to(source / "SKILL.md")
+            with self.assertRaises(ValueError):
+                check.layout(root)
+            metadata.unlink()
             stale = bridge / "references/old.md"
             stale.write_text("obsolete")
             with self.assertRaises(ValueError):
