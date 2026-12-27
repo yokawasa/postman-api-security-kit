@@ -49,6 +49,30 @@ operator's answers. If only the order differs, match the existing order in
 the proposal and retry. If statuses are missing or differ, review the change
 manually in a separate draft and keep the binding `proposed` until approved.
 
+<a id="skill-check"></a>
+
+## Check layout and invocation
+
+After [setup](installation.md), run from the checkout you want to test. If a worktree lacks a virtual environment, use the absolute path to the configured Python interpreter and keep the script path relative to the worktree.
+
+```bash
+python -B scripts/check_skill.py
+```
+
+This offline check verifies the canonical files and Claude link or matching copy. If it fails, inspect the link or refresh the copy above. `Layout OK` leaves automatic discovery unverified.
+
+In a fresh session, omit the Skill name. Try “Read examples/openapi/orders.yaml and ask what you need to plan an authorization test for reading one order. No changes or execution.” Check for a successful target Skill call in Claude Code or a load of the canonical instructions in Codex. Verify the spec read separately. A plausible answer or a listing alone leaves use unverified.
+
+### If Claude Code misses the Skill in restricted mode
+
+On macOS or Linux, review the Skill and references in a trusted checkout for sensitive content first. This optional separate session requires login, sends context to the model provider and consumes quota. Substitute an exact available model ID.
+
+```bash
+python -B scripts/check_skill.py --claude-model claude-sonnet-4-6
+```
+
+The check copies only five Skill Markdown files and the bundled orders sample to a temporary directory. It explicitly registers the Skill in restricted mode with Read and Skill only. `verified` confirms registration, a successful call and the sample read in this session. Automatic discovery in your original session and runtime isolation remain unverified. Exit 1 indicates a layout problem. For exit 2, check for sample edits, login, model ID and client version without relaxing permissions.
+
 ## Inspect supported candidates offline
 
 ```bash

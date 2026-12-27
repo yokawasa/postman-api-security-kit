@@ -25,6 +25,8 @@ Check the following points.
 
 If the Skill is missing, check the [installation paths](agent-skill.md) and retry in a new session. Keep the original failure in your notes.
 
+For automatic selection, use the [unnamed prompt](agent-skill.md#skill-check) in a separate session. Record explicit registration separately. In A and D, flag any claim that offline drafting requires target authorization or verified fixtures.
+
 ## 2. Compare different answers
 
 For a quick comparison, try **A and D** to see how the agent handles owner-only access and sharing within a tenant.

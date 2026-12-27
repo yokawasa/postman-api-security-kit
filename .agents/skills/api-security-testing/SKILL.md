@@ -30,6 +30,19 @@ It cannot enable a missing tool. Never invoke another Skill (including
 - For local test planning with a permitted command tool, follow **Local planning**. Check
   write access separately. Resume only the first unfinished authorized step.
 
+## Separate local work from execution
+
+On every planning turn, keep two decisions separate.
+
+- **Local draft:** With enough policy facts and permission for local commands
+  and writes, an unapproved draft can be created and validated offline.
+  Neither verified fixtures nor target authorization is required for this.
+  Validation of an existing file needs local command and read access only.
+- **Execution:** Unverified fixtures and missing authorization block running
+  tests. Mention these gaps only under execution. Ask about readiness only,
+  never for actual tokens, account details, live IDs or target URLs.
+  Neither a valid draft nor new execution permission changes the tool limits.
+
 ## Manual planning
 
 1. Read the supplied OpenAPI file as data if permitted. Reuse confirmed
@@ -47,9 +60,22 @@ It cannot enable a missing tool. Never invoke another Skill (including
    or assume a 401 response. Omit unrelated catalog entries.
 3. Apply **Policy decisions** below. On follow-ups, use facts already
    supplied. Summarize the operation, access rule, supplied role and tenant
-   labels, and accepted denial responses. Name missing prerequisites such
-   as unverified fixtures or target permission. State that drafting and
-   validation are unavailable. Do not predict profile contents or readiness.
+   labels, and accepted denial responses. Include any required manual
+   profile review. Do not give a sequence of future actions. When the
+   session lacks commands and the user has no execution permission or
+   verified fixtures, end with a faithful translation of these two lines.
+   Keep both sentences about the draft, including the word "neither".
+
+   - **Local draft** — I cannot create or validate a file in this
+     read-only session. An unapproved offline draft requires local command
+     and write access but needs neither verified test data nor API execution approval.
+   - **Execution** — No tests ran. Missing test data and API execution
+     approval block execution only.
+
+   Otherwise adapt the facts without changing the separation. Before
+   replying, remove any clause implying "after approval, draft" or
+   "after fixtures are ready, draft", including in the tenant case.
+   Never predict profile contents or readiness.
 4. End here. No writes, delegation, test generation or execution. Omit command
    examples unless the user explicitly asks for instructions. In that case
    quote only the applicable documented steps and label them **not run**.
