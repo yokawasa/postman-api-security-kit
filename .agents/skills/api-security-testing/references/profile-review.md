@@ -25,7 +25,9 @@ python scripts/skill_workflow.py readiness --spec path/to/openapi.yaml --profile
   `candidates` to scope the conversation to the selected operation. Never
   assume two IDs for one operation mean both access policies apply.
 - A null profile leaves review and fixture counts unknown. With a profile,
-  `unbound_candidate_indices` refers to zero-based positions in `candidates`.
+  `unbound_candidate_indices` and `excluded_only_candidate_indices` refer
+  to zero-based positions in `candidates`. Preserve deliberate exclusions.
+  Check scope before proposing any alternative policy.
   Binding indices refer to the original profile. Summarize pending reviews
   separately from execution prerequisites. Profile counts cover all bindings.
 - For example, if an owner-only 404 rule is already established, preserve

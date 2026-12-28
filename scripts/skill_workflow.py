@@ -259,11 +259,15 @@ def readiness(spec, root, profile=None):
     rows = []
     positions = {(b["test_id"], b["operation"]["method"], b["operation"]["path"]): i
                  for i, b in enumerate(profile["bindings"])}
-    unmatched = []
+    unmatched, excluded = [], []
     for i, item in enumerate(candidates):
         op = item["operation"]
-        if not any((name, op["method"], op["path"]) in positions for name in item["test_ids"]):
+        indices = [positions.get((name, op["method"], op["path"])) for name in item["test_ids"]]
+        bindings = [profile["bindings"][j] for j in indices if j is not None]
+        if not bindings:
             unmatched.append(i)
+        elif all(b["review_state"] == "not_applicable" for b in bindings):
+            excluded.append(i)
     for row in plan["results"]:
         for assessment in row["profile_assessments"]:
             op = assessment["operation"]
@@ -281,6 +285,7 @@ def readiness(spec, root, profile=None):
     report["profile"] = {
         "counts": counts,
         "unbound_candidate_indices": unmatched,
+        "excluded_only_candidate_indices": excluded,
         "missing": sorted(pending),
         "review_required": sum("binding_review" in b["missing"] for b in rows),
         "unverified_fixtures": len(fixtures),
@@ -290,6 +295,8 @@ def readiness(spec, root, profile=None):
         steps.append("Clarify the access rule for listed operations without a matching binding.")
     elif not rows:
         steps.append("No bindings. Review the intended operations and access rules.")
+    if excluded:
+        steps.append("Check the intended scope for operations with only excluded bindings.")
     if pending & {"binding_review", "confirmed_workflow"}:
         steps.append("Review proposed rules and required workflows with the API owner.")
     if fixtures:
@@ -298,7 +305,7 @@ def readiness(spec, root, profile=None):
         steps.append("Confirm authorization and isolation independently before any execution.")
     if counts["ready"]:
         steps.append("Preview generation separately. Profile readiness does not guarantee template support.")
-    elif rows and not counts["blocked"]:
+    elif rows and not counts["blocked"] and not excluded:
         steps.append("All bindings are excluded. Verify the reviewed scope.")
     return report
 
@@ -311,9 +318,12 @@ def readiness_text(report):
              "Matching template IDs: " + (", ".join(report["matching_template_ids"]) or "none")]
     profile = report["profile"]
     unbound = set(profile["unbound_candidate_indices"]) if profile else set()
+    excluded = set(profile["excluded_only_candidate_indices"]) if profile else set()
     for index, item in enumerate(report["candidates"]):
         op = item["operation"]
         suffix = " (no matching binding)" if index in unbound else ""
+        if index in excluded:
+            suffix = " (only excluded bindings)"
         lines.append(f"  {op['method']} {json.dumps(op['path'])}  " + ", ".join(item["test_ids"]) + suffix)
     if profile is None:
         lines.append("Profile: not supplied. Review and fixture counts unknown.")

@@ -66,11 +66,33 @@ class SkillWorkflowTests(unittest.TestCase):
                          [b["test_id"] for b in details["bindings"]])
         self.assertIn("no matching binding", readiness_text(report))
 
+    def test_readiness_mixed_exclusions(self):
+        spec = deepcopy(self.spec)
+        profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
+        for path in ("/other/{orderId}", "/third/{orderId}"):
+            spec["paths"][path] = deepcopy(spec["paths"]["/orders/{orderId}"])
+        excluded = deepcopy(profile["bindings"][0])
+        excluded["operation"]["path"] = "/other/{orderId}"
+        excluded["review_state"] = "not_applicable"
+        profile["bindings"].append(excluded)
+        report = readiness(spec, ROOT, profile)
+        self.assertEqual(readiness(spec, ROOT)["candidates"], report["candidates"])
+        self.assertEqual(3, report["guided_operations"])
+        self.assertEqual([1], report["profile"]["excluded_only_candidate_indices"])
+        self.assertEqual([2], report["profile"]["unbound_candidate_indices"])
+        self.assertIn("only excluded bindings", readiness_text(report))
+        self.assertTrue(any("scope" in step for step in report["next_steps"]))
+
     def test_readiness_keeps_review_separate_from_execution(self):
         profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
         profile["target"]["notes"] = "PRIVATE"
+        profile["actors"]["owner"]["fixture"] = "private_actor"
+        profile["resources"]["owner_resource"]["fixture"] = "private_resource"
         report = readiness(self.spec, ROOT, profile)
-        self.assertNotIn("PRIVATE", json.dumps(report))
+        for output in (json.dumps(report), readiness_text(report)):
+            self.assertNotIn("private", output.lower())
+        self.assertIn("Distinct unverified fixtures: 3", readiness_text(report))
+        self.assertIn("actor_fixture", readiness_text(report))
         self.assertEqual(3, report["profile"]["unverified_fixtures"])
         self.assertEqual(0, report["profile"]["review_required"])
         self.assertEqual(1, report["profile"]["counts"]["blocked"])
@@ -93,12 +115,24 @@ class SkillWorkflowTests(unittest.TestCase):
         self.assertEqual(readiness(self.spec, ROOT), json.loads(out.getvalue()))
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.yaml"
-            for bad in ("PRIVATE: [", "PRIVATE: invalid"):
+            for bad in ("", "null", "PRIVATE: [", "PRIVATE: invalid"):
                 path.write_text(bad)
                 with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
                     self.assertEqual(1, main(args + ["--profile", str(path)]))
                 self.assertFalse(out.getvalue())
                 self.assertNotIn("PRIVATE", err.getvalue())
+
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(1, main(["readiness", "--spec", str(path)]))
+                self.assertNotIn("PRIVATE", err.getvalue())
+                other = ROOT / "examples/security-profile-query.example.yaml"
+                self.assertEqual(1, main(args + ["--profile", str(other)]))
+            for invalid in (args + ["--output", str(path)], args + ["--answers", str(path)],
+                            ["inspect", *args[1:], "--profile", str(path)], ["propose", *args[1:], "--json"]):
+                with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                    main(invalid)
+                self.assertEqual(2, error.exception.code)
+            self.assertEqual("PRIVATE: invalid", path.read_text())
 
     def test_draft_is_valid_but_blocked(self):
         p = propose(self.spec, self.answers, ROOT)

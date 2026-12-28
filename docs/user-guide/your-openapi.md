@@ -31,7 +31,7 @@ python scripts/skill_workflow.py readiness --spec examples/openapi/orders.yaml \
 
 Here no binding awaits review, but one is `blocked`. Two actors and one resource are unverified, and authorization and isolation remain outstanding. Replace both paths together for your files. Counts cover the entire profile and shared fixture requirements count once.
 
-Add `--json` to find each original rule by its zero-based `profile.bindings[].index` and see its `missing` categories. Keep reports private because they include operation paths. Exit code 0 means the check completed. A declared `ready` binding still needs a separate generation check and execution approval.
+Add `--json` to find each original rule by its zero-based `profile.bindings[].index` and see its `missing` categories. Operations without a matching binding are marked separately from those with only excluded bindings. Keep reports private because they include operation paths. Exit code 0 means the check completed. A declared `ready` binding still needs a separate generation check and execution approval.
 
 Try asking an agent, “Check readiness locally for this specification and profile. Summarize remaining gaps and give me one next step. Do not change files or contact an API.”
 
