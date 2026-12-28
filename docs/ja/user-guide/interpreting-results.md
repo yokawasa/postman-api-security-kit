@@ -4,6 +4,18 @@
 
 **「生成された」「実行された」「成功した」は別々の状態です。** 数字を混同しないでください。
 
+## レポートのサンプル
+
+セットアップなしで、同じ注文取得 API の出力を比較できます。まず Markdown の **Execution** を開き、集計処理に使う項目は JSON の `execution` で確認してください。
+
+| 例 | 生成リクエスト数 | `execution.status` | アサーションの結果 | ファイル |
+| --- | ---: | --- | --- | --- |
+| 実行条件が未充足 | 0 | `unknown` | 未実行 | [Markdown](../../../examples/coverage/blocked.md) · [JSON](../../../examples/coverage/blocked.json) |
+| デモでアクセスを拒否 | 2 | `passed` | 3件成功、0件失敗 | [Markdown](../../../examples/coverage/passed.md) · [JSON](../../../examples/coverage/passed.json) |
+| デモでアクセスを誤って許可 | 2 | `failed` | 1件成功、2件失敗 | [Markdown](../../../examples/coverage/failed.md) · [JSON](../../../examples/coverage/failed.json) |
+
+1行目は下のコマンドで生成した例です。`blocked` はルールの状態で、足りない条件は `bindings[0].missing` にあります。残りの2行は[デモCI](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096)で同じテストを異なる設定のローカルサーバーで実行した結果です。失敗したのはアサーション2件です。シナリオごとの成否は判定できないため、どちらも `scenario_results` の各値は `null` です。
+
 ## カバレッジを確認する
 
 [初期設定](installation.md)後、リポジトリ直下で次を実行します。付属のサンプルには実行許可がなく、ブロック理由を確認できます。API への送信や Postman の起動はありません。

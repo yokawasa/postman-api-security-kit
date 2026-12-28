@@ -12,6 +12,18 @@ A passed test supports only this narrowly defined claim: the owner baseline retu
 
 A `no_structural_match` planning status does not imply that a test is not applicable. A `ready` Profile status does not imply that the Postman template is implemented. CI execution produces reports; framework-specific execution coverage remains unavailable.
 
+## Sample reports
+
+Compare outputs for the same order endpoint without installing anything. Start with **Execution** in Markdown. For automated reporting, look at `execution` in JSON.
+
+| Example | Generated requests | `execution.status` | Assertions | Files |
+| --- | ---: | --- | --- | --- |
+| Missing prerequisites | 0 | `unknown` | Not run | [Markdown](../../examples/coverage/blocked.md) · [JSON](../../examples/coverage/blocked.json) |
+| Demo denies access | 2 | `passed` | 3 passed, 0 failed | [Markdown](../../examples/coverage/passed.md) · [JSON](../../examples/coverage/passed.json) |
+| Demo incorrectly allows access | 2 | `failed` | 1 passed, 2 failed | [Markdown](../../examples/coverage/failed.md) · [JSON](../../examples/coverage/failed.json) |
+
+The commands below produce the first example. Here `blocked` describes the binding. See `bindings[0].missing` for the prerequisites. The other two rows come from the [demo CI run](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096) against two configurations of the same local server. The two failures count assertions. Both runs leave each field in `scenario_results` set to `null` because individual scenario outcomes are unknown.
+
 ## Read the coverage report
 
 After [setup](installation.md), run this example at the repository root. The bundled profile deliberately lacks execution approval. You can inspect the blockers without starting Postman or contacting the API.
