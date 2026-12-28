@@ -92,7 +92,8 @@ On every planning turn, keep two decisions separate.
   message. Keep every other confirmed fact when the user corrects a detail.
   For example, after "owner only, 404 only", ask just for any missing role
   and tenant labels. If nothing is missing, continue within the current
-  permissions without asking for confirmation again.
+  permissions. Never repeat a settled policy question. All write,
+  review and execution requirements still apply.
 - For plausible candidates, ask only for missing policy facts: operation,
   peer access, role and tenant labels, and documented denial codes. Use
   [authorization questions](references/authorization-questions.md) when

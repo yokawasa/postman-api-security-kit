@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -33,17 +34,45 @@ class QuickstartTests(unittest.TestCase):
                     quickstart.environment(True)
                 run.assert_not_called()
 
-    def test_check_only_never_installs(self):
-        with patch.object(quickstart, "environment", return_value=sys.executable) as env, \
-                patch("subprocess.run") as run, redirect_stdout(StringIO()):
-            self.assertEqual(0, quickstart.main([]))
-        env.assert_called_once_with(False)
-        for call in run.call_args_list:
-            args = call.args[0]
-            if "install" in args:
-                self.assertIn("--dry-run", args)
-                self.assertIn("--no-index", args)
-            self.assertTrue(call.kwargs["check"])
+    def test_creation_retry_and_reuse(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(quickstart, "ROOT", Path(tmp)):
+            folder = Path(tmp) / ".venv"
+
+            def create(args, **kwargs):
+                if "venv" in args:
+                    (folder / "bin").mkdir()
+                    (folder / "bin/python").touch()
+                    (folder / "pyvenv.cfg").touch()
+
+            with patch.object(quickstart, "supported", return_value=False), self.assertRaises(ValueError):
+                quickstart.environment(True)
+            self.assertFalse(folder.exists())
+            with patch.object(quickstart, "supported", return_value=True), patch("subprocess.run") as run:
+                run.side_effect = subprocess.CalledProcessError(1, "venv")
+                with self.assertRaises(subprocess.CalledProcessError):
+                    quickstart.environment(True)
+                self.assertFalse(folder.exists())
+                run.side_effect = create
+                self.assertEqual(folder / "bin/python", quickstart.environment(True))
+                self.assertIn("--require-virtualenv", run.call_args.args[0])
+                self.assertIn("install", run.call_args.args[0])
+                run.reset_mock()
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(0, quickstart.main([]))
+                for call in run.call_args_list:
+                    self.assertNotIn("install", call.args[0])
+                    self.assertTrue(call.kwargs["check"])
+                run.side_effect = subprocess.CalledProcessError(1, "probe")
+                with redirect_stderr(StringIO()), redirect_stdout(StringIO()) as out:
+                    self.assertEqual(1, quickstart.main([]))
+                self.assertFalse(out.getvalue())
+                self.assertTrue(folder.exists())
+
+    def test_local_dependency_versions(self):
+        with patch.object(check_samples, "version", return_value="0.0"), self.assertRaises(ValueError):
+            check_samples.dependencies()
+        with patch.object(check_samples, "version", side_effect=check_samples.PackageNotFoundError), self.assertRaises(ValueError):
+            check_samples.dependencies()
 
     def test_missing_suite_is_not_success(self):
         with patch.object(check_samples, "GROUPS", {"Absent": "no_such_test.py"}), \

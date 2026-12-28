@@ -1,4 +1,5 @@
 """Check bundled examples without contacting an API or starting an agent."""
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 import sys
 import unittest
@@ -9,6 +10,25 @@ GROUPS = {
     "Synthetic read examples": "test_read_patterns.py",
     "Coverage reports": "test_coverage_report.py",
 }
+
+
+def dependencies():
+    try:
+        from packaging.requirements import Requirement
+    except ImportError as exc:
+        raise ValueError("Missing packaging. Run python3 scripts/quickstart.py --install") from exc
+    for line in (ROOT / "requirements-dev.txt").read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        req = Requirement(line)
+        if req.url or req.marker or req.extras:
+            raise ValueError("Only plain package requirements are supported")
+        try:
+            if version(req.name) in req.specifier:
+                continue
+        except PackageNotFoundError:
+            pass
+        raise ValueError(f"Need {req}. Run python3 scripts/quickstart.py --install")
 
 
 def quality():
@@ -32,6 +52,7 @@ def quality():
 
 if __name__ == "__main__":
     try:
+        dependencies()
         quality()
     except (ValueError, OSError, RuntimeError) as error:
         sys.exit(f"Offline check failed: {error}")

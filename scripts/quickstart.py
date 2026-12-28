@@ -1,5 +1,6 @@
 """Set up a project virtual environment on request and check local samples."""
 import argparse
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,7 +27,13 @@ def environment(install):
         if not base:
             raise ValueError("Run this command with Python 3.12 or later.")
         folder.mkdir()
-        subprocess.run([base, "-I", "-m", "venv", folder], cwd=ROOT, check=True)
+        created = folder.stat()
+        try:
+            subprocess.run([base, "-I", "-m", "venv", folder], cwd=ROOT, check=True)
+        except (OSError, subprocess.CalledProcessError, KeyboardInterrupt):
+            if folder.exists() and os.path.samestat(created, folder.lstat()):
+                shutil.rmtree(folder)
+            raise
     if not python.is_file() or not (folder / "pyvenv.cfg").is_file() or not supported(python):
         raise ValueError("Existing .venv needs Python 3.12 or later. See the manual setup guide.")
     probe = ("import sys; from pathlib import Path; "
@@ -46,9 +53,6 @@ def main(argv=None):
     try:
         python = environment(args.install)
         subprocess.run([python, "-I", "-m", "pip", "--disable-pip-version-check", "check"],
-                       cwd=ROOT, check=True)
-        subprocess.run([python, "-I", "-m", "pip", "--disable-pip-version-check", "install",
-                        "--dry-run", "--no-index", "--no-cache-dir", "--quiet", "-r", "requirements-dev.txt"],
                        cwd=ROOT, check=True)
         subprocess.run([python, "-I", "-B", "-u", "scripts/check_samples.py"], cwd=ROOT, check=True)
         print("Next: source .venv/bin/activate")
