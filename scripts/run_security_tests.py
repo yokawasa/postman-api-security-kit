@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import re
 import shutil
@@ -245,6 +246,12 @@ def summarize_junit(path: Path) -> dict:
             "errors": errors, "skipped": skipped}
 
 
+def artifact_digest(manifest, collection):
+    """Correlate a run with generated artifacts, excluding all environment values."""
+    data = json.dumps([manifest, collection], sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
 def summary(package_manifest: dict, exit_code: int, assertion_counts: dict | None,
             reason: str | None = None) -> dict:
     # Assertions and catalog scenarios have different denominators.
@@ -318,6 +325,7 @@ def execute(package: Path, output: Path, postman: str = "postman",
         except ExecutionError as exc:
             failure = "; ".join(filter(None, (failure, str(exc))))
         report = summary(checked_manifest, cli_code, assertions, failure)
+        report["generation_sha256"] = artifact_digest(checked_manifest, checked_collection)
         (output / "security-execution.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return (0 if report["execution_status"] == "passed" else 1), report

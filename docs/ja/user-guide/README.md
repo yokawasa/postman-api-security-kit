@@ -21,7 +21,7 @@
 1. [Security Profile の設定](security-profile.md) — 認可ルールとテストデータを定義・確認する。
 2. [テストの生成](generating-tests.md) — Postman Collection、環境ファイル、カバレッジ情報を生成する。
 3. [テストの実行](running-tests.md) — 明示的な実行許可と確認済みの前提条件がある場合のみ実行する。
-4. [結果の読み方](interpreting-results.md) — 生成、実行、成功を区別する。
+4. [結果の読み方](interpreting-results.md) — [レポートのサンプル](interpreting-results.md#レポートのサンプル)で未実行・成功・失敗を比較する。
 
 ## 4. 補足情報
 

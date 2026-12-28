@@ -12,6 +12,37 @@ A passed test supports only this narrowly defined claim: the owner baseline retu
 
 A `no_structural_match` planning status does not imply that a test is not applicable. A `ready` Profile status does not imply that the Postman template is implemented. CI execution produces reports; framework-specific execution coverage remains unavailable.
 
+## Sample reports
+
+Compare outputs for the same order endpoint without installing anything. Start with **Execution** in Markdown. For automated reporting, look at `execution` in JSON.
+
+| Example | Generated requests | `execution.status` | Assertions | Files |
+| --- | ---: | --- | --- | --- |
+| Missing prerequisites | 0 | `unknown` | Not run | [Markdown](../../examples/coverage/blocked.md) · [JSON](../../examples/coverage/blocked.json) |
+| Demo denies access | 2 | `passed` | 3 passed, 0 failed | [Markdown](../../examples/coverage/passed.md) · [JSON](../../examples/coverage/passed.json) |
+| Demo incorrectly allows access | 2 | `failed` | 1 passed, 2 failed | [Markdown](../../examples/coverage/failed.md) · [JSON](../../examples/coverage/failed.json) |
+
+The commands below produce the first example. In that example, `bindings[0].status` is `blocked`. See `bindings[0].missing` for the prerequisites. The other two rows come from the [demo CI run](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096) against two configurations of the same local server. The two failures count assertions. Both runs leave each field in `scenario_results` set to `null` because individual scenario outcomes are unknown.
+
+## Read the coverage report
+
+After [setup](installation.md), run this example at the repository root. The bundled profile deliberately lacks execution approval. You can inspect the blockers without starting Postman or contacting the API.
+
+```bash
+work=$(mktemp -d)
+python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
+  --profile examples/security-profile.example.yaml --output "$work/package"
+python scripts/coverage_report.py --package "$work/package"
+python scripts/coverage_report.py --package "$work/package" --format json > "$work/coverage.json"
+```
+
+Markdown goes to stdout and JSON to `$work/coverage.json`. Expect one blocked binding and zero generated requests. A structural candidate is a distinct definition with at least one matching operation. Template support counts definitions too. A single definition can have multiple operation bindings. Do not add these rows together.
+
+- To check an original draft, add `--answers ANSWERS --spec SPEC --profile DRAFT` together. The report displays the supplied policy only if the answers reproduce the unapproved draft and generated artifacts. Omit these options for edited or approved profiles.
+- For a package already run through the wrapper, add `--execution PATH/TO/security-execution.json`. A digest of the manifest and Collection detects mismatches. It cannot distinguish runs or targets using identical artifacts or authenticate a report. Older artifacts without the required fields are rejected. Never rerun without permission to fill a gap.
+- `bindings[0]` identifies the first profile rule. Collection folder and request positions are also zero-based. Assertion names indicate planned checks. Individual results remain unknown. Missing execution data gives no pass or failure counts.
+- Exit zero means the report was built. Check `execution.status` in JSON for the run verdict. The report never reads the environment file. Keep reports private because they include operation paths and other metadata.
+
 ## Execution summary
 
 After running the generated Collection with `scripts/run_security_tests.py`, inspect `security-execution.json`. The summary distinguishes generated scenario counts from JUnit assertion counts; it deliberately leaves executed **scenario** coverage unknown because JUnit alone does not prove per-test-ID completion. See [Execution and Reporting](../execution-reporting.md).

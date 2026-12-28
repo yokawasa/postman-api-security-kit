@@ -1,0 +1,147 @@
+{
+  "catalog": {
+    "definitions": 54,
+    "structural_candidates": [
+      "AUTHN-IDENTITY-001",
+      "AUTHN-IDENTITY-002",
+      "AUTHN-TOKEN-001",
+      "AUTHN-TOKEN-002",
+      "AUTHN-TOKEN-003",
+      "AUTHN-TOKEN-004",
+      "AUTHZ-FUNC-001",
+      "AUTHZ-OBJ-001",
+      "AUTHZ-OBJ-002",
+      "AUTHZ-OBJ-006",
+      "AUTHZ-OBJ-008",
+      "AUTHZ-OBJ-009",
+      "AUTHZ-PROP-001",
+      "AUTHZ-PROP-002",
+      "AUTHZ-PROP-004",
+      "AUTHZ-PROP-005",
+      "AUTHZ-PROP-008",
+      "AUTHZ-TENANT-001",
+      "AUTHZ-TENANT-002"
+    ],
+    "templates": [
+      "AUTHZ-OBJ-001",
+      "AUTHZ-OBJ-004",
+      "AUTHZ-TENANT-001"
+    ],
+    "unbound": [
+      "AUTHN-IDENTITY-001",
+      "AUTHN-IDENTITY-002",
+      "AUTHN-IDENTITY-003",
+      "AUTHN-IDENTITY-004",
+      "AUTHN-TOKEN-001",
+      "AUTHN-TOKEN-002",
+      "AUTHN-TOKEN-003",
+      "AUTHN-TOKEN-004",
+      "AUTHZ-FUNC-001",
+      "AUTHZ-FUNC-002",
+      "AUTHZ-FUNC-003",
+      "AUTHZ-FUNC-004",
+      "AUTHZ-FUNC-005",
+      "AUTHZ-FUNC-006",
+      "AUTHZ-FUNC-007",
+      "AUTHZ-OBJ-002",
+      "AUTHZ-OBJ-003",
+      "AUTHZ-OBJ-004",
+      "AUTHZ-OBJ-005",
+      "AUTHZ-OBJ-006",
+      "AUTHZ-OBJ-007",
+      "AUTHZ-OBJ-008",
+      "AUTHZ-OBJ-009",
+      "AUTHZ-OBJ-010",
+      "AUTHZ-PROP-001",
+      "AUTHZ-PROP-002",
+      "AUTHZ-PROP-003",
+      "AUTHZ-PROP-004",
+      "AUTHZ-PROP-005",
+      "AUTHZ-PROP-006",
+      "AUTHZ-PROP-007",
+      "AUTHZ-PROP-008",
+      "AUTHZ-TENANT-001",
+      "AUTHZ-TENANT-002",
+      "AUTHZ-TENANT-003",
+      "AUTHZ-TENANT-004",
+      "AUTHZ-TENANT-005",
+      "BIZ-ABUSE-001",
+      "BIZ-ABUSE-002",
+      "BIZ-ABUSE-003",
+      "BIZ-FLOW-001",
+      "BIZ-FLOW-002",
+      "BIZ-FLOW-003",
+      "BIZ-FLOW-004",
+      "BIZ-FLOW-005",
+      "BIZ-FLOW-006",
+      "BIZ-REPLAY-001",
+      "BIZ-REPLAY-002",
+      "BIZ-REPLAY-003",
+      "BIZ-REPLAY-004",
+      "DATA-EXPOSURE-001",
+      "DATA-EXPOSURE-002",
+      "DATA-EXPOSURE-003"
+    ]
+  },
+  "binding_counts": {
+    "generated": 1,
+    "blocked": 0,
+    "unsupported": 0,
+    "not_applicable": 0
+  },
+  "generated_requests": 2,
+  "matched_answer_policy": null,
+  "bindings": [
+    {
+      "test_id": "AUTHZ-OBJ-001",
+      "operation": "GET /orders/{orderId}",
+      "rule": {
+        "binding_index": 0,
+        "review_state": "confirmed",
+        "decision": "deny",
+        "allowed_statuses": [
+          403,
+          404
+        ]
+      },
+      "status": "generated",
+      "missing": [],
+      "next": "Check the separate execution summary and review any failures.",
+      "requests": [
+        {
+          "folder_index": 0,
+          "request_index": 0,
+          "name": "1. Owner baseline (must pass)",
+          "assertions": [
+            "Owner can read the fixture before negative testing"
+          ]
+        },
+        {
+          "folder_index": 0,
+          "request_index": 1,
+          "name": "2. Non-owner access (must be denied)",
+          "assertions": [
+            "Expected authorization denial status",
+            "Owner canary is not disclosed to non-owner"
+          ]
+        }
+      ]
+    }
+  ],
+  "execution": {
+    "status": "failed",
+    "assertions": {
+      "total": 3,
+      "passed": 1,
+      "failed": 2,
+      "errors": 0,
+      "skipped": 0
+    },
+    "next": "Inspect CLI failures, skipped checks, fixtures and owner baseline before triage."
+  },
+  "scenario_results": {
+    "executed": null,
+    "passed": null,
+    "failed": null
+  }
+}

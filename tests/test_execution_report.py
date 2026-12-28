@@ -14,6 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"scripts"))
 from run_security_tests import summarize_junit, summary, execute, main, ExecutionError, inspect_package
 from generate_postman import generate, write_package
+from coverage_report import build
 from plan_applicability import parse_yaml
 
 
@@ -174,6 +175,11 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual("passed",report["execution_status"])
             content=(folder/"passed/security-execution.json").read_text()
             self.assertNotIn("token-not-to-save",content)
+            coverage = build(self.package["coverage-manifest.json"], self.package["security.collection.json"],
+                             json.loads(content))
+            self.assertEqual("passed", coverage["execution"]["status"])
+            self.assertEqual(2, coverage["execution"]["assertions"]["passed"])
+            self.assertIsNone(coverage["scenario_results"]["executed"])
             def failing_cli(cmd,**kwargs):
                 output=Path(cmd[cmd.index("--reporter-junit-export")+1])
                 output.write_text('<testsuite><testcase name="a"><failure message="secret"/></testcase></testsuite>')
