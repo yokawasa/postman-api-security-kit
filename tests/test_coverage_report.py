@@ -55,6 +55,38 @@ class CoverageTests(unittest.TestCase):
         self.assertIsNone(report["execution"]["assertions"])
         self.assertIn("AUTHZ-TENANT-001", report["catalog"]["structural_candidates"])
 
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_package(package, root / "pkg")
+            (root / "answers.json").write_text(json.dumps(answers))
+            profile = root / "profile.yaml"
+            profile.write_text(json.dumps(draft))
+            args = ["--package", str(root / "pkg"), "--answers", str(root / "answers.json"),
+                    "--spec", str(ROOT / "examples/openapi/orders.yaml"), "--profile", str(profile)]
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(0, main(args))
+            self.assertIn("Matched answer policy owner_only", out.getvalue())
+            for argv, content in ((args[:-2], json.dumps(draft)),
+                                  (args, json.dumps({**draft, "extra": "PRIVATE"})),
+                                  (args, "PRIVATE: [")):
+                profile.write_text(content)
+                with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(1, main(argv))
+                self.assertFalse(out.getvalue())
+                self.assertNotIn("PRIVATE", err.getvalue())
+
+    def test_incomplete_report_and_markdown(self):
+        run = dict(self.run_data(1), report_error="PRIVATE")
+        report = build(self.manifest, self.collection, run)
+        self.assertEqual("incomplete", report["execution"]["status"])
+        row = report["bindings"][0]
+        row["operation"] = "GET /orders/{id}:cancel"
+        row["requests"][0]["name"] = "one/two: ok, `<tag>\n# heading"
+        text = markdown(report)
+        self.assertIn("/orders/{id}:cancel", text)
+        self.assertIn("one/two: ok, %60%3Ctag%3E%0A%23 heading", text)
+        self.assertNotIn("PRIVATE", text)
+
     def test_aggregate_execution_never_becomes_a_scenario_pass(self):
         for code, counts, status in (
             (0, dict(total=3, passed=3, failed=0, errors=0, skipped=0), "passed"),
@@ -89,6 +121,13 @@ class CoverageTests(unittest.TestCase):
             self.assertEqual(1, second["rule"]["binding_index"])
             self.assertEqual(1, report["binding_counts"][expected])
             self.assertTrue(markdown(report).isascii())
+            for index in (0, 2):
+                bad = deepcopy(pkg["coverage-manifest.json"])
+                for outcome in bad["outcomes"]:
+                    if outcome.get("rule", {}).get("binding_index") == 1:
+                        outcome["rule"]["binding_index"] = index
+                with self.assertRaises(ValueError):
+                    build(bad, pkg["security.collection.json"])
 
     def test_mismatched_or_inconsistent_inputs(self):
         run = self.run_data(0, dict(total=3, passed=3, failed=0, errors=0, skipped=0))

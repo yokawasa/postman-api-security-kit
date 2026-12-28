@@ -159,7 +159,7 @@ def markdown(report):
               "Matched answer policy " + (report["matched_answer_policy"] or "unverified") + ".", ""]
     for b in report["bindings"]:
         rule = b["rule"]
-        operation = quote(b["operation"], safe="/{} -._")
+        operation = quote(b["operation"], safe="/{} -._:,'")
         lines += [f"### {b['test_id']} - `{operation}`", "",
                   f"- `bindings[{rule['binding_index']}]` - {rule['review_state']} - {rule['decision']}"]
         if rule["allowed_statuses"]:
@@ -168,9 +168,9 @@ def markdown(report):
         if b["missing"]:
             lines.append("- Missing " + ", ".join(b["missing"]))
         for req in b["requests"]:
-            name = quote(req["name"], safe=" ().-")
-            lines.append(f"- Collection item {req['folder_index']}, request {req['request_index']} - {name}")
-            lines.extend("  - " + quote(t, safe=" ().-") for t in req["assertions"])
+            name = quote(req["name"], safe=" ().-/:,'")
+            lines.append(f"- Collection item {req['folder_index']}, request {req['request_index']} - `{name}`")
+            lines.extend("  - `" + quote(t, safe=" ().-/:,'") + "`" for t in req["assertions"])
         lines.append("")
     lines += ["## Remaining scope", "", "Structural matches do not establish authorization policy.",
               "Review unbound candidates with the API owner. No framework compliance is implied.", ""]

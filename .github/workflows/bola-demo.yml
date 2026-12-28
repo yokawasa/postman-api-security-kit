@@ -134,6 +134,10 @@ jobs:
               args=(--package "/tmp/bola-$variant-package" --execution "$run/security-execution.json")
               python scripts/coverage_report.py "${args[@]}" > "$run/coverage.md"
               python scripts/coverage_report.py "${args[@]}" --format json > "$run/coverage.json"
+              expected=passed
+              if [[ "$mode" == vulnerable ]]; then expected=failed; fi
+              actual=$(python -c 'import json, sys; print(json.load(sys.stdin)["execution"]["status"])' < "$run/coverage.json")
+              test "$actual" = "$expected"
             done
           done
       - name: Upload synthetic demo reports
