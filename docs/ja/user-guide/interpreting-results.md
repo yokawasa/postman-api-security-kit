@@ -4,6 +4,25 @@
 
 **「生成された」「実行された」「成功した」は別々の状態です。** 数字を混同しないでください。
 
+## カバレッジを確認する
+
+[初期設定](installation.md)後、リポジトリ直下で次を実行します。付属のサンプルには実行許可がなく、ブロック理由を確認できます。API への送信や Postman の起動はありません。
+
+```bash
+work=$(mktemp -d)
+python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
+  --profile examples/security-profile.example.yaml --output "$work/package"
+python scripts/coverage_report.py --package "$work/package"
+python scripts/coverage_report.py --package "$work/package" --format json > "$work/coverage.json"
+```
+
+Markdown は標準出力、JSON は `$work/coverage.json` に出ます。例では1件がブロックされ、生成リクエストは0件です。構造上の候補は、操作が1つ以上一致した定義の数です。テンプレート対応数や Profile のルール数とは別に読みます。1つの定義に複数の操作を紐付けられるため、各行を合計しないでください。
+
+- 下書きの照合には `--answers ANSWERS --spec SPEC --profile DRAFT` の3点を追加します。元の回答から未承認の下書きと生成物を再現し、一致した場合だけ方針を表示します。編集・承認後の Profile には使えません。
+- 実行済みのパッケージでは `--execution PATH/TO/security-execution.json` を追加します。ランナーが記録したマニフェストと Collection のダイジェストで取り違えを検出します。同じ生成物を使う複数の実行や対象環境は区別できません。実行記録の真正性も証明しません。対応しない旧形式はエラーになります。レポートのために無断で再実行しないでください。
+- `bindings[0]` は Profile の最初のルールです。Collection のフォルダーとリクエストの位置も0始まりです。アサーション名は検査予定の内容であり、個別の成否は不明です。実行結果がなければ成功・失敗とも不明です。
+- 終了コード0はレポート作成の成功です。テストの成否は JSON の `execution.status` で確認します。環境ファイルは読みませんが、レポートには操作パスなどが含まれるため非公開で扱ってください。
+
 ## 生成結果
 
 `coverage-manifest.json` にはカタログの件数、Postmanのリクエストを生成できたシナリオ数、そして各項目が `blocked`、`unbound`、`unsupported`、`not_applicable`、`generated` となった理由が記録されます。**実行時の成功・失敗や脆弱性を報告するファイルではありません。**

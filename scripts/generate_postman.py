@@ -173,6 +173,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
     plan = refine(spec, profile, root)
     bindings = {(binding["test_id"], binding["operation"]["method"], binding["operation"]["path"]): binding
                 for binding in profile["bindings"]}
+    positions = {key: i for i, key in enumerate(bindings)}
     emitted = []
     variables: dict[str, dict] = {}
     outcomes = []
@@ -187,12 +188,18 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
         for assessment in assessments:
             op = assessment["operation"]
             label = {"test_id": row["test_id"], "operation": op}
+            key = (row["test_id"], op["method"], op["path"])
+            binding = bindings[key]
+            label["rule"] = {
+                "binding_index": positions[key], "decision": binding["decision"],
+                "review_state": binding["review_state"],
+                "allowed_statuses": binding.get("allowed_statuses", []),
+            }
             if assessment["status"] != "ready":
                 outcomes.append({**label, "status": assessment["status"],
                                  "reason": assessment["reason"],
                                  "unmet_requirements": assessment["unmet_requirements"]})
                 continue
-            binding = bindings[(row["test_id"], op["method"], op["path"])]
             definition = definitions[row["test_id"]]
             try:
                 item, required_variables = make_item(binding, definition, profile, spec)
@@ -244,6 +251,8 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
         "generated_scenarios": len(emitted),
         "generated_requests": sum(len(scenario["item"]) for scenario in emitted),
         "supported_test_ids": sorted(SUPPORTED_IDS),
+        "structural_candidate_ids": [row["test_id"] for row in plan["results"]
+                                     if row["candidate_operations"]],
         "generation_traceability": traceability,
         "outcomes": outcomes,
         "notice": ("Generated does not mean executed, passed or safe for production. "
