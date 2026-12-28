@@ -4,6 +4,33 @@
 
 This hands-on example uses a **loopback-only**, synthetic API. You will see an authorized owner read succeed, a different user denied in secure mode, and the same user improperly allowed in vulnerable mode.
 
+## Compare six offline examples
+
+With Python 3.12 or later, run this command at the repository root. It uses only the standard library and synthetic data in memory. No server or sign-in is needed.
+
+```bash
+python3 examples/demo/read_patterns.py
+```
+
+Each `OK` means the protected results matched the policy and the comparison showed the expected difference. These examples provide no evidence about your API and do not count as Postman executions.
+
+| Case | Expected behavior | Difference to catch |
+| --- | --- | --- |
+| `parent` (BOLA) | A line belongs to just one order | Another order shows the same line |
+| `owner` (BOLA) | Only the owner sees the receipt | A peer also sees it |
+| `field` (BOPLA) | Members see only the order ID | An internal note is included |
+| `role` (BFLA) | Only auditors see the summary | A member also sees it |
+| `tenant` | Each tenant sees all and only its orders | One foreign order appears |
+| `approval` | Only approved receipts are published | A pending receipt appears |
+
+To inspect one case, substitute any case name above for `field`.
+
+```bash
+python3 examples/demo/read_patterns.py --case field
+```
+
+Read each pair in the order shown by `Inputs`. For `field`, staff is on the left and the member on the right. Compare the right side of `Protected` and `Comparison` for `internal_note`. Exit code 0 means all selected examples behaved as expected. An unexpected result returns 1. Stop here or continue with the separate local API tutorial below.
+
 ## Prerequisites
 
 Complete [setup](installation.md) and activate the environment at the repository root. Use a free local port (8765 below). Steps 3 and 4 need a configured Postman CLI. You can also [check the sample with Python alone](#without-postman-cli).

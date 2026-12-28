@@ -12,6 +12,7 @@ Start with [Installation and requirements](installation.md). The offline workflo
 
 | Goal | Tutorial | What you will learn |
 | --- | --- | --- |
+| Try one command | [Compare six offline examples](getting-started.md#compare-six-offline-examples) | See how missing controls change results with Python alone. |
 | Try a working example | [Getting Started: Detect a BOLA Vulnerability](getting-started.md) | Generate and run tests against the synthetic localhost API. |
 | Plan tests with an AI agent | [Using Claude Code or Codex](using-ai-agents.md) | Clarify access rules and optionally create an unapproved Security Profile draft. |
 | Use your own API specification | [Your Own OpenAPI Specification](your-openapi.md) | Inspect candidates offline, initialize a profile, and preview test generation. |
