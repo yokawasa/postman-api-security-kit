@@ -14,7 +14,7 @@
 | デモでアクセスを拒否 | 2 | `passed` | 3件成功、0件失敗 | [Markdown](../../../examples/coverage/passed.md) · [JSON](../../../examples/coverage/passed.json) |
 | デモでアクセスを誤って許可 | 2 | `failed` | 1件成功、2件失敗 | [Markdown](../../../examples/coverage/failed.md) · [JSON](../../../examples/coverage/failed.json) |
 
-1行目は下のコマンドで生成した例です。`blocked` はルールの状態で、足りない条件は `bindings[0].missing` にあります。残りの2行は[デモCI](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096)で同じテストを異なる設定のローカルサーバーで実行した結果です。失敗したのはアサーション2件です。シナリオごとの成否は判定できないため、どちらも `scenario_results` の各値は `null` です。
+1行目は下のコマンドで生成した例です。最初のバインディングの状態（`bindings[0].status`）は `blocked` です。足りない条件は `bindings[0].missing` で確認できます。残りの2行は[デモCI](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096)で同じテストを異なる設定のローカルサーバーで実行した結果です。失敗したのはアサーション2件です。シナリオごとの成否は判定できないため、どちらも `scenario_results` の各値は `null` です。
 
 ## カバレッジを確認する
 

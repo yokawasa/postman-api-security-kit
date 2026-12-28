@@ -38,6 +38,20 @@ class CoverageTests(unittest.TestCase):
         data["generation_sha256"] = artifact_digest(self.manifest, self.collection)
         return data
 
+    def test_user_guide_samples(self):
+        samples = ROOT / "examples/coverage"
+        blocked = generate(self.spec, self.profile, ROOT)
+        # Replay the aggregate counts recorded in the synthetic demo examples.
+        for name, package, run in (
+            ("blocked", blocked, None),
+            ("passed", self.package, self.run_data(0, dict(total=3, passed=3, failed=0, errors=0, skipped=0))),
+            ("failed", self.package, self.run_data(1, dict(total=3, passed=1, failed=2, errors=0, skipped=0))),
+        ):
+            with self.subTest(sample=name):
+                report = build(package["coverage-manifest.json"], package["security.collection.json"], run)
+                self.assertEqual(report, json.loads((samples / f"{name}.json").read_text(encoding="utf-8")))
+                self.assertEqual(markdown(report) + "\n", (samples / f"{name}.md").read_text(encoding="utf-8"))
+
     def test_blocked_and_exact_answer_match(self):
         answers = dict(operation=self.profile["bindings"][0]["operation"], policy="owner_only",
                        owner=dict(role="user", tenant="a"), peer=dict(role="user", tenant="a"),

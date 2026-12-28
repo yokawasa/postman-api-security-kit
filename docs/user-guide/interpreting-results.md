@@ -22,7 +22,7 @@ Compare outputs for the same order endpoint without installing anything. Start w
 | Demo denies access | 2 | `passed` | 3 passed, 0 failed | [Markdown](../../examples/coverage/passed.md) · [JSON](../../examples/coverage/passed.json) |
 | Demo incorrectly allows access | 2 | `failed` | 1 passed, 2 failed | [Markdown](../../examples/coverage/failed.md) · [JSON](../../examples/coverage/failed.json) |
 
-The commands below produce the first example. Here `blocked` describes the binding. See `bindings[0].missing` for the prerequisites. The other two rows come from the [demo CI run](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096) against two configurations of the same local server. The two failures count assertions. Both runs leave each field in `scenario_results` set to `null` because individual scenario outcomes are unknown.
+The commands below produce the first example. In that example, `bindings[0].status` is `blocked`. See `bindings[0].missing` for the prerequisites. The other two rows come from the [demo CI run](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096) against two configurations of the same local server. The two failures count assertions. Both runs leave each field in `scenario_results` set to `null` because individual scenario outcomes are unknown.
 
 ## Read the coverage report
 
