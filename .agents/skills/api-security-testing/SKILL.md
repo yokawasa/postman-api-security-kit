@@ -84,6 +84,16 @@ On every planning turn, keep two decisions separate.
 
 ## Policy decisions
 
+- For a supported read with no access rule, ask who may read. Offer plain
+  choices such as owner only, shared within one tenant, another rule or
+  unknown. Never preselect an answer. Defer labels until the relationship
+  is clear. If the user needs to check a fact, mark it pending and stop.
+- Once the rule is clear, group the remaining questions in one short
+  message. Keep every other confirmed fact when the user corrects a detail.
+  For example, after "owner only, 404 only", ask just for any missing role
+  and tenant labels. If nothing is missing, continue within the current
+  permissions. Never repeat a settled policy question. All write,
+  review and execution requirements still apply.
 - For plausible candidates, ask only for missing policy facts: operation,
   peer access, role and tenant labels, and documented denial codes. Use
   [authorization questions](references/authorization-questions.md) when

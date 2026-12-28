@@ -13,6 +13,22 @@ git clone https://github.com/yokawasa/postman-api-security-kit.git
 cd postman-api-security-kit
 ```
 
+## 1コマンドで導入と動作確認
+
+信頼できるチェックアウトで、手動の手順 2 の代わりに次を実行できます。初回はパッケージの取得に通信が必要です。既存の `.venv` があれば再利用し、必要に応じて依存パッケージを更新します。なければ Python 3.12 以上を探して作成します。
+
+```bash
+python3 scripts/quickstart.py --install
+```
+
+2回目からは、次のコマンドでインストールせずにオフラインで確認できます。
+
+```bash
+python3 scripts/quickstart.py
+```
+
+`Offline checks passed` が表示されたら、`source .venv/bin/activate` を実行して手順 3 に進みます。依存関係、Skill の配置、下書き、合成データの読み取り例、レポートを確認します。対象 API への通信やエージェントの応答品質の評価は行いません。失敗したら、下の手順で Python と依存関係を確認してください。既存の仮想環境は自動で作り直しません。
+
 ## 2. 初回のみ依存パッケージを導入する
 
 最初の行で Python のバージョンを確認します。3.12 未満なら、最初の 2 行の `python3` を新しい Python のコマンドに置き換えます。利用できる `.venv` があれば作成の行を省略してください。
