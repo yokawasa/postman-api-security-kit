@@ -1,6 +1,9 @@
 """Check the synthetic read examples and their comparison controls."""
 from contextlib import redirect_stdout, redirect_stderr
 from io import StringIO
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -23,10 +26,18 @@ class ReadPatternTests(unittest.TestCase):
         item = EXAMPLES[0]
         broken = OrderBook()
         with patch.object(broken, "child", return_value=None):
-            self.assertNotEqual("OK", check(item, broken, OrderBook(item.control)))
-            self.assertNotEqual("OK", check(item, OrderBook(), broken))
+            self.assertEqual("protected example differs from policy", check(item, broken, OrderBook(item.control)))
+            self.assertEqual("comparison baseline changed", check(item, OrderBook(), broken))
         with patch.object(broken, "child", side_effect=["line-1", "unrelated"]):
-            self.assertNotEqual("OK", check(item, OrderBook(), broken))
+            self.assertEqual("unexpected comparison result", check(item, OrderBook(), broken))
+
+    def test_standalone_script(self):
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", "examples/demo/read_patterns.py"],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(6, result.stdout.count(" OK - "))
 
     def test_command(self):
         with redirect_stdout(StringIO()) as out:
