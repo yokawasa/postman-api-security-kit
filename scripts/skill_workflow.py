@@ -16,7 +16,7 @@ import unicodedata
 import yaml
 
 from plan_applicability import PlanningError, infer, operations, parse_yaml
-from security_profile import ProfileError, catalog, validate_profile
+from security_profile import ProfileError, catalog, refine, validate_profile
 
 
 class SkillWorkflowError(ValueError):
@@ -35,8 +35,12 @@ MISSING_LABELS = frozenset({
 
 def guided_candidates(spec: dict, root: Path) -> list[dict]:
     index, _ = catalog(root)
+    return _guided(infer(spec, index, root))
+
+
+def _guided(plan):
     candidates = {}
-    for row in infer(spec, index, root)["results"]:
+    for row in plan["results"]:
         ident = row["test_id"]
         if ident not in SUPPORTED_TEST_IDS:
             continue
@@ -221,6 +225,109 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
     return profile
 
 
+def readiness(spec, root, profile=None):
+    """Count operations, catalog definitions and bindings separately."""
+    plan = (infer(spec, catalog(root)[0], root) if profile is None
+            else refine(spec, profile, root))
+    candidates = _guided(plan)
+    structural = {row["test_id"] for row in plan["results"] if row["candidate_operations"]}
+    matched = sorted({name for item in candidates for name in item["test_ids"]})
+    steps = []
+    report = {
+        "format_version": "0.1.0",
+        "operations_analyzed": plan["total_operations"],
+        "catalog_definitions": plan["total_tests"],
+        "structural_definitions": len(structural),
+        "guided_operations": len(candidates),
+        "matching_template_ids": matched,
+        "candidates": candidates,
+        "profile": None,
+        "next_steps": steps,
+        "execution": "not_authorized",
+        "notice": "Offline declarations only. No generation, API calls or verified approval.",
+    }
+    if not candidates:
+        steps.append("No guided read found. Review scope manually before drafting.")
+    if profile is None:
+        if candidates:
+            steps.append("Choose a listed operation and clarify who may read it.")
+        steps.append("Supply a matching profile to check review and fixture requirements.")
+        return report
+
+    pending = set()
+    fixtures = set()
+    rows = []
+    positions = {(b["test_id"], b["operation"]["method"], b["operation"]["path"]): i
+                 for i, b in enumerate(profile["bindings"])}
+    unmatched = []
+    for i, item in enumerate(candidates):
+        op = item["operation"]
+        if not any((name, op["method"], op["path"]) in positions for name in item["test_ids"]):
+            unmatched.append(i)
+    for row in plan["results"]:
+        for assessment in row["profile_assessments"]:
+            op = assessment["operation"]
+            missing = set()
+            for requirement in assessment["unmet_requirements"]:
+                kind = requirement.partition(":")[0]
+                missing.add(kind)
+                if kind in ("actor_fixture", "resource_fixture"):
+                    fixtures.add(requirement)
+            pending.update(missing)
+            rows.append({"index": positions[row["test_id"], op["method"], op["path"]],
+                         "test_id": row["test_id"], "status": assessment["status"],
+                         "missing": sorted(missing)})
+    counts = plan["profile_assessment_counts"]
+    report["profile"] = {
+        "counts": counts,
+        "unbound_candidate_indices": unmatched,
+        "missing": sorted(pending),
+        "review_required": sum("binding_review" in b["missing"] for b in rows),
+        "unverified_fixtures": len(fixtures),
+        "bindings": sorted(rows, key=lambda b: b["index"]),
+    }
+    if unmatched:
+        steps.append("Clarify the access rule for listed operations without a matching binding.")
+    elif not rows:
+        steps.append("No bindings. Review the intended operations and access rules.")
+    if pending & {"binding_review", "confirmed_workflow"}:
+        steps.append("Review proposed rules and required workflows with the API owner.")
+    if fixtures:
+        steps.append("Check disposable actor and resource fixtures locally.")
+    if pending & {"target_authorization", "isolated_environment", "mutation_isolation_review"}:
+        steps.append("Confirm authorization and isolation independently before any execution.")
+    if counts["ready"]:
+        steps.append("Preview generation separately. Profile readiness does not guarantee template support.")
+    elif rows and not counts["blocked"]:
+        steps.append("All bindings are excluded. Verify the reviewed scope.")
+    return report
+
+
+def readiness_text(report):
+    lines = ["API test readiness (offline)",
+             f"Operations analyzed: {report['operations_analyzed']}",
+             f"Catalog definitions with structural matches: {report['structural_definitions']} of {report['catalog_definitions']}",
+             f"Guided operations: {report['guided_operations']}",
+             "Matching template IDs: " + (", ".join(report["matching_template_ids"]) or "none")]
+    profile = report["profile"]
+    unbound = set(profile["unbound_candidate_indices"]) if profile else set()
+    for index, item in enumerate(report["candidates"]):
+        op = item["operation"]
+        suffix = " (no matching binding)" if index in unbound else ""
+        lines.append(f"  {op['method']} {json.dumps(op['path'])}  " + ", ".join(item["test_ids"]) + suffix)
+    if profile is None:
+        lines.append("Profile: not supplied. Review and fixture counts unknown.")
+    else:
+        lines.append("Bindings: " + ", ".join(f"{k}={v}" for k, v in profile["counts"].items()))
+        lines.append(f"Pending binding reviews: {profile['review_required']}")
+        lines.append(f"Distinct unverified fixtures: {profile['unverified_fixtures']}")
+        if profile["missing"]:
+            lines.append("Missing: " + ", ".join(profile["missing"]))
+            lines.append("Use --json for details by binding index.")
+    lines.extend("- " + step for step in report["next_steps"])
+    return "\n".join(lines + [report["notice"]])
+
+
 def _write_new(path: Path, content: str):
     # Avoid silently overwriting any previous human-reviewed profile.
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -233,12 +340,27 @@ def _write_new(path: Path, content: str):
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Offline BOLA context for Agent Skills")
-    parser.add_argument("action", choices=("inspect", "propose"))
+    parser.add_argument("action", choices=("inspect", "propose", "readiness"))
     parser.add_argument("--spec", type=Path, required=True)
+    parser.add_argument("--profile", type=Path, help="Optional profile for readiness")
+    parser.add_argument("--json", action="store_true", help="Print readiness as JSON")
     parser.add_argument("--answers", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args(argv)
+    if args.action == "readiness":
+        if args.answers is not None or args.output is not None:
+            parser.error("readiness uses stdout and does not accept --answers or --output")
+        try:
+            profile = parse_yaml(args.profile) if args.profile else None
+            report = readiness(parse_yaml(args.spec), args.root, profile)
+            print(json.dumps(report, indent=2) if args.json else readiness_text(report))
+            return 0
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
+            print("Cannot assess readiness. Check the local OpenAPI file and matching profile.", file=sys.stderr)
+            return 1
+    if args.profile is not None or args.json:
+        parser.error("--profile and --json require readiness")
     try:
         spec = parse_yaml(args.spec)
         operations(spec)

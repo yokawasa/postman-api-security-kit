@@ -13,12 +13,27 @@ source .venv/bin/activate
 spec=examples/openapi/orders.yaml
 work=$(mktemp -d)
 echo "$work"
-python scripts/skill_workflow.py inspect --spec "$spec"
+python scripts/skill_workflow.py readiness --spec "$spec"
 ```
 
 表示された作業ディレクトリのパスを控えます。一時保存なので、必要な成果物は作業終了前に許可された非公開の場所へ保管してください。
 
-サンプルでは `operations` に `GET /orders/{orderId}` が表示されます。このツールはパスまたはクエリの識別子で 1 件を取得する操作を探します。`supported` が false、または目的の操作がない場合は対話式の下書き作成を中止します。対象外の操作が安全かどうかは分かりません。
+サンプルの5操作のうち、対話で扱えるのは `GET /orders/{orderId}` の1操作です。構造が一致する定義は54件中19件で、この操作の候補は所有者限定とテナント内共有の2種類です。どちらが適用されるかは仕様書だけでは分かりません。目的の操作が候補にない場合は、下書き作成を止めて対象範囲を確認してください。
+
+## 準備状況をまとめて確認する
+
+Profile がなければ確認待ちの件数は不明です。付属の注文サンプルと対応する Profile を使って違いを確認できます。
+
+```bash
+python scripts/skill_workflow.py readiness --spec examples/openapi/orders.yaml \
+  --profile examples/security-profile.example.yaml
+```
+
+この例ではルール確認待ちは0件ですが、利用者2件と注文1件のテストデータが未検証で、実行許可と環境分離も未確認のため、1件が `blocked` です。自分のファイルでは両方のパスを置き換えてください。件数は Profile 全体が対象で、同じデータの重複は除きます。
+
+`--json` を付けると、`profile.bindings[].index` で元のルール、`missing` で不足項目を確認できます。番号は0始まりです。結果には操作パスが含まれるため非公開で扱います。終了コード0は診断完了を示します。`ready` は申告上の状態で、生成可否や実行許可は別途確認が必要です。
+
+エージェントには「この仕様書と Profile の準備状況をローカルで確認し、未確認事項と次の作業を一つ教えてください。ファイル変更と API 通信は禁止です」と依頼できます。
 
 ## 2. ひな形を確認する
 

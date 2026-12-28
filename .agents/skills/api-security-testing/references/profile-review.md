@@ -11,6 +11,28 @@ python scripts/skill_workflow.py inspect --spec path/to/openapi.yaml
 
 The JSON provides structural candidates and questions for `AUTHZ-OBJ-001` (path identifier), `AUTHZ-OBJ-004` (query identifier) and `AUTHZ-TENANT-001` (path identifier). If none, explain unsupported/unknown instead of fabricating tests.
 
+### Readiness summary
+
+Only for permitted local inspection, use the following for a readiness
+request. Omit `--profile` unless the user supplied a matching file for
+review. Do not create a profile to fill a gap.
+
+```bash
+python scripts/skill_workflow.py readiness --spec path/to/openapi.yaml --profile path/to/profile.yaml --json
+```
+
+- Count guided operations separately from matching template IDs. Use
+  `candidates` to scope the conversation to the selected operation. Never
+  assume two IDs for one operation mean both access policies apply.
+- A null profile leaves review and fixture counts unknown. With a profile,
+  `unbound_candidate_indices` refers to zero-based positions in `candidates`.
+  Binding indices refer to the original profile. Summarize pending reviews
+  separately from execution prerequisites. Profile counts cover all bindings.
+- For example, if an owner-only 404 rule is already established, preserve
+  it. Ask only about missing labels if planning was requested. If the only
+  gaps concern execution, summarize them without requesting data or approval.
+  Never report a generated test, pass or permission from readiness alone.
+
 ## Draft and validate
 
 Require command and write permission. Summarize the policy first. Use
