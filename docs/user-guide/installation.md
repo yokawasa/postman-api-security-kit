@@ -13,6 +13,22 @@ git clone https://github.com/yokawasa/postman-api-security-kit.git
 cd postman-api-security-kit
 ```
 
+## Set up and check with one command
+
+In a trusted checkout, use this shortcut instead of manual step 2. Installation may contact the package index. It reuses an existing `.venv` and may update its dependencies. If absent, it looks for Python 3.12 or later to create it.
+
+```bash
+python3 scripts/quickstart.py --install
+```
+
+For subsequent offline checks without installing anything, run
+
+```bash
+python3 scripts/quickstart.py
+```
+
+After `Offline checks passed`, run `source .venv/bin/activate` and continue to step 3. The checks cover dependencies, Skill layout, drafts, synthetic reads and reports. They do not contact a target API or evaluate agent responses. If a check fails, verify Python and dependencies below. The shortcut never recreates an existing virtual environment.
+
 ## 2. Install dependencies once
 
 Check the first line below before proceeding. If the version is older than 3.12, select a newer interpreter for the first two commands. Skip the creation step if you already have a suitable `.venv`.

@@ -43,6 +43,8 @@ Check that the summary preserves both denial codes and the missing prerequisites
 
 **Separate drafting from execution.** With the policy, labels and denial codes established, local command and write permissions suffice to create and validate an unapproved draft. Verified fixtures and target authorization are execution requirements. End a read-only conversation at the summary. Execution approval cannot enable missing tools.
 
+**If you know only part of the policy**, try “Only the owner may read it. Denials use 404 only. I still need to check role and tenant labels.” Only the labels remain open. If the access rule itself is unclear, settle who can read before collecting labels.
+
 ## 3. Optionally save a local draft
 
 In a second terminal at the repository root, activate the environment with `source .venv/bin/activate`. Keep this terminal open. Create a private work directory.
