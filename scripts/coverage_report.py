@@ -98,6 +98,7 @@ def build(manifest, collection, run=None, policy=None):
         require((status == "not_applicable") == (rule["review_state"] == "not_applicable"))
         require(status == "blocked" or rule["review_state"] != "proposed")
         missing = sorted({s.partition(":")[0] for s in row.get("unmet_requirements", [])})
+        require(bool(missing) == (status == "blocked"))
         require(all(re.fullmatch("[a-z_]+", s) for s in missing))
         entry = {"test_id": ident, "operation": op["method"] + " " + op["path"],
                  "rule": {k: rule[k] for k in ("binding_index", "review_state", "decision", "allowed_statuses")},
@@ -106,11 +107,13 @@ def build(manifest, collection, run=None, policy=None):
             trace = traces[n]
             folder = collection["item"][n]
             require(ident in templates and trace["test_id"] == ident and trace["operation"] == op
-                    and rule["review_state"] == "confirmed" and trace["collection_folder"] == folder["name"])
+                    and rule["review_state"] == trace["profile_review_state"] == "confirmed"
+                    and rule["decision"] == trace["expected_decision"] == "deny"
+                    and trace["collection_folder"] == folder["name"])
             require(len(trace["requests"]) == len(folder["item"]) == 2)
             for i, (request, item) in enumerate(zip(trace["requests"], folder["item"])):
                 require(request["name"] == item["name"] and request["url"] == item["request"]["url"]
-                        and request["method"] == item["request"]["method"])
+                        and request["method"] == item["request"]["method"] == op["method"])
                 require(isinstance(request["name"], str))
                 titles = request["assertions"]
                 require(titles == [name for event in item["event"] if event["listen"] == "test"
@@ -120,7 +123,8 @@ def build(manifest, collection, run=None, policy=None):
                                           "name": request["name"], "assertions": titles})
             n += 1
         bindings.append(entry)
-    require(sorted(b["rule"]["binding_index"] for b in bindings) == list(range(len(bindings))))
+    bindings.sort(key=lambda b: b["rule"]["binding_index"])
+    require(all(b["rule"]["binding_index"] == i for i, b in enumerate(bindings)))
     require(not unbound.intersection(b["test_id"] for b in bindings))
     require(manifest["generated_requests"] == 2 * n)
     return {
@@ -141,7 +145,7 @@ def markdown(report):
              f"| Template IDs | {len(cat['templates'])} |",
              f"| Unbound definitions | {len(cat['unbound'])} |"]
     for status, count in report["binding_counts"].items():
-        lines.append(f"| Bindings · {status} | {count} |")
+        lines.append(f"| Bindings - {status} | {count} |")
     lines += [f"| Generated requests | {report['generated_requests']} |", "",
               "## Execution", "", f"Run status **{run['status']}**. {run['next']}", "",
               "Executed, passed and failed scenarios are **unknown**. JUnit counts assertions only.", ""]
@@ -156,23 +160,23 @@ def markdown(report):
     for b in report["bindings"]:
         rule = b["rule"]
         operation = quote(b["operation"], safe="/{} -._")
-        lines += [f"### {b['test_id']} · `{operation}`", "",
-                  f"- `bindings[{rule['binding_index']}]` · {rule['review_state']} · {rule['decision']}"]
+        lines += [f"### {b['test_id']} - `{operation}`", "",
+                  f"- `bindings[{rule['binding_index']}]` - {rule['review_state']} - {rule['decision']}"]
         if rule["allowed_statuses"]:
             lines.append("- Allowed responses " + ", ".join(map(str, rule["allowed_statuses"])))
-        lines.append(f"- **{b['status']}** · {b['next']}")
+        lines.append(f"- **{b['status']}** - {b['next']}")
         if b["missing"]:
             lines.append("- Missing " + ", ".join(b["missing"]))
         for req in b["requests"]:
             name = quote(req["name"], safe=" ().-")
-            lines.append(f"- Collection item {req['folder_index']}, request {req['request_index']} · {name}")
+            lines.append(f"- Collection item {req['folder_index']}, request {req['request_index']} - {name}")
             lines.extend("  - " + quote(t, safe=" ().-") for t in req["assertions"])
         lines.append("")
     lines += ["## Remaining scope", "", "Structural matches do not establish authorization policy.",
               "Review unbound candidates with the API owner. No framework compliance is implied.", ""]
     pending = sorted(set(cat["unbound"]).intersection(cat["structural_candidates"]))
-    lines.append("- Supported templates · " + ", ".join(cat["templates"]))
-    lines.append("- Unbound structural candidates · " + (", ".join(pending) or "none"))
+    lines.append("- Supported templates - " + ", ".join(cat["templates"]))
+    lines.append("- Unbound structural candidates - " + (", ".join(pending) or "none"))
     return "\n".join(lines)
 
 
@@ -195,11 +199,11 @@ def main(argv=None):
             policy = check_answers(parse_yaml(args.spec), parse_yaml(args.profile),
                                    read_answers(args.answers), manifest, collection)
         report = build(manifest, collection, run, policy)
+        print(markdown(report) if args.format == "markdown" else json.dumps(report, indent=2))
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         print("Cannot verify report inputs. Check the package, matching run and optional draft inputs. "
               "Regenerate older artifacts with the current tools.", file=sys.stderr)
         return 1
-    print(markdown(report) if args.format == "markdown" else json.dumps(report, indent=2))
     return 0
 
 

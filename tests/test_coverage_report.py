@@ -28,6 +28,7 @@ class CoverageTests(unittest.TestCase):
         for group in ("actors", "resources"):
             for fixture in ready[group].values():
                 fixture["fixture_status"] = "verified"
+        cls.ready = ready
         cls.package = generate(cls.spec, ready, ROOT)
         cls.manifest = cls.package["coverage-manifest.json"]
         cls.collection = cls.package["security.collection.json"]
@@ -70,6 +71,25 @@ class CoverageTests(unittest.TestCase):
                 self.assertEqual(2, len(report["bindings"][0]["requests"]))
                 self.assertIn("unknown", markdown(report))
 
+    def test_profile_order_and_collection_order_are_independent(self):
+        profile = deepcopy(self.ready)
+        extra = deepcopy(profile["bindings"][0])
+        extra.update(test_id="AUTHZ-OBJ-002", isolation_verified=True)
+        extra["operation"]["method"] = "PATCH"
+        profile["bindings"].insert(0, extra)
+        profile["authorization"].append({**profile["authorization"][0], "operation": "PATCH /orders/{orderId}"})
+        for review, expected in (("confirmed", "unsupported"), ("not_applicable", "not_applicable")):
+            extra["review_state"] = review
+            pkg = generate(self.spec, profile, ROOT)
+            report = build(pkg["coverage-manifest.json"], pkg["security.collection.json"])
+            first, second = report["bindings"]
+            self.assertEqual(expected, first["status"])
+            self.assertEqual("AUTHZ-OBJ-002", first["test_id"])
+            self.assertEqual(0, second["requests"][0]["folder_index"])
+            self.assertEqual(1, second["rule"]["binding_index"])
+            self.assertEqual(1, report["binding_counts"][expected])
+            self.assertTrue(markdown(report).isascii())
+
     def test_mismatched_or_inconsistent_inputs(self):
         run = self.run_data(0, dict(total=3, passed=3, failed=0, errors=0, skipped=0))
         for change in ({"generation_sha256": None}, {"execution_status": "failed"},
@@ -77,6 +97,11 @@ class CoverageTests(unittest.TestCase):
                        {"executed_assertions": {**run["executed_assertions"], "total": 2}}):
             with self.assertRaises(ValueError):
                 build(self.manifest, self.collection, {**run, **change})
+        for field, value in (("profile_review_state", "proposed"), ("expected_decision", "allow")):
+            changed = deepcopy(self.manifest)
+            changed["generation_traceability"][0][field] = value
+            with self.assertRaises(ValueError):
+                build(changed, self.collection)
         changed = deepcopy(self.collection)
         changed["info"]["name"] = "other"
         with self.assertRaises(ValueError):
@@ -103,3 +128,7 @@ class CoverageTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(1, main(["--package", str(package), "--execution", "missing"]))
             self.assertFalse(output.getvalue())
+            with patch("coverage_report.markdown", side_effect=ValueError("PRIVATE")):
+                with redirect_stderr(io.StringIO()) as errors:
+                    self.assertEqual(1, main(["--package", str(package)]))
+                self.assertNotIn("PRIVATE", errors.getvalue())
