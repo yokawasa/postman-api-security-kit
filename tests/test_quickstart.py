@@ -68,11 +68,19 @@ class QuickstartTests(unittest.TestCase):
                 self.assertFalse(out.getvalue())
                 self.assertTrue(folder.exists())
 
+                run.side_effect = [None, subprocess.CalledProcessError(1, "import pip")]
+                with self.assertRaisesRegex(ValueError, "needs pip"):
+                    quickstart.environment(True)
+                self.assertTrue(folder.exists())
+
     def test_local_dependency_versions(self):
-        with patch.object(check_samples, "version", return_value="0.0"), self.assertRaises(ValueError):
-            check_samples.dependencies()
-        with patch.object(check_samples, "version", side_effect=check_samples.PackageNotFoundError), self.assertRaises(ValueError):
-            check_samples.dependencies()
+        check_samples.dependencies()
+        for error in (None, check_samples.PackageNotFoundError):
+            with self.subTest(error=error), patch.object(check_samples, "version", return_value="0.0",
+                                                        side_effect=error) as lookup:
+                with self.assertRaisesRegex(ValueError, "^Need "):
+                    check_samples.dependencies()
+                lookup.assert_called_once()
 
     def test_missing_suite_is_not_success(self):
         with patch.object(check_samples, "GROUPS", {"Absent": "no_such_test.py"}), \

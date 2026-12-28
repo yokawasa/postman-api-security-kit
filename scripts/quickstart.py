@@ -39,6 +39,12 @@ def environment(install):
     probe = ("import sys; from pathlib import Path; "
              "sys.exit(sys.prefix == sys.base_prefix or Path(sys.prefix).resolve() != Path('.venv').resolve())")
     subprocess.run([python, "-I", "-c", probe], cwd=ROOT, check=True)
+    try:
+        subprocess.run([python, "-I", "-c", "import pip"], cwd=ROOT,
+                       stderr=subprocess.DEVNULL, check=True)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError("This shortcut needs pip in .venv. Check .venv/bin/python -m ensurepip "
+                         "or use your environment manager.") from exc
     if install:
         subprocess.run([python, "-I", "-m", "pip", "--require-virtualenv", "install",
                         "-r", "requirements-dev.txt"], cwd=ROOT, check=True)

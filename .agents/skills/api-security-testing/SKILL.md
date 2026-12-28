@@ -84,7 +84,7 @@ On every planning turn, keep two decisions separate.
 
 ## Policy decisions
 
-- When the access rule is missing, ask who may read first. Offer plain
+- For a supported read with no access rule, ask who may read. Offer plain
   choices such as owner only, shared within one tenant, another rule or
   unknown. Never preselect an answer. Defer labels until the relationship
   is clear. If the user needs to check a fact, mark it pending and stop.
