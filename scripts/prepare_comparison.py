@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare text-only planning tasks and a separate blank reviewer log."""
+import argparse
 import csv
 import hashlib
 import json
@@ -70,6 +71,7 @@ def prepare(output: Path, revision: str) -> None:
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     output = Path(tempfile.mkdtemp(prefix="planning-comparison-"))
     prepare(output, revision)
