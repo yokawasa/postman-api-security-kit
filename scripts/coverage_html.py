@@ -126,6 +126,8 @@ def render(report):
     scope = "".join(f'<div class="row line">{label}<b>{n}</b></div>' for label, n in metrics)
     counts = "".join(f'<span>{badge(k)} <b>{v}</b></span>' for k, v in report["binding_counts"].items())
     rows = "\n".join(binding(row) for row in report["bindings"])
+    guidance = ("Expand or collapse bindings to inspect prerequisites or planned checks. "
+                "Individual assertion outcomes are unknown." if rows else "No profile bindings supplied.")
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'">
@@ -146,9 +148,9 @@ def render(report):
 <section><div class="row"><h2>Profile bindings</h2><strong>{report['generated_requests']} generated requests</strong></div>
 <div class="tags">{counts}</div>
 <p>Matched answer policy &middot; {escape(report['matched_answer_policy'] or 'unverified')}</p>
-<p>Expand a binding to inspect prerequisites or planned checks. Individual assertion outcomes are unknown.</p>
+<p>{guidance}</p>
 </section>
-{rows or '<p>No profile bindings supplied.</p>'}
+{rows}
 <section><h2>Remaining scope</h2><p>Supported templates</p>{chips(cat['templates'])}
 <p>Unbound structural candidates ({len(pending)}). Review these with the API owner.</p>{chips(pending)}
 </section>

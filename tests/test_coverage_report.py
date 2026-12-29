@@ -72,11 +72,24 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("scenarios remain <strong>unknown", page)
         self.assertIn("4 reported assertions", page)
 
+    def test_html_empty_profile_and_invalid_totals(self):
+        package = generate(self.spec, {**self.profile, "bindings": []}, ROOT)
+        page = html_report(build(package["coverage-manifest.json"], package["security.collection.json"]))
+        self.assertIn("No profile bindings supplied", page)
+        self.assertNotIn("<details", page)
+        self.assertNotIn("Expand or collapse", page)
+        for total in (0, 2):
+            counts = dict(total=total, passed=1, failed=0, errors=0, skipped=0)
+            with self.assertRaises(ValueError):
+                build(self.manifest, self.collection, self.run_data(0, counts))
+
     def test_html_is_inert_and_preserves_text(self):
         report = build(self.manifest, self.collection)
         hostile = '</bdi><script>alert(1)</script><img src="x" onerror="x">& 注文'
         binding = report["bindings"][0]
-        binding["operation"] = hostile
+        binding.update(operation=hostile, next=hostile, missing=[hostile])
+        report["matched_answer_policy"] = hostile
+        report["catalog"]["templates"] = [hostile]
         binding["requests"][0].update(name=hostile, assertions=[hostile])
         page = html_report(report)
         tags, text = [], []
@@ -91,7 +104,7 @@ class CoverageTests(unittest.TestCase):
         parser = Reader()
         parser.feed(page)
         parser.close()
-        self.assertEqual(3, text.count(hostile))
+        self.assertEqual(7, "".join(text).count(hostile))
         for tag, attrs in tags:
             self.assertNotIn(tag, {"script", "link", "img", "iframe", "object", "form", "base"})
             self.assertFalse({"href", "src", "style"} & attrs.keys())
@@ -237,7 +250,9 @@ class CoverageTests(unittest.TestCase):
                 self.assertEqual(1, main(["--package", str(package), "--format", "html",
                                           "--execution", str(mismatch)]))
             self.assertFalse(output.getvalue())
-            with patch("coverage_report.markdown", side_effect=ValueError("PRIVATE")):
-                with redirect_stderr(io.StringIO()) as errors:
-                    self.assertEqual(1, main(["--package", str(package)]))
-                self.assertNotIn("PRIVATE", errors.getvalue())
+            for fmt, renderer in (("markdown", "markdown"), ("html", "html_report")):
+                with patch("coverage_report." + renderer, side_effect=ValueError("PRIVATE")):
+                    with redirect_stderr(io.StringIO()) as errors, redirect_stdout(io.StringIO()) as out:
+                        self.assertEqual(1, main(["--package", str(package), "--format", fmt]))
+                    self.assertFalse(out.getvalue())
+                    self.assertNotIn("PRIVATE", errors.getvalue())

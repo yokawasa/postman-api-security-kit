@@ -37,7 +37,7 @@ python scripts/coverage_report.py --package "$work/package" --format json > "$wo
 python scripts/coverage_report.py --package "$work/package" --format html > "$work/coverage.html"
 ```
 
-**For a browser view**, open `$work/coverage.html`. On GitHub, use **Download raw file** on an HTML sample and open it locally. Each report works offline without JavaScript. The chart shows assertion totals when available. Expand a binding to see missing prerequisites or planned checks. Leave the bindings you want to print open.
+**For a browser view**, open `$work/coverage.html`. On GitHub, use **Download raw file** on an HTML sample and open it locally. Each report works offline without JavaScript. The chart shows assertion totals when available. Bindings start open. Select a heading to collapse or reopen its details. Leave the bindings you want to print open.
 
 Markdown goes to stdout and JSON to `$work/coverage.json`. Expect one blocked binding and zero generated requests. A structural candidate is a distinct definition with at least one matching operation. Template support counts definitions too. A single definition can have multiple operation bindings. Do not add these rows together.
 

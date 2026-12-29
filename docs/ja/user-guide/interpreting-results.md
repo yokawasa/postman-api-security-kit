@@ -29,7 +29,7 @@ python scripts/coverage_report.py --package "$work/package" --format json > "$wo
 python scripts/coverage_report.py --package "$work/package" --format html > "$work/coverage.html"
 ```
 
-**ブラウザで見る場合**は `$work/coverage.html` を開きます。GitHub 上の HTML サンプルは「Download raw file」で保存してから開いてください。外部通信や JavaScript は不要です。グラフは実行結果がある場合にアサーションの内訳を示します。各ルールを開閉して、不足条件や検査予定の項目を確認できます。印刷時は必要なルールを開いておきます。
+**ブラウザで見る場合**は `$work/coverage.html` を開きます。GitHub 上の HTML サンプルは「Download raw file」で保存してから開いてください。外部通信や JavaScript は不要です。グラフは実行結果がある場合にアサーションの内訳を示します。最初は各ルールの詳細が開いています。見出しを選ぶと、不足条件や検査予定の項目を折りたたんだり再表示したりできます。印刷時は必要なルールを開いておきます。
 
 Markdown は標準出力、JSON は `$work/coverage.json` に出ます。例では1件がブロックされ、生成リクエストは0件です。構造上の候補は、操作が1つ以上一致した定義の数です。テンプレート対応数や Profile のルール数とは別に読みます。1つの定義に複数の操作を紐付けられるため、各行を合計しないでください。
 
