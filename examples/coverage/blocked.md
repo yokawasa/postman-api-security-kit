@@ -20,6 +20,12 @@ Executed, passed and failed scenarios are **unknown**. JUnit counts assertions o
 
 Assertion results unavailable.
 
+## Rule evidence
+
+Fully observed 0 of 1 confirmed rules.
+
+- `rule-58ec590992cffc96ba7e5394` deny (confirmed) - unknown
+
 ## Profile and generated checks
 
 Matched answer policy unverified.

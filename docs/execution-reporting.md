@@ -82,6 +82,7 @@ The execution summary reports independently:
 | `generated_requests` | Requests in the generated Collection (two for current BOLA) |
 | `executed_assertions` | JUnit test-case results (total, passed, failed, skipped, errors) |
 | `execution_status` | passed, failed or incomplete; not a security grade |
+| `assertion_outcomes` | Optional pass/fail values in Collection request and assertion order. The runner requires unique, complete JUnit suite and case matches, consistent suite counts and a matching CLI exit code. |
 | `coverage.executed_scenarios` | `null`: aggregate JUnit cannot reliably identify all executed catalog scenarios |
 
 The CLI prints these separate counts and the unknown scenario-level execution status. Missing JUnit is an unknown result, not zero failed assertions; skipped assertions are not verified. No overall "security coverage percentage" is inferred from `passed/total` assertions. That statistic only describes the **observed assertions**. Additional per-request/test-ID traceability will be required before reporting scenario execution coverage.

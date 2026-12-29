@@ -22,6 +22,12 @@ Executed, passed and failed scenarios are **unknown**. JUnit counts assertions o
 | ---: | ---: | ---: | ---: | ---: |
 | 3 | 1 | 2 | 0 | 0 |
 
+## Rule evidence
+
+Fully observed 0 of 1 confirmed rules.
+
+- `rule-58ec590992cffc96ba7e5394` deny (confirmed) - unknown
+
 ## Profile and generated checks
 
 Matched answer policy unverified.
@@ -34,6 +40,7 @@ Matched answer policy unverified.
 - Collection item 0, request 0 - `1. Owner baseline (must pass)`
   - `Owner can read the fixture before negative testing`
 - Collection item 0, request 1 - `2. Non-owner access (must be denied)`
+  - Rule `rule-58ec590992cffc96ba7e5394`
   - `Expected authorization denial status`
   - `Owner canary is not disclosed to non-owner`
 

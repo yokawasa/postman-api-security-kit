@@ -7,6 +7,7 @@ No HTTP requests are sent; unsupported and blocked tests are reported separately
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -166,6 +167,33 @@ def assertion_names(test_lines: list[str]) -> list[str]:
     ]
 
 
+def rule_id(operation, resource, actor):
+    key = json.dumps([operation, resource, actor], separators=(",", ":"))
+    return "rule-" + hashlib.sha256(key.encode()).hexdigest()[:24]
+
+
+def rule_plans(profile):
+    """Link declared decisions to binding positions, even before generation."""
+    plans = {}
+    for rule in profile["authorization"]:
+        key = rule["operation"], rule["resource"], rule["actor"]
+        plans[key] = {"rule_id": rule_id(*key), "operation": key[0],
+                      "decision": rule["decision"], "checks": []}
+    for index, binding in enumerate(profile["bindings"]):
+        if binding["review_state"] == "not_applicable" or binding["decision"] == "invariant":
+            continue
+        operation = "{method} {path}".format(**binding["operation"])
+        for resource in binding["resources"]:
+            actors = [(binding["actor"], "denial" if binding["test_id"] in SUPPORTED_IDS else "manual")]
+            if binding["test_id"] in SUPPORTED_IDS and len(binding["resources"]) == 1:
+                actors.append((profile["resources"][resource]["owner_actor"], "baseline"))
+            for actor, leg in actors:
+                plan = plans.get((operation, resource, actor))
+                if plan:
+                    plan["checks"].append({"binding_index": index, "leg": leg})
+    return list(plans.values())
+
+
 def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
     if not valid_base_url(profile.get("target", {}).get("base_url")):
         raise GenerationError("Invalid target base URL")
@@ -254,6 +282,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
         "structural_candidate_ids": [row["test_id"] for row in plan["results"]
                                      if row["candidate_operations"]],
         "generation_traceability": traceability,
+        "rule_plans": rule_plans(profile),
         "outcomes": outcomes,
         "notice": ("Generated does not mean executed, passed or safe for production. "
                    "All environment values are deliberately blank. "

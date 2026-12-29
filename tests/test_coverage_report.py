@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from coverage_report import build, check_answers, html_report, main, markdown
 from generate_postman import generate, write_package
 from plan_applicability import parse_yaml
-from run_security_tests import artifact_digest, summary
+from run_security_tests import artifact_digest, summary, summarize_junit
+from authorization_matrix import matrix
 from skill_workflow import propose
 
 
@@ -40,6 +41,71 @@ class CoverageTests(unittest.TestCase):
         data = summary(self.manifest, code, counts)
         data["generation_sha256"] = artifact_digest(self.manifest, self.collection)
         return data
+
+    def test_named_junit_requires_exact_suites_and_assertions(self):
+        import xml.etree.ElementTree as ET
+
+        root = ET.Element("testsuites")
+        trace = self.manifest["generation_traceability"][0]
+        for i, req in enumerate(trace["requests"]):
+            suite = ET.SubElement(root, "testsuite", name=trace["collection_folder"] + " / " + req["name"],
+                                  tests=str(len(req["assertions"])), failures=str(i), errors="0")
+            for title in reversed(req["assertions"]):
+                case = ET.SubElement(suite, "testcase", name=title)
+            if i:
+                ET.SubElement(case, "failure", type="AssertionFailure", message="PRIVATE")
+        with tempfile.TemporaryDirectory() as tmp:
+            def read(xml):
+                path = Path(tmp) / "report.xml"
+                ET.ElementTree(xml).write(path, encoding="utf-8")
+                outcomes = []
+                counts = summarize_junit(path, self.manifest, outcomes)
+                return counts, outcomes
+
+            counts, outcomes = read(root)
+            self.assertEqual(["passed", "failed", "passed"], outcomes)
+            run = dict(self.run_data(1, counts), assertion_outcomes=outcomes)
+            report = build(self.manifest, self.collection, run)
+            self.assertEqual("failed", report["rule_evidence"]["rules"][0]["result"])
+            self.assertNotIn("PRIVATE", json.dumps(report))
+            for change in (lambda x: x[1].set("name", x[0].get("name")),
+                           lambda x: x[1][0].set("name", x[1][1].get("name")),
+                           lambda x: x[1].remove(x[1][0]),
+                           lambda x: ET.SubElement(x[0][0], "skipped"),
+                           lambda x: ET.SubElement(x[0][0], "error"),
+                           lambda x: x[1].set("failures", "0")):
+                edited = deepcopy(root)
+                change(edited)
+                self.assertEqual([], read(edited)[1])
+
+    def test_tenant_evidence_requires_owner_and_distinguishes_untested_peer(self):
+        spec = parse_yaml(ROOT / "examples/openapi/orders-tenant.yaml")
+        profile = parse_yaml(ROOT / "examples/security-profile-tenant.example.yaml")
+        ids = {r["actor"]: r["current"]["rule_id"] for r in matrix(spec, profile)["rows"]}
+        profile["authorization"].reverse()
+        profile["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for group in ("actors", "resources"):
+            for fixture in profile[group].values():
+                fixture["fixture_status"] = "verified"
+        pkg = generate(spec, profile, ROOT)
+        m, c = pkg["coverage-manifest.json"], pkg["security.collection.json"]
+        for results, expected in ((["passed"] * 3, "passed"),
+                                  (["failed", "passed", "passed"], "unknown"),
+                                  (["passed", "passed", "failed"], "failed")):
+            failed = results.count("failed")
+            run = summary(m, failed, dict(total=3, passed=3-failed, failed=failed, errors=0, skipped=0))
+            run["generation_sha256"] = artifact_digest(m, c)
+            self.assertEqual(0, build(m, c, run)["rule_evidence"]["fully_observed"])
+            run["assertion_outcomes"] = results
+            data = build(m, c, run)["rule_evidence"]
+            self.assertEqual(2, data["confirmed"])
+            self.assertEqual(1 if expected == "unknown" else 2, data["fully_observed"])
+            self.assertEqual({ids["owner"]: results[0], ids["foreign_tenant_user"]: expected,
+                              ids["same_tenant_peer"]: "unknown"},
+                             {r["rule_id"]: r["result"] for r in data["rules"]})
+            run["assertion_outcomes"] = results[:2]
+            with self.assertRaises(ValueError):
+                build(m, c, run)
 
     def test_user_guide_samples(self):
         samples = ROOT / "examples/coverage"
