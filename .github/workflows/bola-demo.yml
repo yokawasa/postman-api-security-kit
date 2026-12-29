@@ -6,6 +6,8 @@ on:
       - "examples/demo/**"
       - "scripts/generate_postman.py"
       - "scripts/coverage_report.py"
+      - "scripts/coverage_html.py"
+      - "examples/coverage/**"
       - "tests/test_coverage_report.py"
       - "scripts/run_security_tests.py"
       - "scripts/execution_approval.py"
@@ -134,10 +136,12 @@ jobs:
               args=(--package "/tmp/bola-$variant-package" --execution "$run/security-execution.json")
               python scripts/coverage_report.py "${args[@]}" > "$run/coverage.md"
               python scripts/coverage_report.py "${args[@]}" --format json > "$run/coverage.json"
+              python scripts/coverage_report.py "${args[@]}" --format html > "$run/coverage.html"
               expected=passed
               if [[ "$mode" == vulnerable ]]; then expected=failed; fi
               actual=$(python -c 'import json, sys; print(json.load(sys.stdin)["execution"]["status"])' < "$run/coverage.json")
               test "$actual" = "$expected"
+              grep -Fq ">$expected</span>" "$run/coverage.html"
             done
           done
       - name: Upload synthetic demo reports

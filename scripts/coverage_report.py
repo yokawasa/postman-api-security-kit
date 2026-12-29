@@ -7,6 +7,7 @@ import re
 import sys
 from urllib.parse import quote
 
+from coverage_html import render as html_report
 from generate_postman import assertion_names, generate
 from plan_applicability import parse_yaml
 from run_security_tests import artifact_digest, summary
@@ -184,7 +185,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--execution", type=Path)
-    parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    parser.add_argument("--format", choices=("markdown", "json", "html"), default="markdown")
     for name in ("answers", "spec", "profile"):
         parser.add_argument("--" + name, type=Path)
     args = parser.parse_args(argv)
@@ -199,7 +200,12 @@ def main(argv=None):
             policy = check_answers(parse_yaml(args.spec), parse_yaml(args.profile),
                                    read_answers(args.answers), manifest, collection)
         report = build(manifest, collection, run, policy)
-        print(markdown(report) if args.format == "markdown" else json.dumps(report, indent=2))
+        if args.format == "html":
+            print(html_report(report))
+        elif args.format == "json":
+            print(json.dumps(report, indent=2))
+        else:
+            print(markdown(report))
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         print("Cannot verify report inputs. Check the package, matching run and optional draft inputs. "
               "Regenerate older artifacts with the current tools.", file=sys.stderr)

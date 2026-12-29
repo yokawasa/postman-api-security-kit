@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-T675DyjBNi5ZaBdgcuf/Gny+xGtUse2hD39cMbWpaHw='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API authorization coverage &middot; passed</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#f3f6fa;color:#172840;font:15px/1.55 system-ui,sans-serif;
+      font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main {max-width:1080px;margin:auto;padding:32px 24px}
+header {background:#14253f;color:white;padding:28px 32px;border-radius:18px;
+        background-image:radial-gradient(circle at 90% 110%,transparent 86px,#233959 87px 116px,transparent 117px)}
+small {color:#ffae81;font-weight:750;letter-spacing:.15em}
+h1,h2,h3,p,ul {margin:0}
+h1 {font-size:clamp(26px,4vw,38px);letter-spacing:-.04em;margin-top:7px;line-height:1.2}
+h2 {font-size:20px;letter-spacing:-.02em}
+h3 {font-size:15px}
+p,footer {color:#51627a;margin-top:10px}
+footer {text-align:center;font-size:13px;padding:12px}
+section,details {background:white;border:1px solid #dce3ec;border-radius:15px;padding:22px 24px;margin-top:16px}
+.grid {display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.grid>* {min-width:0}
+.row,.tags {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row {justify-content:space-between}
+.badge,code {font-size:13px;border-radius:6px;padding:3px 9px;background:#edf2fa;color:#324e73}
+.badge {font-weight:700;border-radius:20px;text-transform:capitalize}
+.failed {color:#a42343;background:#ffe9ee}
+.passed {color:#096550;background:#d9f6ed}
+.blocked,.incomplete {color:#884a03;background:#fff1d6}
+.chart {display:flex;align-items:center;gap:24px;margin:16px 0}
+svg {width:136px;max-width:42%;height:auto}
+.stats {display:grid;flex:1;grid-template-columns:repeat(2,1fr);gap:12px;line-height:1.3}
+.stats b {display:block;font-size:24px}
+.stats span {font-size:13px;color:#475970}
+i {display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.line {border-bottom:1px solid #e2e8f0;padding:8px 0}
+.line b {font-size:18px}
+.note {padding:12px 15px;background:#f3f6fa;border-radius:9px;font-size:14px}
+.tags {margin-top:12px;gap:7px}
+summary {cursor:pointer;font-weight:700}
+summary::marker {color:#51627a}
+summary code {margin:0 8px}
+summary .badge {display:inline-block}
+article {padding:14px 16px;background:#f6f8fc;border-radius:9px;margin-top:10px}
+article small {color:#49617f;letter-spacing:.06em}
+ul {padding-left:20px;color:#384e69}
+li::marker {color:#657e98}
+@media(max-width:760px){
+ main {padding:14px}
+ header,section,details {padding:16px}
+ .grid {display:block}
+ .chart {gap:12px}
+ summary code {margin:0}
+}
+@media print {
+ body {background:white;font-size:11pt;print-color-adjust:exact}
+ main {padding:0}
+ header {background:white;color:#14253f;padding:0}
+ header small {color:#753610}
+ section,details,article {break-inside:avoid}
+}
+i.passed{background:#13816b}i.failed{background:#cc3656}i.errors{background:#7749ad}i.skipped{background:#b36c10}</style></head>
+<body><main>
+<header><small>POSTMAN API SECURITY KIT</small><h1>API authorization coverage</h1></header>
+<div class="grid">
+<section><div class="row"><h2>Execution</h2><span class="badge passed">passed</span></div>
+<div class="chart">
+<svg viewBox="0 0 140 140" role="img" aria-label="3 reported assertions">
+<circle cx="70" cy="70" r="60" fill="none" stroke="#13816b" stroke-width="14" pathLength="100" stroke-dasharray="100.0 100" stroke-dashoffset="0.0" transform="rotate(-90 70 70)"/>
+<g text-anchor="middle" fill="#172840"><text x="70" y="73" font-size="32" font-weight="700">3</text>
+<text x="70" y="92" font-size="12">Assertions</text></g></svg>
+<div class="stats"><span><b>3</b><i class="passed"></i>Passed</span><span><b>0</b><i class="failed"></i>Failed</span><span><b>0</b><i class="errors"></i>Errors</span><span><b>0</b><i class="skipped"></i>Skipped</span></div></div>
+<p>Review untested operations. Passing assertions do not establish API security.</p>
+<p class="note">Executed, passed and failed scenarios remain <strong>unknown</strong>. JUnit counts assertions only.</p>
+</section>
+<section><h2>Catalog scope</h2><div class="row line">Catalog definitions<b>54</b></div><div class="row line">With structural matches<b>19</b></div><div class="row line">Supported template IDs<b>3</b></div><div class="row line">Unbound definitions<b>53</b></div>
+<p>Structural matches do not establish access rules. These counts overlap.</p></section>
+</div>
+<section><div class="row"><h2>Profile bindings</h2><strong>2 generated requests</strong></div>
+<div class="tags"><span><span class="badge generated">generated</span> <b>1</b></span><span><span class="badge blocked">blocked</span> <b>0</b></span><span><span class="badge unsupported">unsupported</span> <b>0</b></span><span><span class="badge not_applicable">not applicable</span> <b>0</b></span></div>
+<p>Matched answer policy &middot; unverified</p>
+<p>Expand or collapse bindings to inspect prerequisites or planned checks. Individual assertion outcomes are unknown.</p>
+</section>
+<details open><summary><code>AUTHZ-OBJ-001</code>
+<bdi>GET /orders/{orderId}</bdi> <span class="badge generated">generated</span></summary>
+<p>Binding 0 &middot; confirmed &middot; deny &middot; Allowed responses 403, 404</p><p>Check the separate execution summary and review any failures.</p><article><small>COLLECTION ITEM 0 / REQUEST 0</small>
+<h3><bdi>1. Owner baseline (must pass)</bdi></h3><ul><li><bdi>Owner can read the fixture before negative testing</bdi></li></ul></article><article><small>COLLECTION ITEM 0 / REQUEST 1</small>
+<h3><bdi>2. Non-owner access (must be denied)</bdi></h3><ul><li><bdi>Expected authorization denial status</bdi></li><li><bdi>Owner canary is not disclosed to non-owner</bdi></li></ul></article></details>
+<section><h2>Remaining scope</h2><p>Supported templates</p><div class="tags"><code>AUTHZ-OBJ-001</code><code>AUTHZ-OBJ-004</code><code>AUTHZ-TENANT-001</code></div>
+<p>Unbound structural candidates (18). Review these with the API owner.</p><div class="tags"><code>AUTHN-IDENTITY-001</code><code>AUTHN-IDENTITY-002</code><code>AUTHN-TOKEN-001</code><code>AUTHN-TOKEN-002</code><code>AUTHN-TOKEN-003</code><code>AUTHN-TOKEN-004</code><code>AUTHZ-FUNC-001</code><code>AUTHZ-OBJ-002</code><code>AUTHZ-OBJ-006</code><code>AUTHZ-OBJ-008</code><code>AUTHZ-OBJ-009</code><code>AUTHZ-PROP-001</code><code>AUTHZ-PROP-002</code><code>AUTHZ-PROP-004</code><code>AUTHZ-PROP-005</code><code>AUTHZ-PROP-008</code><code>AUTHZ-TENANT-001</code><code>AUTHZ-TENANT-002</code></div>
+</section>
+<footer>Private report &middot; No framework compliance is implied.</footer>
+</main></body></html>
