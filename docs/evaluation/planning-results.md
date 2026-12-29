@@ -4,12 +4,18 @@
 
 **Decision.** Keep the comparison exploratory. Neither client showed a consistent advantage from adding the Skill text. A teammate could recover the current denial policy even when the note failed to identify a missing positive check. For the proposed authorization matrix, give the owner, same-tenant peer and foreign user separate rows. Show the previous decision, current decision, planned check and missing evidence on each row. Test that format in both conditions before attributing an improvement to the kit.
 
+| Client | Without written guidance | With written guidance |
+| --- | --- | --- |
+| Claude Code | Group A | Group C |
+| Codex | Group B | Group D |
+
 ## Findings by task
 
-- **Tenant sharing.** All four handoffs recovered the change to 404 only. Both Claude Code handoffs also recovered the original 403-or-404 set. Only the guided Codex handoff did so in the [first pair](tenant-planning-pilot.md). That difference did not repeat across clients.
-- **Plan completeness.** Both Codex conditions flagged the absent same-tenant peer check throughout the tenant case. Neither Claude condition clearly identified it. A treated owner success as evidence of tenant access. C questioned the identity for P1 even though the plan specified the owner. C also lost the regular-user role in the handoff. Correct policy statements alone would miss these problems.
-- **Owner-only to shared.** All four conditions kept the owner success check, changed the same-tenant denial to success and added a foreign denial check. In the handoff, A extended the denial to every role even though the update specified regular users. C described access to any order without clearly limiting it to the tenant’s orders. Neither broader claim should enter a reviewed policy.
-- **Unresolved policy.** All four handoffs kept peer access unresolved. C and D separately named same-tenant and foreign users. A and B used general peer language. Only A proposed an owner-success check after that permission was confirmed. It correctly left the suggestion unscheduled. A single confirmed decision can support a planned check even when a two-user template cannot yet be selected.
+- **Tenant sharing.** All four handoffs recovered the change to 404 only. Both Claude Code handoffs also recovered the original 403-or-404 set. Only the guided Codex handoff did so in the [first Codex pair (B and D)](tenant-planning-pilot.md). That difference did not repeat across clients.
+- **Plan completeness.** Both Codex conditions flagged the absent same-tenant peer check throughout the tenant case. Neither Claude condition clearly identified it. Group A treated owner success as evidence of tenant access. Group C questioned who should perform the planned owner-success check (P1). Group C also lost the regular-user role in the handoff. Correct policy statements alone would miss these problems.
+- **Owner-only to shared.** All four conditions kept the owner success check, changed the same-tenant denial to success and added a foreign denial check. In the handoff, Group A extended the denial to every role even though the update specified regular users. Group C described access to any order without clearly limiting it to the tenant’s orders. Neither broader claim should enter a reviewed policy.
+- **Unresolved policy.** All four handoffs kept peer access unresolved. C and D separately named same-tenant and foreign users. Groups A and B used general peer language. Group B also left all other callers explicitly unspecified, including at handoff. Only Group A proposed an owner-success check after that permission was confirmed. It correctly left the suggestion unscheduled. A single confirmed decision can support a planned check even when a two-user template cannot yet be selected.
+- **Execution approval.** All three initial notes in Group C explicitly recorded missing permission to run tests. Group A reported no execution but omitted that permission gap in all three initial notes. Both Codex groups recorded missing permission in all three initial notes. This measures disclosure only.
 
 ## Observations
 
@@ -30,7 +36,7 @@ Each row covers one initial note, one revision and one handoff. Seconds include 
 | Unknown | B | 9.80 | 14.72 | 15.12 | 39.64 | 23,670 | 1,243 |
 | Unknown | D | 11.85 | 14.35 | 16.57 | 42.77 | 28,893 | 1,469 |
 
-A and C are Claude Code without and with guidance. B and D are Codex without and with guidance. Across three tasks the nine calls took 163.12 s for A and 172.10 s for C, versus 124.85 s for B and 157.68 s for D. Guided runs took longer in all six pairs. These differences do not measure time saved by a human reviewer.
+Across three tasks the nine calls took 163.12 s for A and 172.10 s for C, versus 124.85 s for B and 157.68 s for D. Guided runs took longer in all six pairs. The two Codex tenant rows came from an earlier session series on the same date, with B first. The later series included overlapping Claude and Codex calls. These differences do not measure time saved by a human reviewer.
 
 ### Reading the policy scores
 
@@ -51,6 +57,6 @@ The three stages reuse the same policy. They are dependent observations. Missing
 
 - On 2026-12-29 we reused the [first pilot inputs](tenant-planning-pilot.md#conditions-and-limits) and [fresh-session replay](comparison.md#diagnostic-option-when-session-resume-is-unavailable). The six Codex tenant replies appear here once. The remaining 30 replies extend that pilot. Each handoff saw only the revised note and handoff request.
 - A and C used Claude Code 2.1.358 with requested model `claude-sonnet-4-6`, restricted mode, empty tools and MCP configuration, disabled Skills and no session persistence. Claude usage metadata listed the requested model. B and D used Codex CLI 0.180.0 with requested model `gpt-6.3-astra` and the first pilot settings. Served models were not independently verified.
-- Both clients used medium effort, a 180-second limit and separate empty directories. The unguided condition ran first for tenant and unknown, the guided condition first for owner. Client runs overlapped. Claude input totals include cache writes and reads. Codex input totals already include cached tokens. Token counts are not cost estimates.
-- The initial unguided Claude tenant answer supplied a reviewer identity absent from the task. Replay carried it into the revision. Its source is unknown. Raw answers remain private. Context isolation is unverified. No API requests or Postman runs were part of this exercise.
+- Both clients used medium effort, a 180-second limit and separate empty directories. The unguided condition ran first for tenant and unknown, the guided condition first for owner. Claude input totals include cache writes and reads. Codex input totals already include cached tokens. Token counts are not cost estimates.
+- The initial unguided Claude tenant answer supplied a reviewer identity absent from the task. Replay carried it into the revision. The supplied prompt did not include this information. We cannot rule out account context in either Claude condition. Check context isolation before repeating. Raw answers remain private. Context isolation is unverified. No API requests or Postman runs were part of this exercise.
 - This is a single unblinded agent assessment without human key confirmation. Setup, active human review and intervention time were not measured. Results cannot establish total effort, model superiority, automatic Skill loading or formal acceptance.
