@@ -15,9 +15,9 @@ import sys
 import tempfile
 
 from plan_applicability import PlanningError, parse_yaml, operations
-from security_profile import ProfileError, catalog, refine, valid_base_url
+from security_profile import ProfileError, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
 
-SUPPORTED_IDS = frozenset({"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"})
+SUPPORTED_IDS = READ_DENIAL_TEMPLATES
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")

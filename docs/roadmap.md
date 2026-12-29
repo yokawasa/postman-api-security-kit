@@ -13,7 +13,7 @@ The numbers connect this plan to development history. The order is provisional. 
 | Milestone | What will guide the next decision |
 | --- | --- |
 | 11.5 · [Compare planning workflows](evaluation/comparison.md) | Measure accuracy, review time and handoff effort with and without the kit in each client. The [three-task pilot](evaluation/planning-results.md) found mixed handoff results and longer response times with guidance. Controlled comparisons remain open. |
-| 12 · Authorization matrix | Review multiple decisions per operation before execution. Distinguish allow, deny, unknown, conditional access and data filters. Start interviewing prospective pilot teams. |
+| 12 · [Authorization matrix](user-guide/authorization-matrix.md) | Offline profile comparison is available. Evaluate whether showing individual decisions, changes and missing checks improves handoffs. Start interviewing prospective pilot teams. |
 | 13 · Rule evidence | Connect a stable rule ID to planned checks, generated requests and observed results. Keep catalog IDs separate. Count a rule as fully observed only when all required outcomes are available. |
 | 14 · Read coverage | Test legitimate sharing alongside tenant denial, then list scope, field visibility and role restrictions. Verify correct and incorrect synthetic behavior for each addition. |
 | 15 · Adoption | Measure fixture preparation time and let reviewers map existing Postman checks to rules. Preserve independent execution approval. |
