@@ -84,6 +84,9 @@ On every planning turn, keep two decisions separate.
 
 ## Policy decisions
 
+- If several reads match and none was selected, ask which one first.
+  Use the requested operation when supplied. A single candidate may be
+  described directly, but never infer an access rule from a match.
 - For a supported read with no access rule, ask who may read. Offer plain
   choices such as owner only, shared within one tenant, another rule or
   unknown. Never preselect an answer. Defer labels until the relationship
@@ -122,6 +125,9 @@ Work from the repository root. Only with a permitted local command tool:
 1. Use [local inspection](references/profile-review.md#local-inspection)
    even on a read-only filesystem. If the requested operation is absent
    from the candidates, explain the limitation and stop before policy questions.
+   For a readiness request, follow the same reference's readiness steps
+   instead of repeating inspection. Explain the scope, the first unresolved
+   decision and one next action. Stop there for a report-only request.
 2. Apply **Policy decisions**. If writes are unavailable or prohibited, end
    with a policy summary and missing prerequisites. Do not promise a later
    write or supply unrequested commands.

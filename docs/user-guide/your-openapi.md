@@ -13,12 +13,27 @@ source .venv/bin/activate
 spec=examples/openapi/orders.yaml
 work=$(mktemp -d)
 echo "$work"
-python scripts/skill_workflow.py inspect --spec "$spec"
+python scripts/skill_workflow.py readiness --spec "$spec"
 ```
 
 Keep the printed directory path. It contains temporary files. Store reviewed work in an approved private location before leaving the session.
 
-For the sample, find `GET /orders/{orderId}` in `operations`. The helper looks for single-object reads with a path or query identifier. If `supported` is false or your operation is missing, stop the guided draft workflow. An unsupported operation tells you nothing about its security.
+Of five operations in the sample, only `GET /orders/{orderId}` qualifies for guided planning. Nineteen of 54 definitions have structural matches. Two template IDs match this one read. The specification cannot tell you whether owner-only access or tenant sharing applies. If the intended operation is missing, stop the guided draft and review scope.
+
+## Check readiness at a glance
+
+Without a profile, review and fixture counts are unknown. Try the bundled orders sample with its matching profile.
+
+```bash
+python scripts/skill_workflow.py readiness --spec examples/openapi/orders.yaml \
+  --profile examples/security-profile.example.yaml
+```
+
+Here no binding awaits review, but one is `blocked`. Two actors and one resource are unverified, and authorization and isolation remain outstanding. Replace both paths together for your files. Counts cover the entire profile and shared fixture requirements count once.
+
+Add `--json` to find each original rule by its zero-based `profile.bindings[].index` and see its `missing` categories. Operations without a matching binding are marked separately from those with only excluded bindings. Keep reports private because they include operation paths. Exit code 0 means the check completed. A declared `ready` binding still needs a separate generation check and execution approval.
+
+Try asking an agent, “Check readiness locally for this specification and profile. Summarize remaining gaps and give me one next step. Do not change files or contact an API.”
 
 ## 2. Review the starter profile
 

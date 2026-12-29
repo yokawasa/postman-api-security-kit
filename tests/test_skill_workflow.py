@@ -13,8 +13,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from plan_applicability import parse_yaml
-from security_profile import refine, validate_profile
-from skill_workflow import inspect, propose, read_answers, SkillWorkflowError, main
+from security_profile import refine, scaffold, validate_profile
+from skill_workflow import readiness, readiness_text, inspect, propose, read_answers, SkillWorkflowError, main
 
 
 class SkillWorkflowTests(unittest.TestCase):
@@ -36,6 +36,103 @@ class SkillWorkflowTests(unittest.TestCase):
         self.assertEqual([self.answers["operation"]], report["operations"])
         self.assertEqual("not_authorized", report["safety"]["execution"])
         self.assertNotIn("demo-owner-token", json.dumps(report))
+
+    def test_readiness_without_profile(self):
+        report = readiness(self.spec, ROOT)
+        self.assertEqual(inspect(self.spec, ROOT)["candidates"], report["candidates"])
+        self.assertEqual(5, report["operations_analyzed"])
+        self.assertEqual(1, report["guided_operations"])
+        self.assertEqual(["AUTHZ-OBJ-001", "AUTHZ-TENANT-001"], report["matching_template_ids"])
+        self.assertIsNone(report["profile"])
+        self.assertIn("unknown", readiness_text(report))
+        empty = {**self.spec, "paths": {}}
+        report = readiness(empty, ROOT)
+        self.assertFalse(report["candidates"])
+        self.assertIn("No guided read", report["next_steps"][0])
+        query = parse_yaml(ROOT / "examples/openapi/orders-query.yaml")
+        self.assertEqual(["AUTHZ-OBJ-004"], readiness(query, ROOT)["matching_template_ids"])
+
+    def test_readiness_distinct_counts_and_unbound_operations(self):
+        spec = deepcopy(self.spec)
+        spec["paths"]["/other/{orderId}"] = deepcopy(spec["paths"]["/orders/{orderId}"])
+        profile = scaffold(spec, ROOT)
+        report = readiness(spec, ROOT, profile)
+        details = report["profile"]
+        self.assertEqual(2, report["guided_operations"])
+        self.assertEqual([1], details["unbound_candidate_indices"])
+        self.assertEqual(len(profile["bindings"]), details["review_required"])
+        self.assertEqual(len(profile["actors"]) + len(profile["resources"]), details["unverified_fixtures"])
+        self.assertEqual([b["test_id"] for b in profile["bindings"]],
+                         [b["test_id"] for b in details["bindings"]])
+        self.assertIn("no matching binding", readiness_text(report))
+
+    def test_readiness_mixed_exclusions(self):
+        spec = deepcopy(self.spec)
+        profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
+        for path in ("/other/{orderId}", "/third/{orderId}"):
+            spec["paths"][path] = deepcopy(spec["paths"]["/orders/{orderId}"])
+        excluded = deepcopy(profile["bindings"][0])
+        excluded["operation"]["path"] = "/other/{orderId}"
+        excluded["review_state"] = "not_applicable"
+        profile["bindings"].append(excluded)
+        report = readiness(spec, ROOT, profile)
+        self.assertEqual(readiness(spec, ROOT)["candidates"], report["candidates"])
+        self.assertEqual(3, report["guided_operations"])
+        self.assertEqual([1], report["profile"]["excluded_only_candidate_indices"])
+        self.assertEqual([2], report["profile"]["unbound_candidate_indices"])
+        self.assertIn("only excluded bindings", readiness_text(report))
+        self.assertTrue(any("scope" in step for step in report["next_steps"]))
+
+    def test_readiness_keeps_review_separate_from_execution(self):
+        profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
+        profile["target"]["notes"] = "PRIVATE"
+        profile["actors"]["owner"]["fixture"] = "private_actor"
+        profile["resources"]["owner_resource"]["fixture"] = "private_resource"
+        report = readiness(self.spec, ROOT, profile)
+        for output in (json.dumps(report), readiness_text(report)):
+            self.assertNotIn("private", output.lower())
+        self.assertIn("Distinct unverified fixtures: 3", readiness_text(report))
+        self.assertIn("actor_fixture", readiness_text(report))
+        self.assertEqual(3, report["profile"]["unverified_fixtures"])
+        self.assertEqual(0, report["profile"]["review_required"])
+        self.assertEqual(1, report["profile"]["counts"]["blocked"])
+        profile["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for group in ("actors", "resources"):
+            for fixture in profile[group].values():
+                fixture["fixture_status"] = "verified"
+        report = readiness(self.spec, ROOT, profile)
+        self.assertEqual(1, report["profile"]["counts"]["ready"])
+        self.assertEqual("not_authorized", report["execution"])
+        profile["bindings"][0]["review_state"] = "not_applicable"
+        report = readiness(self.spec, ROOT, profile)
+        self.assertEqual(1, report["profile"]["counts"]["not_applicable"])
+        self.assertEqual(0, report["profile"]["counts"]["ready"])
+
+    def test_readiness_cli_and_private_errors(self):
+        args = ["readiness", "--spec", str(ROOT / "examples/openapi/orders.yaml")]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, main(args + ["--json"]))
+        self.assertEqual(readiness(self.spec, ROOT), json.loads(out.getvalue()))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.yaml"
+            for bad in ("", "null", "PRIVATE: [", "PRIVATE: invalid"):
+                path.write_text(bad)
+                with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(1, main(args + ["--profile", str(path)]))
+                self.assertFalse(out.getvalue())
+                self.assertNotIn("PRIVATE", err.getvalue())
+
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(1, main(["readiness", "--spec", str(path)]))
+                self.assertNotIn("PRIVATE", err.getvalue())
+                other = ROOT / "examples/security-profile-query.example.yaml"
+                self.assertEqual(1, main(args + ["--profile", str(other)]))
+            for invalid in (args + ["--output", str(path)], args + ["--answers", str(path)],
+                            ["inspect", *args[1:], "--profile", str(path)], ["propose", *args[1:], "--json"]):
+                with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                    main(invalid)
+                self.assertEqual(2, error.exception.code)
+            self.assertEqual("PRIVATE: invalid", path.read_text())
 
     def test_draft_is_valid_but_blocked(self):
         p = propose(self.spec, self.answers, ROOT)
