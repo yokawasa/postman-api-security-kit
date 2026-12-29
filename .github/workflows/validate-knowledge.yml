@@ -5,6 +5,7 @@ on:
       - "catalog/**"
       - "generation/**"
       - "examples/openapi/**"
+      - "examples/coverage/**"
       - "examples/demo/**"
       - "docs/user-guide/**"
       - "frameworks/**"
