@@ -12,7 +12,7 @@ import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"scripts"))
-from run_security_tests import summarize_junit, summary, execute, main, ExecutionError, inspect_package
+from run_security_tests import summarize_junit, summary, execute, main, ExecutionError, inspect_package, format_execution_summary
 from generate_postman import generate, write_package
 from coverage_report import build
 from plan_applicability import parse_yaml
@@ -173,6 +173,9 @@ class ExecutionTests(unittest.TestCase):
                 status,report=execute(package,folder/"passed", demo_local=True)
             self.assertEqual(0,status)
             self.assertEqual("passed",report["execution_status"])
+            self.assertNotIn("assertion_outcomes", report)
+            self.assertIn("could not be matched", report["attribution_note"])
+            self.assertIn(report["attribution_note"], format_execution_summary(report))
             content=(folder/"passed/security-execution.json").read_text()
             self.assertNotIn("token-not-to-save",content)
             coverage = build(self.package["coverage-manifest.json"], self.package["security.collection.json"],

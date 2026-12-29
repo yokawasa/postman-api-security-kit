@@ -372,6 +372,9 @@ def execute(package: Path, output: Path, postman: str = "postman",
         report = summary(checked_manifest, cli_code, assertions, failure)
         if outcomes and not failure and cli_code == int("failed" in outcomes):
             report["assertion_outcomes"] = outcomes
+        elif assertions is not None and not failure and checked_manifest.get("generation_traceability"):
+            report["attribution_note"] = ("Assertion results could not be matched to individual requests. "
+                                          "Rule results remain unknown.")
         report["generation_sha256"] = artifact_digest(checked_manifest, checked_collection)
         (output / "security-execution.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -397,6 +400,8 @@ def format_execution_summary(report: dict) -> str:
             lines.append("Inspect failed assertions and fixture validity; failures need investigation.")
         if counts["skipped"]:
             lines.append("Skipped assertions did not establish the expected security behavior.")
+    if report.get("attribution_note"):
+        lines.append(report["attribution_note"])
     lines.append(report["disclaimer"])
     return "\n".join(lines)
 

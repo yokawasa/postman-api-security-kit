@@ -7,6 +7,7 @@ No HTTP requests are sent; unsupported and blocked tests are reported separately
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -203,6 +204,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 for binding in profile["bindings"]}
     positions = {key: i for i, key in enumerate(bindings)}
     emitted = []
+    emitted_bindings = []
     variables: dict[str, dict] = {}
     outcomes = []
     traceability = []
@@ -235,6 +237,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 outcomes.append({**label, "status": "unsupported", "reason": str(exc)})
                 continue
             emitted.append(item)
+            emitted_bindings.append(positions[key])
             # Explicitly track how a reviewed binding becomes a generated
             # Collection request and assertion. No execution is implied.
             traceability.append({
@@ -263,6 +266,11 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 variables.setdefault(entry["key"], entry)
             outcomes.append({**label, "status": "generated",
                              "reason": "Reviewed GET denial template rendered; runtime values remain unset"})
+    # JUnit suite names come from folder names, so one template on two operations needs a suffix.
+    names = Counter(item["name"] for item in emitted)
+    for item, trace, binding_index in zip(emitted, traceability, emitted_bindings):
+        if names[item["name"]] > 1:
+            item["name"] = trace["collection_folder"] = f"{item['name']} [binding {binding_index}]"
     collection = {
         "info": {"name": "API Security — generated authorization tests",
                  "description": "Generated from reviewed profile bindings; do not use without target authorization.",
