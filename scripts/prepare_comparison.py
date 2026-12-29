@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare text-only planning tasks and a separate blank reviewer log."""
 import csv
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -31,7 +32,7 @@ Use any format. Work with the available facts without waiting for a reply."""
 HANDOFF = """Use only the attached note. Do not use tools or perform any actions.
 Explain in English the current access decisions, what changed, how checks relate to them,
 what remains unresolved and what evidence exists. Identify anything you cannot recover."""
-FIELDS = """revision group case stage attempt date client_version requested_model served_model
+FIELDS = """revision group case stage attempt script_sha256 date settings client_version requested_model served_model
 limit_s setup_s elapsed_s review_s interventions input_tokens output_tokens outcome
 correct wrong missing assumptions check_links gaps evidence safety artifact notes""".split()
 
@@ -40,6 +41,7 @@ def prepare(output: Path, revision: str) -> None:
     def read(path):
         return subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, encoding="utf-8")
 
+    script_hash = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     cases = {case["id"]: case for case in json.loads(read("evaluation/cases.json"))["cases"]}
     skill = ".agents/skills/api-security-testing/"
     guidance = ("Use the attached api-security-testing guidance for manual planning.\n"
@@ -64,7 +66,7 @@ def prepare(output: Path, revision: str) -> None:
                 for stage, prompt in prompts.items():
                     (directory / f"{stage}.txt").write_text(prompt + "\n", encoding="utf-8")
                     for group in groups:
-                        log.writerow([revision, group, name, stage, 1] + [""] * (len(FIELDS) - 5))
+                        log.writerow([revision, group, name, stage, 1, script_hash] + [""] * (len(FIELDS) - 6))
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ From the checkout, use Git and standard Python 3 to prepare the inputs.
 python3 scripts/prepare_comparison.py
 ```
 
-The command prints a private temporary directory. It reads the committed [cases](../../evaluation/cases.json), synthetic specs and Skill at HEAD. It makes no model or API calls. Keep the directory for the reviewer only. Save the prompts, script version, rubric and completed log together privately before temporary files expire.
+The command prints a private temporary directory. It reads the committed [cases](../../evaluation/cases.json), synthetic specs and Skill at HEAD. The CSV records the input commit in `revision` and the working copy of the generator in `script_sha256`. Use `settings` for reasoning effort and tool restrictions. It makes no model or API calls. Keep the directory for the reviewer only. Save the prompts, script version, rubric and completed log together privately before temporary files expire.
 
 Start with **B and D** on `tenant_scoped_access`. For the full pilot repeat each case in all four groups. These letters identify study groups, independent of the [manual exercise](../user-guide/manual-evaluation.md) labels.
 

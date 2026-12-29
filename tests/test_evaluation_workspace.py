@@ -19,7 +19,7 @@ class EvaluationWorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = export_workspace(ROOT, self.revision, Path(tmp) / "workspace")
             for path in (".git", "evaluation/cases.json", "docs/phase11-evaluation.md",
-                         "docs/evaluation", "tests",
+                         "docs/evaluation", "scripts/prepare_comparison.py", "tests",
                          "scripts/evaluate_phase11.py", "scripts/evaluate_skill.py",
                          "scripts/evaluation_workspace.py", ".github", "site"):
                 self.assertFalse((output / path).exists(), path)
@@ -44,6 +44,31 @@ class EvaluationWorkspaceTests(unittest.TestCase):
                             "--spec", "examples/openapi/orders.yaml", "--output", str(draft)],
                            cwd=output, check=True, capture_output=True)
             self.assertTrue(draft.is_file())
+
+    def test_export_selects_guide_from_pinned_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = export_workspace(ROOT, self.revision, Path(tmp) / "fixture")
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", str(repo), "-c", "user.name=Codex", "-c", "user.email=codex@openai.com",
+                     "-c", "commit.gpgsign=false", *args], text=True).strip()
+
+            git("init", "-q")
+            old = "docs/phase10-query-bola.md"
+            new = "docs/read-authorization-templates.md"
+            revisions = {}
+            for guide, other in ((old, new), (new, old)):
+                if (repo / other).exists():
+                    (repo / other).rename(repo / guide)
+                git("add", "-f", ".")
+                git("commit", "-qm", "Record guide fixture", "-m", "Co-authored-by: Codex <codex@openai.com>")
+                revisions[guide] = git("rev-parse", "HEAD")
+
+            for guide, other in ((old, new), (new, old)):
+                output = export_workspace(repo, revisions[guide], Path(tmp) / Path(guide).stem)
+                self.assertTrue((output / guide).is_file())
+                self.assertFalse((output / other).exists())
 
     def test_export_refuses_existing_output_and_checkout_location(self):
         with tempfile.TemporaryDirectory() as tmp:

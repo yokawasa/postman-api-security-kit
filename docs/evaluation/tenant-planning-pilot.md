@@ -32,7 +32,7 @@ The same three relationships recur at each stage. Each reply mapped two of three
 
 ## Conditions and limits
 
-- Inputs came from `tenant_scoped_access` at `fe7f6d8bae5af8c69d7573684ffb15503ecbf8a5` using [prepare_comparison.py](../../scripts/prepare_comparison.py). Only D received the Skill and authorization questions as text.
+- Inputs came from `tenant_scoped_access` at `fe7f6d8bae5af8c69d7573684ffb15503ecbf8a5` using [prepare_comparison.py](https://github.com/yokawasa/postman-api-security-kit/blob/5c7090b8a8d4a2170d9e3e8ef0ea652e6bd2aec7/scripts/prepare_comparison.py) (SHA-256 `791f623a712de1fe6d67f44389be5314f98626aa4f0ced34da25e6febf832b1c`). Only D received the Skill and authorization questions as text.
 - Codex CLI 0.180.0 requested `gpt-6.3-astra` at medium effort with a 180-second limit per call. The served model was unverified. B ran first. Times include CLI startup. Input counts include 6,656 cached tokens per call. Setup, intervention cost and human review time were unmeasured.
 - An initial sandbox startup failure and a rejected CLI resume flag produced no model replies. Both groups used [fresh-session replay](comparison.md#diagnostic-option-when-session-resume-is-unavailable) for changes. Each handoff received only the handoff request and its own revised note.
 - Each call used a separate empty directory, read-only mode, no memory reads or subagents, and disabled shell, web search, apps and plugins. Host Skill discovery suppression was experimental. Complete isolation was unverified. Event logs showed a feature warning and a text answer per call.

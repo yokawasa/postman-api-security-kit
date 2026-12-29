@@ -1,5 +1,6 @@
 """Check the comparison inputs without contacting a model."""
 import csv
+import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -18,13 +19,16 @@ class ComparisonTests(unittest.TestCase):
                 rows = list(csv.DictReader(stream))
             self.assertEqual(36, len(rows))
             self.assertEqual(36, len({(r["case"], r["group"], r["stage"]) for r in rows}))
+            expected_hash = hashlib.sha256((ROOT / "scripts/prepare_comparison.py").read_bytes()).hexdigest()
             for row in rows:
+                self.assertEqual(expected_hash, row["script_sha256"])
+                self.assertEqual("", row["settings"])
                 self.assertEqual(revision, row["revision"])
                 self.assertFalse(any(v for k, v in row.items()
-                                     if k not in {"revision", "case", "stage", "group", "attempt"}))
+                                     if k not in {"revision", "case", "stage", "group", "attempt", "script_sha256"}))
                 path = Path(row["case"]) / (row["stage"] + ".txt")
-                plain = (root / "without-kit" / path).read_text()
-                guided = (root / "with-kit" / path).read_text()
+                plain = (root / "without-kit" / path).read_text(encoding="utf-8")
+                guided = (root / "with-kit" / path).read_text(encoding="utf-8")
                 for text in ("expected_outcome", "manual_review_required", "review.csv"):
                     self.assertNotIn(text, guided)
                 if row["stage"] == "initial":
