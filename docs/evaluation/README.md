@@ -10,6 +10,7 @@
 
 ## Previous observations
 
+- [Three planning tasks with Claude Code and Codex](planning-results.md)
 - [Tenant sharing and handoff with Codex](tenant-planning-pilot.md)
 - [Quick review results](quick-review-results.md)
 - [Read-only pilot findings](read-only-pilot.md)
