@@ -72,10 +72,14 @@ def badge(status):
     return f'<span class="badge {escape(status)}">{escape(status.replace("_", " "))}</span>'
 
 
-def assertions(counts):
+def assertions(counts, status):
     if counts is None:
         return '<p class="note">Assertion results unavailable. No pass or failure counts can be inferred.</p>'
     total = counts["total"]
+    note = ""
+    if status == "failed" and counts["passed"] == total:
+        note = ('<p class="note">Every reported assertion passed, but the Postman CLI exited with an error. '
+                'Check its output.</p>')
     arcs, legend = [], []
     offset = 0
     for key, color in COLORS.items():
@@ -91,7 +95,7 @@ def assertions(counts):
 {''.join(arcs)}
 <g text-anchor="middle" fill="#172840"><text x="70" y="73" font-size="32" font-weight="700">{total}</text>
 <text x="70" y="92" font-size="12">Assertions</text></g></svg>
-<div class="stats">{''.join(legend)}</div></div>"""
+<div class="stats">{''.join(legend)}</div></div>{note}"""
 
 
 def binding(row):
@@ -128,6 +132,8 @@ def render(report):
     rows = "\n".join(binding(row) for row in report["bindings"])
     guidance = ("Expand or collapse bindings to inspect prerequisites or planned checks. "
                 "Individual assertion outcomes are unknown." if rows else "No profile bindings supplied.")
+    remaining = (f"<p>Unbound structural candidates ({len(pending)}). Review these with the API owner.</p>{chips(pending)}"
+                 if pending else "<p>Unbound structural candidates - none</p>")
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'">
@@ -138,7 +144,7 @@ def render(report):
 <header><small>POSTMAN API SECURITY KIT</small><h1>API authorization coverage</h1></header>
 <div class="grid">
 <section><div class="row"><h2>Execution</h2>{badge(run['status'])}</div>
-{assertions(run['assertions'])}
+{assertions(run['assertions'], run['status'])}
 <p>{escape(run['next'])}</p>
 <p class="note">Executed, passed and failed scenarios remain <strong>unknown</strong>. JUnit counts assertions only.</p>
 </section>
@@ -152,7 +158,7 @@ def render(report):
 </section>
 {rows}
 <section><h2>Remaining scope</h2><p>Supported templates</p>{chips(cat['templates'])}
-<p>Unbound structural candidates ({len(pending)}). Review these with the API owner.</p>{chips(pending)}
+{remaining}
 </section>
 <footer>Private report &middot; No framework compliance is implied.</footer>
 </main></body></html>"""
