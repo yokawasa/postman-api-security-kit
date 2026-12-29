@@ -1,8 +1,10 @@
 """Check the comparison inputs without contacting a model."""
 import csv
 import hashlib
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -10,6 +12,15 @@ from scripts.prepare_comparison import prepare, ROOT
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_arguments_do_not_generate_inputs(self):
+        script = str(ROOT / "scripts/prepare_comparison.py")
+        for argument, code in (("--help", 0), ("--unknown", 2)):
+            with self.subTest(argument=argument), tempfile.TemporaryDirectory() as tmp:
+                result = subprocess.run([sys.executable, script, argument], capture_output=True,
+                                        env={**os.environ, "TMPDIR": tmp})
+                self.assertEqual(code, result.returncode)
+                self.assertEqual([], list(Path(tmp).iterdir()))
+
     def test_inputs_and_empty_log(self):
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         with tempfile.TemporaryDirectory() as tmp:

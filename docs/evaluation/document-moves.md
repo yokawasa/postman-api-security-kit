@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Evaluation](README.md)
 
-The left column opens the last revision before the move. For links to the current documentation, use the right column.
+The left column opens the last revision before the move. For links to the current documentation, use the right column. Each old path on `main` holds a short pointer to the current document.
 
 | Archived document | Current document |
 | --- | --- |
