@@ -113,13 +113,15 @@ def rule_evidence(plans, bindings, run):
                     result = "failed" if "failed" in request["outcomes"] else "passed"
             checks.append({"binding_index": index, "leg": leg, "result": result})
         results = {c["result"] for c in checks}
-        result = "unknown" if not results or "unknown" in results else (
-            "failed" if "failed" in results else "passed")
+        result = "failed" if "failed" in results else (
+            "passed" if results == {"passed"} else "unknown")
         rows.append({"rule_id": ident, "decision": decision, "confirmed": confirmed,
                      "checks": checks, "result": result})
     require(all((i, "denial") in linked for i, b in enumerate(bindings) if b["status"] == "generated"))
     return {"confirmed": sum(r["confirmed"] for r in rows),
-            "fully_observed": sum(r["result"] != "unknown" for r in rows), "rules": rows}
+            "fully_observed": sum(bool(r["checks"]) and all(c["result"] != "unknown" for c in r["checks"])
+                                  for r in rows),
+            "rules": rows}
 
 
 def build(manifest, collection, run=None, policy=None):

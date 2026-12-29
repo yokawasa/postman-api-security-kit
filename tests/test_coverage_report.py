@@ -78,6 +78,28 @@ class CoverageTests(unittest.TestCase):
                 change(edited)
                 self.assertEqual([], read(edited)[1])
 
+    def test_partial_failure_is_visible_but_not_fully_observed(self):
+        profile = deepcopy(self.ready)
+        profile["bindings"].append(dict(profile["bindings"][0], test_id="AUTHZ-OBJ-004",
+                                        structural_override=True,
+                                        structural_override_reason="Review query check alongside path ID"))
+        pkg = generate(self.spec, profile, ROOT)
+        m, c = pkg["coverage-manifest.json"], pkg["security.collection.json"]
+        for failed, expected in ((1, "failed"), (0, "unknown")):
+            run = self.run_data(failed, dict(total=3, passed=3-failed, failed=failed, errors=0, skipped=0))
+            run["generation_sha256"] = artifact_digest(m, c)
+            run["assertion_outcomes"] = ["passed", "failed" if failed else "passed", "passed"]
+            report = build(m, c, run)
+            data = report["rule_evidence"]
+            self.assertEqual(0, data["fully_observed"])
+            self.assertEqual(expected, data["rules"][0]["result"])
+            for render in (html_report, markdown):
+                self.assertIn(f"deny (confirmed) - {expected}", render(report))
+            run["cli_exit_code"] = 1 - failed
+            run["execution_status"] = "failed"
+            with self.assertRaises(ValueError):
+                build(m, c, run)
+
     def test_tenant_evidence_requires_owner_and_distinguishes_untested_peer(self):
         spec = parse_yaml(ROOT / "examples/openapi/orders-tenant.yaml")
         profile = parse_yaml(ROOT / "examples/security-profile-tenant.example.yaml")
