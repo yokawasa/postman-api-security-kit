@@ -10,9 +10,9 @@
 
 | 例 | 生成リクエスト数 | `execution.status` | アサーションの結果 | ファイル |
 | --- | ---: | --- | --- | --- |
-| 実行条件が未充足 | 0 | `unknown` | 未実行 | [Markdown](../../../examples/coverage/blocked.md) · [JSON](../../../examples/coverage/blocked.json) |
-| デモでアクセスを拒否 | 2 | `passed` | 3件成功、0件失敗 | [Markdown](../../../examples/coverage/passed.md) · [JSON](../../../examples/coverage/passed.json) |
-| デモでアクセスを誤って許可 | 2 | `failed` | 1件成功、2件失敗 | [Markdown](../../../examples/coverage/failed.md) · [JSON](../../../examples/coverage/failed.json) |
+| 実行条件が未充足 | 0 | `unknown` | 未実行 | [HTML](../../../examples/coverage/blocked.html) · [Markdown](../../../examples/coverage/blocked.md) · [JSON](../../../examples/coverage/blocked.json) |
+| デモでアクセスを拒否 | 2 | `passed` | 3件成功、0件失敗 | [HTML](../../../examples/coverage/passed.html) · [Markdown](../../../examples/coverage/passed.md) · [JSON](../../../examples/coverage/passed.json) |
+| デモでアクセスを誤って許可 | 2 | `failed` | 1件成功、2件失敗 | [HTML](../../../examples/coverage/failed.html) · [Markdown](../../../examples/coverage/failed.md) · [JSON](../../../examples/coverage/failed.json) |
 
 1行目は下のコマンドで生成した例です。最初のバインディングの状態（`bindings[0].status`）は `blocked` です。足りない条件は `bindings[0].missing` で確認できます。残りの2行は[デモCI](https://github.com/yokawasa/postman-api-security-kit/actions/runs/52240199096)で同じテストを異なる設定のローカルサーバーで実行した結果です。失敗したのはアサーション2件です。シナリオごとの成否は判定できないため、どちらも `scenario_results` の各値は `null` です。
 
@@ -26,7 +26,10 @@ python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
   --profile examples/security-profile.example.yaml --output "$work/package"
 python scripts/coverage_report.py --package "$work/package"
 python scripts/coverage_report.py --package "$work/package" --format json > "$work/coverage.json"
+python scripts/coverage_report.py --package "$work/package" --format html > "$work/coverage.html"
 ```
+
+**ブラウザで見る場合**は `$work/coverage.html` を開きます。GitHub 上の HTML サンプルは「Download raw file」で保存してから開いてください。外部通信や JavaScript は不要です。グラフは実行結果がある場合にアサーションの内訳を示します。各ルールを開閉して、不足条件や検査予定の項目を確認できます。印刷時は必要なルールを開いておきます。
 
 Markdown は標準出力、JSON は `$work/coverage.json` に出ます。例では1件がブロックされ、生成リクエストは0件です。構造上の候補は、操作が1つ以上一致した定義の数です。テンプレート対応数や Profile のルール数とは別に読みます。1つの定義に複数の操作を紐付けられるため、各行を合計しないでください。
 

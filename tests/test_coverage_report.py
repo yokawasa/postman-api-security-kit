@@ -1,6 +1,9 @@
 """Offline reporting with synthetic profiles and execution evidence."""
 from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
+import base64
+import hashlib
+from html.parser import HTMLParser
 import io
 import json
 from pathlib import Path
@@ -11,7 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from coverage_report import build, check_answers, main, markdown
+from coverage_report import build, check_answers, html_report, main, markdown
 from generate_postman import generate, write_package
 from plan_applicability import parse_yaml
 from run_security_tests import artifact_digest, summary
@@ -51,6 +54,51 @@ class CoverageTests(unittest.TestCase):
                 report = build(package["coverage-manifest.json"], package["security.collection.json"], run)
                 self.assertEqual(report, json.loads((samples / f"{name}.json").read_text(encoding="utf-8")))
                 self.assertEqual(markdown(report) + "\n", (samples / f"{name}.md").read_text(encoding="utf-8"))
+                page = html_report(report)
+                self.assertEqual(page + "\n", (samples / f"{name}.html").read_text(encoding="utf-8"))
+                self.assertIn(f">{report['execution']['status']}</span>", page)
+                self.assertEqual(0 if name == "blocked" else 1, page.count("<svg "))
+                self.assertIn("Missing prerequisites" if name == "blocked" else "Owner baseline", page)
+
+    def test_html_handles_absent_and_incomplete_results(self):
+        for run, verdict in ((None, "unknown"), (self.run_data(1), "incomplete")):
+            page = html_report(build(self.manifest, self.collection, run))
+            self.assertIn(f">{verdict}</span>", page)
+            self.assertIn("Assertion results unavailable", page)
+            self.assertNotIn("<svg", page)
+        counts = dict(total=4, passed=1, failed=1, errors=1, skipped=1)
+        page = html_report(build(self.manifest, self.collection, self.run_data(1, counts)))
+        self.assertEqual(4, page.count('stroke-dasharray="25.0 100"'))
+        self.assertIn("scenarios remain <strong>unknown", page)
+        self.assertIn("4 reported assertions", page)
+
+    def test_html_is_inert_and_preserves_text(self):
+        report = build(self.manifest, self.collection)
+        hostile = '</bdi><script>alert(1)</script><img src="x" onerror="x">& 注文'
+        binding = report["bindings"][0]
+        binding["operation"] = hostile
+        binding["requests"][0].update(name=hostile, assertions=[hostile])
+        page = html_report(report)
+        tags, text = [], []
+
+        class Reader(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                tags.append((tag, dict(attrs)))
+
+            def handle_data(self, data):
+                text.append(data)
+
+        parser = Reader()
+        parser.feed(page)
+        parser.close()
+        self.assertEqual(3, text.count(hostile))
+        for tag, attrs in tags:
+            self.assertNotIn(tag, {"script", "link", "img", "iframe", "object", "form", "base"})
+            self.assertFalse({"href", "src", "style"} & attrs.keys())
+            self.assertFalse(any(k.startswith("on") for k in attrs))
+        css = page.split("<style>")[1].split("</style>")[0]
+        digest = base64.b64encode(hashlib.sha256(css.encode()).digest()).decode()
+        self.assertIn(f"default-src 'none'; style-src 'sha256-{digest}'", page)
 
     def test_blocked_and_exact_answer_match(self):
         answers = dict(operation=self.profile["bindings"][0]["operation"], policy="owner_only",
@@ -171,15 +219,23 @@ class CoverageTests(unittest.TestCase):
             data["coverage-manifest.json"]["outcomes"][0]["reason"] = "PRIVATE"
             write_package(data, package)
             (package / "security.environment.json").unlink()
-            for fmt in ("json", "markdown"):
+            for fmt in ("json", "markdown", "html"):
                 stdout = io.StringIO()
                 with redirect_stdout(stdout), patch("subprocess.run", side_effect=AssertionError):
                     self.assertEqual(0, main(["--package", str(package), "--format", fmt]))
                 self.assertNotIn("PRIVATE", stdout.getvalue())
+                if fmt == "html":
+                    self.assertTrue(stdout.getvalue().startswith("<!doctype html>"))
                 if fmt == "json":
                     self.assertEqual(1, json.loads(stdout.getvalue())["binding_counts"]["generated"])
             with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(1, main(["--package", str(package), "--execution", "missing"]))
+            self.assertFalse(output.getvalue())
+            mismatch = Path(tmp) / "wrong.json"
+            mismatch.write_text(json.dumps(dict(self.run_data(), generation_sha256="wrong")))
+            with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(1, main(["--package", str(package), "--format", "html",
+                                          "--execution", str(mismatch)]))
             self.assertFalse(output.getvalue())
             with patch("coverage_report.markdown", side_effect=ValueError("PRIVATE")):
                 with redirect_stderr(io.StringIO()) as errors:
