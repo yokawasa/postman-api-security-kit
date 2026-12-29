@@ -8,7 +8,9 @@
 | How do I check one response? | [Quick review](quick-review.md) |
 | What counts toward formal acceptance? | [Cross-client protocol](acceptance-protocol.md), [staged review](staged-review.md) and [model identification](model-identification.md) |
 
-## Previous observations
+## Pilot observations
+
+- [Three planning tasks with Claude Code and Codex](planning-results.md)
 
 - [Tenant sharing and handoff with Codex](tenant-planning-pilot.md)
 - [Quick review results](quick-review-results.md)
