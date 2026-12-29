@@ -1,6 +1,7 @@
 """Offline policy review and changes to planned checks."""
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,8 +9,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from authorization_matrix import markdown, matrix
+from authorization_matrix import cell, markdown, matrix
 from plan_applicability import parse_yaml
+from profile_review import ReviewError, safe_merge
 from security_profile import ProfileError, validate_profile
 from skill_workflow import propose
 
@@ -114,6 +116,47 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual("allow", rows["same_tenant_peer"]["current"]["decision"])
         self.assertEqual("proposed", rows["owner"]["current"]["checks"][0]["review"])
         self.assertEqual(1, len(self.profile["bindings"]))
+
+    def test_later_draft_keeps_the_reviewed_peer(self):
+        other = "/tenant-invoices/{invoiceId}"
+        self.spec["paths"][other] = json.loads(
+            json.dumps(self.spec["paths"]["/tenant-orders/{orderId}"]).replace("orderId", "invoiceId"))
+
+        def draft(path):
+            return propose(self.spec, {"operation": {"method": "GET", "path": path},
+                                       "policy": "tenant_shared_cross_denied", "denial_statuses": [404],
+                                       "owner": {"role": "user", "tenant": "tenant_a"},
+                                       "peer": {"role": "user", "tenant": "tenant_b"}}, ROOT)
+
+        current, proposed = draft("/tenant-orders/{orderId}"), draft(other)
+        current["actors"]["same_tenant_peer"].update(role="user", fixture_status="configured")
+        merged = safe_merge(current, proposed, self.spec, ROOT)
+        self.assertEqual(current["actors"]["same_tenant_peer"], merged["actors"]["same_tenant_peer"])
+        self.assertEqual(2, len(merged["bindings"]))
+        for field, value in (("tenant", "tenant_c"), ("fixture", "another_peer"), ("role", "admin")):
+            changed = deepcopy(proposed)
+            changed["actors"]["same_tenant_peer"][field] = value
+            with self.subTest(field=field), self.assertRaises(ReviewError):
+                safe_merge(current, changed, self.spec, ROOT)
+
+    def test_cells_keep_word_boundaries(self):
+        for space in ("\t", "\u00a0", "\u3000", "\n"):
+            self.assertEqual("owner only", cell(f"owner{space}only"))
+        self.assertEqual("a&#8205;b", cell("a\u200db"))
+
+    def test_missing_decision_does_not_also_require_notes(self):
+        del self.profile["authorization"][1]["decision"]
+        errors = "; ".join(validate_profile(self.profile, self.spec, ROOT))
+        self.assertIn("'decision' is a required property", errors)
+        self.assertNotIn("'notes'", errors)
+
+    def test_redirected_output_is_utf8_in_any_locale(self):
+        result = subprocess.run([sys.executable, "scripts/authorization_matrix.py", "--spec",
+                                 "examples/openapi/orders-tenant.yaml", "--profile",
+                                 "examples/security-profile-tenant.example.yaml"],
+                                cwd=ROOT, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp932"})
+        self.assertEqual(0, result.returncode)
+        self.assertIn("\u00b7", result.stdout.decode("utf-8"))
 
     def test_cli_reports_unruled_operations_without_target_or_fixture_values(self):
         data = subprocess.check_output([sys.executable, "scripts/authorization_matrix.py",

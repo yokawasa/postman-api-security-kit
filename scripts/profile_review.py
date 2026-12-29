@@ -58,7 +58,11 @@ def safe_merge(current: dict, proposed: dict, spec: dict, root: Path) -> dict:
     for group in ("actors", "resources"):
         for key, value in proposed[group].items():
             if key in result[group]:
-                if result[group][key] != value:
+                existing = result[group][key]
+                # A draft's unreviewed role adds no information, so keep the existing declaration.
+                if group == "actors" and value["role"] == "unreviewed" and value["fixture_status"] == "missing":
+                    value = {**value, "role": existing["role"], "fixture_status": existing["fixture_status"]}
+                if existing != value:
                     raise ReviewError(f"{group}.{key}: proposed replacement forbidden")
                 continue
             if value["fixture_status"] != "missing":
