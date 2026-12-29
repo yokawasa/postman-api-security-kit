@@ -75,15 +75,21 @@ class MatrixTests(unittest.TestCase):
     def test_review_only_decisions_and_markdown(self):
         peer = self.profile["authorization"][1]
         for decision in ("conditional", "filtered"):
-            peer.update(decision=decision, notes="  ")
+            peer["decision"] = decision
+            peer.pop("notes", None)
             self.assertTrue(validate_profile(self.profile, self.spec, ROOT))
-            peer["notes"] = "Region | A\n<img src=x>"
+            peer["notes"] = "  "
+            self.assertTrue(validate_profile(self.profile, self.spec, ROOT))
+            peer["notes"] = "Region | A\n<img src=x> __link__ https://example.invalid www.example.invalid"
             report = matrix(self.spec, self.profile)
             text = markdown(report)
             self.assertIn("manual check required", text)
             self.assertIn(decision, text)
             self.assertNotIn("<img", text)
             self.assertNotIn("Region |", text)
+            self.assertNotIn("__link__", text)
+            self.assertNotIn("https://", text)
+            self.assertNotIn("www.", text)
         peer.update(decision="unknown", notes="Ask who may share")
         self.assertEqual("policy needed", self.rows()["same_tenant_peer"]["current"]["gap"])
 
@@ -117,3 +123,44 @@ class MatrixTests(unittest.TestCase):
         self.assertIn("PATCH /orders/{orderId}", json.loads(data)["operations_without_rules"])
         self.assertNotIn("example.invalid", data)
         self.assertNotIn("base_url", data)
+
+    def test_check_context_changes_without_disclosing_values(self):
+        previous = deepcopy(self.profile)
+        self.profile["bindings"][0]["oracle"] = "Revised private expectation for a denied request"
+        self.profile["resources"]["tenant_resource"].update(
+            fixture="sensitive_resource", protected_properties=["private_marker"])
+        self.profile["actors"]["foreign_tenant_user"]["fixture"] = "private_actor"
+        report = matrix(self.spec, self.profile, previous)
+        row = next(r for r in report["rows"] if r["actor"] == "foreign_tenant_user")
+        self.assertEqual("changed", row["change"])
+        self.assertEqual({"oracle", "actor_fixture", "resource_fixture", "protected_properties"},
+                         set(row["changed_fields"]))
+        for text in (json.dumps(report), markdown(report)):
+            self.assertIn("oracle", text)
+            for value in ("Revised private", "sensitive_resource", "private_marker", "private_actor"):
+                self.assertNotIn(value, text)
+
+    def test_owner_only_draft_and_conflicting_proposal(self):
+        self.spec = parse_yaml(ROOT / "examples/openapi/orders.yaml")
+        answers = {"operation": {"method": "GET", "path": "/orders/{orderId}"},
+                   "policy": "owner_only", "denial_statuses": [403, 404],
+                   "owner": {"role": "user", "tenant": "tenant_a"},
+                   "peer": {"role": "user", "tenant": "tenant_a"}}
+        self.profile = propose(self.spec, answers, ROOT)
+        rows = self.rows()
+        self.assertEqual({"owner", "non_owner"}, set(rows))
+        self.assertEqual("deny", rows["non_owner"]["current"]["decision"])
+        self.profile["authorization"][0]["decision"] = "allow"
+        self.assertEqual("binding conflicts with policy", self.rows()["non_owner"]["current"]["gap"])
+
+    def test_cli_markdown_and_bad_inputs(self):
+        command = [sys.executable, "scripts/authorization_matrix.py", "--spec",
+                   "examples/openapi/orders-tenant.yaml", "--profile",
+                   "examples/security-profile-tenant.example.yaml"]
+        self.assertIn("# Authorization matrix", subprocess.check_output(command, cwd=ROOT, encoding="utf-8"))
+        for previous in ("missing-profile.yaml", "examples/security-profile.example.yaml"):
+            result = subprocess.run(command + ["--previous", previous], cwd=ROOT,
+                                    capture_output=True, encoding="utf-8")
+            self.assertEqual(1, result.returncode)
+            self.assertEqual("", result.stdout)
+            self.assertTrue(result.stderr.startswith("ERROR:"))

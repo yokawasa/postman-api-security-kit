@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -22,6 +23,7 @@ def snapshot(spec, profile):
     manifest = generate(spec, profile, ROOT)["coverage-manifest.json"]
     rules = {(r["operation"], r["resource"], r["actor"]): r for r in profile["authorization"]}
     checks = {}
+    oracles = {}
     for outcome in manifest["outcomes"]:
         if outcome["test_id"] not in SUPPORTED_IDS or outcome["status"] in ("unbound", "not_applicable"):
             continue
@@ -35,6 +37,8 @@ def snapshot(spec, profile):
             if actor is None:
                 continue
             key = (operation, resource, actor)
+            if decision == "deny" and "oracle" in binding:
+                oracles.setdefault(key, {})[binding["test_id"]] = binding["oracle"]
             checks.setdefault(key, []).append({
                 "test_id": outcome["test_id"],
                 "leg": "owner baseline" if decision == "allow" else "denial",
@@ -46,6 +50,7 @@ def snapshot(spec, profile):
             })
 
     rows = {}
+    context = {}
     for key in rules.keys() | checks.keys():
         _, resource, actor = key
         subject = profile["actors"][actor]
@@ -65,31 +70,41 @@ def snapshot(spec, profile):
             gap = "check not generated"
         else:
             gap = "no execution evidence"
+        # Compare references locally without including their values in either format.
+        context[key] = {
+            "actor_fixture": subject["fixture"],
+            "resource_fixture": obj["fixture"],
+            "protected_properties": sorted(obj.get("protected_properties", [])),
+            "oracle": oracles.get(key, {}),
+        }
         rows[key] = {
             "role": subject["role"], "tenant": subject["tenant"],
             "owner": obj["owner_actor"], "resource_tenant": obj["tenant"],
             "decision": decision, "notes": rule.get("notes", ""),
             "checks": planned, "gap": gap,
         }
-    return rows
+    return rows, context
 
 
 def matrix(spec, profile, previous=None):
-    current = snapshot(spec, profile)
-    before = snapshot(spec, previous) if previous is not None else {}
+    current, context = snapshot(spec, profile)
+    before, prior = snapshot(spec, previous) if previous is not None else ({}, {})
     rows = []
     for key in sorted(current.keys() | before.keys()):
         old, new = before.get(key), current.get(key)
         change = None
+        changed_fields = []
         if previous is not None:
             if old is None:
                 change = "added"
             elif new is None:
                 change = "removed"
             else:
-                change = "unchanged" if old == new else "changed"
+                changed_fields = [field for field in new if new[field] != old[field]]
+                changed_fields.extend(field for field in context[key] if context[key][field] != prior[key][field])
+                change = "changed" if changed_fields else "unchanged"
         rows.append({"operation": key[0], "resource": key[1], "actor": key[2],
-                     "previous": old, "current": new, "change": change})
+                     "previous": old, "current": new, "change": change, "changed_fields": changed_fields})
     declared = {rule["operation"] for rule in profile["authorization"]}
     known = {"{method} {path}".format(**op) for op in operations(spec)}
     return {"execution": "not_run", "rows": rows, "operations_without_rules": sorted(known - declared)}
@@ -97,8 +112,10 @@ def matrix(spec, profile, previous=None):
 
 def cell(value):
     # Keep arbitrary labels and policy notes inside one literal Markdown cell.
-    return "".join(ch if ch.isalnum() or ch in " /{}._:(),?-" else f"&#{ord(ch)};"
+    text = "".join(ch if ch.isalnum() or ch in " /{}_(),?-" else f"&#{ord(ch)};"
                    for ch in " ".join(str(value).splitlines()) if ch.isprintable())
+    # Only retain literal underscores between identifier characters.
+    return re.sub(r"(?<![a-zA-Z0-9])_|_(?![a-zA-Z0-9])", "&#95;", text)
 
 
 def describe(row):
@@ -131,7 +148,8 @@ def markdown(report):
         cells = [cell(r["operation"]), labels("resource", ("owner", "resource_tenant")),
                  labels("actor", ("role", "tenant"))]
         if comparison:
-            cells += [r["change"], describe(r["previous"])]
+            fields = ", ".join(r["changed_fields"])
+            cells += [r["change"] + (f" ({fields})" if fields else ""), describe(r["previous"])]
         current = r["current"]
         gap = current["gap"] if current else "removed"
         if current:
