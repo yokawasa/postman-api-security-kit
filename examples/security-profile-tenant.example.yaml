@@ -11,6 +11,11 @@ actors:
     tenant: "tenant_a"
     fixture: "owner"
     fixture_status: "configured"
+  same_tenant_peer:
+    role: "user"
+    tenant: "tenant_a"
+    fixture: "same_tenant_peer"
+    fixture_status: "missing"
   foreign_tenant_user:
     role: "user"
     tenant: "tenant_b"
@@ -24,6 +29,14 @@ resources:
     fixture_status: "configured"
     protected_properties: ["ownerId"]
 authorization:
+  - actor: "owner"
+    resource: "tenant_resource"
+    operation: "GET /tenant-orders/{orderId}"
+    decision: "allow"
+  - actor: "same_tenant_peer"
+    resource: "tenant_resource"
+    operation: "GET /tenant-orders/{orderId}"
+    decision: "allow"
   - actor: "foreign_tenant_user"
     resource: "tenant_resource"
     operation: "GET /tenant-orders/{orderId}"

@@ -20,9 +20,10 @@ Start with [Installation and requirements](installation.md). The offline workflo
 ## 3. API testing workflow
 
 1. [Security Profile](security-profile.md) — define and review authorization rules and fixtures.
-2. [Generating Tests](generating-tests.md) — create the Postman Collection, environment and coverage manifest.
-3. [Running Tests](running-tests.md) — execute only with explicit authorization and verified prerequisites.
-4. [Interpreting Results](interpreting-results.md) — compare [sample reports](interpreting-results.md#sample-reports) for a blocked binding, a passing run and a failing run.
+2. [Authorization Matrix](authorization-matrix.md) — compare decisions and find gaps before execution.
+3. [Generating Tests](generating-tests.md) — create the Postman Collection, environment and coverage manifest.
+4. [Running Tests](running-tests.md) — execute only with explicit authorization and verified prerequisites.
+5. [Interpreting Results](interpreting-results.md) — compare [sample reports](interpreting-results.md#sample-reports) for a blocked binding, a passing run and a failing run.
 
 ## 4. Further guidance
 

@@ -150,12 +150,22 @@
           "decision": {
             "enum": [
               "allow",
-              "deny"
+              "deny",
+              "unknown",
+              "conditional",
+              "filtered"
             ]
           },
           "notes": {
             "type": "string"
           }
+        },
+        "if": {
+          "properties": {"decision": {"enum": ["conditional", "filtered"]}}
+        },
+        "then": {
+          "required": ["notes"],
+          "properties": {"notes": {"pattern": "\\S"}}
         }
       }
     },

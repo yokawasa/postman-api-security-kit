@@ -219,6 +219,19 @@ def propose(spec: dict, answers: dict, root: Path) -> dict:
                        if tenant_case else "Draft from supplied owner-only policy; human review is still required."),
         }],
     }
+    operation = op["method"] + " " + op["path"]
+    profile["authorization"].append({
+        "actor": "owner", "resource": resource, "operation": operation, "decision": "allow",
+    })
+    if tenant_case:
+        # Sharing is explicit, but no third identity or role has been supplied.
+        profile["actors"]["same_tenant_peer"] = {
+            "role": "unreviewed", "tenant": owner["tenant"],
+            "fixture": "same_tenant_peer", "fixture_status": "missing",
+        }
+        profile["authorization"].append({
+            "actor": "same_tenant_peer", "resource": resource, "operation": operation, "decision": "allow",
+        })
     problems = validate_profile(profile, spec, root)
     if problems:
         raise SkillWorkflowError("Proposed profile failed validation: " + "; ".join(problems))

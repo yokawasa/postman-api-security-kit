@@ -17,6 +17,10 @@ import yaml
 from plan_applicability import PlanningError, infer, operations, parse_yaml, candidate_match
 
 
+# Both legs of these templates are fixed: owner success, then actor denial.
+READ_DENIAL_TEMPLATES = frozenset({"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"})
+
+
 class ProfileError(ValueError):
     """Invalid profile or inconsistent explicitly declared policy."""
 
@@ -136,7 +140,7 @@ def _validate_profile(profile, spec, root, definitions=None):
     for name, resource in resources.items():
         if resource["owner_actor"] is not None and resource["owner_actor"] not in actors:
             errors.append(f"resources.{name}: unknown owner_actor")
-    rules = set()
+    rules = {}
     for rule in profile["authorization"]:
         if rule["operation"] not in operation_names:
             errors.append(f"authorization: operation does not exist in OpenAPI: {rule['operation']}")
@@ -145,7 +149,7 @@ def _validate_profile(profile, spec, root, definitions=None):
         signature = (rule["actor"], rule["resource"], rule["operation"])
         if signature in rules:
             errors.append(f"authorization: duplicate rule {signature}")
-        rules.add(signature)
+        rules[signature] = rule["decision"]
     for name, flow in profile["workflows"].items():
         states = set(flow["states"])
         for transition in flow["transitions"]:
@@ -211,9 +215,12 @@ def _validate_profile(profile, spec, root, definitions=None):
         if binding["review_state"] == "confirmed" and binding["decision"] in ("allow", "deny"):
             expected = f"{op_key[0]} {op_key[1]}"
             for resource in binding["resources"]:
-                if not any(rule["actor"] == binding["actor"] and rule["resource"] == resource
-                           and rule["operation"] == expected and rule["decision"] == binding["decision"]
-                           for rule in profile["authorization"]):
+                if ident in READ_DENIAL_TEMPLATES and resource in resources:
+                    owner = resources[resource]["owner_actor"]
+                    baseline = rules.get((owner, resource, expected))
+                    if baseline is not None and baseline != "allow":
+                        errors.append(f"bindings.{ident}: owner baseline conflicts with authorization rule")
+                if rules.get((binding["actor"], resource, expected)) != binding["decision"]:
                     errors.append(f"bindings.{ident}: confirmed authorization rule missing for {resource}")
     return errors
 

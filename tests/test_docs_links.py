@@ -50,7 +50,7 @@ class DocumentationLinksTests(unittest.TestCase):
 
     def test_onboarding_command_pairs(self):
         blocks = re.compile(r"```(?:bash|json)\n(.*?)\n```", re.S)
-        for name in ("installation.md", "getting-started.md", "using-ai-agents.md",
+        for name in ("authorization-matrix.md", "installation.md", "getting-started.md", "using-ai-agents.md",
                      "your-openapi.md", "manual-evaluation.md", "agent-skill.md"):
             with self.subTest(file=name):
                 english = (ROOT / "docs/user-guide" / name).read_text(encoding="utf-8")

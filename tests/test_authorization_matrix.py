@@ -1,0 +1,119 @@
+"""Offline policy review and changes to planned checks."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from authorization_matrix import markdown, matrix
+from plan_applicability import parse_yaml
+from security_profile import ProfileError, validate_profile
+from skill_workflow import propose
+
+
+class MatrixTests(unittest.TestCase):
+    def setUp(self):
+        self.spec = parse_yaml(ROOT / "examples/openapi/orders-tenant.yaml")
+        self.profile = parse_yaml(ROOT / "examples/security-profile-tenant.example.yaml")
+
+    def rows(self, previous=None):
+        report = matrix(self.spec, self.profile, previous)
+        self.assertEqual("not_run", report["execution"])
+        return {r["actor"]: r for r in report["rows"]}
+
+    def test_tenant_legs_and_uncovered_peer(self):
+        original = deepcopy(self.profile)
+        rows = self.rows()
+        self.assertEqual(self.profile, original)
+        self.assertEqual(3, len(rows))
+        self.assertEqual("owner baseline", rows["owner"]["current"]["checks"][0]["leg"])
+        peer = rows["same_tenant_peer"]["current"]
+        self.assertEqual("allow", peer["decision"])
+        self.assertEqual([], peer["checks"])
+        self.assertEqual("no matching template binding", peer["gap"])
+        denial, = rows["foreign_tenant_user"]["current"]["checks"]
+        self.assertEqual([403, 404], denial["statuses"])
+        self.assertEqual("blocked", denial["preview"])
+        self.assertIn("target_authorization", denial["blockers"])
+        self.profile["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for item in ("owner", "foreign_tenant_user"):
+            self.profile["actors"][item]["fixture_status"] = "verified"
+        self.profile["resources"]["tenant_resource"]["fixture_status"] = "verified"
+        ready = self.rows()
+        self.assertEqual("generated", ready["owner"]["current"]["checks"][0]["preview"])
+        self.assertEqual("no execution evidence", ready["foreign_tenant_user"]["current"]["gap"])
+        self.assertEqual(peer, ready["same_tenant_peer"]["current"])
+
+    def test_change_statuses_without_changing_baseline(self):
+        previous = deepcopy(self.profile)
+        self.profile["bindings"][0]["allowed_statuses"] = [404]
+        rows = self.rows(previous)
+        self.assertEqual("unchanged", rows["owner"]["change"])
+        self.assertEqual("unchanged", rows["same_tenant_peer"]["change"])
+        row = rows["foreign_tenant_user"]
+        self.assertEqual("changed", row["change"])
+        self.assertEqual([403, 404], row["previous"]["checks"][0]["statuses"])
+        self.assertEqual([404], row["current"]["checks"][0]["statuses"])
+        text = markdown(matrix(self.spec, self.profile, previous))
+        self.assertIn("denial 403/404", text)
+        self.assertIn("denial 404", text)
+
+    def test_added_removed_and_absent_owner(self):
+        previous = deepcopy(self.profile)
+        self.profile["authorization"] = self.profile["authorization"][2:]
+        rows = self.rows(previous)
+        self.assertEqual("removed", rows["same_tenant_peer"]["change"])
+        self.assertIsNone(rows["same_tenant_peer"]["current"])
+        self.assertEqual("undeclared", rows["owner"]["current"]["decision"])
+        self.assertEqual("policy needed", rows["owner"]["current"]["gap"])
+        reverse = matrix(self.spec, previous, self.profile)
+        self.assertEqual(["same_tenant_peer"], [r["actor"] for r in reverse["rows"] if r["change"] == "added"])
+
+    def test_review_only_decisions_and_markdown(self):
+        peer = self.profile["authorization"][1]
+        for decision in ("conditional", "filtered"):
+            peer.update(decision=decision, notes="  ")
+            self.assertTrue(validate_profile(self.profile, self.spec, ROOT))
+            peer["notes"] = "Region | A\n<img src=x>"
+            report = matrix(self.spec, self.profile)
+            text = markdown(report)
+            self.assertIn("manual check required", text)
+            self.assertIn(decision, text)
+            self.assertNotIn("<img", text)
+            self.assertNotIn("Region |", text)
+        peer.update(decision="unknown", notes="Ask who may share")
+        self.assertEqual("policy needed", self.rows()["same_tenant_peer"]["current"]["gap"])
+
+    def test_confirmation_cannot_override_unresolved_or_conflicting_rules(self):
+        for actor in ("owner", "foreign_tenant_user"):
+            rule = next(r for r in self.profile["authorization"] if r["actor"] == actor)
+            old = rule["decision"]
+            for decision in ("unknown", "conditional", "filtered", "deny" if actor == "owner" else "allow"):
+                rule.update(decision=decision, notes="Only in this region")
+                with self.assertRaises(ProfileError):
+                    self.rows()
+            rule["decision"] = old
+
+    def test_draft_does_not_invent_peer_role(self):
+        answers = {"operation": {"method": "GET", "path": "/tenant-orders/{orderId}"},
+                   "policy": "tenant_shared_cross_denied", "denial_statuses": [404],
+                   "owner": {"role": "user", "tenant": "tenant_a"},
+                   "peer": {"role": "user", "tenant": "tenant_b"}}
+        self.profile = propose(self.spec, answers, ROOT)
+        rows = self.rows()
+        self.assertEqual("unreviewed", rows["same_tenant_peer"]["current"]["role"])
+        self.assertEqual("allow", rows["same_tenant_peer"]["current"]["decision"])
+        self.assertEqual("proposed", rows["owner"]["current"]["checks"][0]["review"])
+        self.assertEqual(1, len(self.profile["bindings"]))
+
+    def test_cli_reports_unruled_operations_without_target_or_fixture_values(self):
+        data = subprocess.check_output([sys.executable, "scripts/authorization_matrix.py",
+                                        "--spec", "examples/openapi/orders.yaml", "--profile",
+                                        "examples/security-profile.example.yaml", "--format", "json"],
+                                       cwd=ROOT, text=True)
+        self.assertIn("PATCH /orders/{orderId}", json.loads(data)["operations_without_rules"])
+        self.assertNotIn("example.invalid", data)
+        self.assertNotIn("base_url", data)
