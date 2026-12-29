@@ -113,7 +113,8 @@ def matrix(spec, profile, previous=None):
 def cell(value):
     # Keep arbitrary labels and policy notes inside one literal Markdown cell.
     text = "".join(ch if ch.isalnum() or ch in " /{}_(),?-" else f"&#{ord(ch)};"
-                   for ch in " ".join(str(value).splitlines()) if ch.isprintable())
+                   for ch in " ".join(str(value).split())
+                   if ch.isprintable() or ch in "\u200c\u200d")
     # Only retain literal underscores between identifier characters.
     return re.sub(r"(?<![a-zA-Z0-9])_|_(?![a-zA-Z0-9])", "&#95;", text)
 
@@ -182,4 +183,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # The report has non-ASCII separators; do not depend on the locale when redirected.
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main())
