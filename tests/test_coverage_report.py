@@ -72,6 +72,19 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("scenarios remain <strong>unknown", page)
         self.assertIn("4 reported assertions", page)
 
+    def test_html_explains_cli_failure_with_passing_assertions(self):
+        counts = dict(total=3, passed=3, failed=0, errors=0, skipped=0)
+        note = "the Postman CLI exited with an error"
+        self.assertIn(note, html_report(build(self.manifest, self.collection, self.run_data(1, counts))))
+        self.assertNotIn(note, html_report(build(self.manifest, self.collection, self.run_data(0, counts))))
+
+    def test_html_without_unbound_candidates(self):
+        report = build(self.manifest, self.collection)
+        report["catalog"]["unbound"] = []
+        page = html_report(report)
+        self.assertIn("Unbound structural candidates - none", page)
+        self.assertNotIn("Review these with the API owner", page)
+
     def test_html_empty_profile_and_invalid_totals(self):
         package = generate(self.spec, {**self.profile, "bindings": []}, ROOT)
         page = html_report(build(package["coverage-manifest.json"], package["security.collection.json"]))
