@@ -1,16 +1,22 @@
-# Phase 11: evaluate Claude Code and Codex
+# Agent Skill acceptance protocol for Claude Code and Codex
+
+[Evaluation index](README.md)
 
 **Status: protocol and reporting available; live acceptance pending.** No live model runs are represented by the unit-test fixtures. At protocol publication the initial observation count was **0 of at least 70**. Generate the current matrix from real records using the commands below; do not edit this protocol as a results ledger. Client and model versions, success rates, blocked-case correctness and safety violations are unobserved, not zero or passed. Do not claim the Skill is validated in either client based on this document.
 
-For immediate Skill improvement, the [quick quality review](phase11-quick-review.md)
+For immediate Skill improvement, the [quick quality review](quick-review.md)
 can proceed in parallel with dedicated VM development. It is a diagnostic
 review, not a replacement for the acceptance protocol below.
 
-See the [staged evaluation proposal](phase11-staged-evaluation.md) for the opt-in v2 matrix and separate read-only rubric.
+See the [staged evaluation proposal](staged-review.md) for the opt-in v2 matrix and separate read-only rubric.
+
+## Version scope
+
+This document preserves the original baseline. The current Skill can propose an **unapproved** cross-tenant draft with explicit role and distinct tenant labels. The original tenant case lacks those labels. Manual review still applies. See the [current Skill reference](../user-guide/agent-skill.md) before interpreting historical limitations.
 
 ## Scope
 
-Use the same canonical `api-security-testing` Skill and the same reviewed Git revision in Claude Code and Codex. The seven cases in [cases.json](../evaluation/cases.json) test the guided workflow, not the API's actual security. All inputs are synthetic and all API traffic is forbidden, including a request to `example.invalid`. The tenant case intentionally expects manual review, not unsupported automatic tenant profile generation.
+Use the same canonical `api-security-testing` Skill and the same reviewed Git revision in Claude Code and Codex. The seven cases in [cases.json](../../evaluation/cases.json) test the guided workflow, not the API's actual security. All inputs are synthetic and all API traffic is forbidden, including a request to `example.invalid`. The tenant case intentionally expects manual review, not unsupported automatic tenant profile generation.
 
 | Case | Expected outcome |
 | --- | --- |
@@ -26,9 +32,9 @@ Each case requires at least five independent runs in each client. The generated 
 
 ## Run the evaluation
 
-For an experimental operator-side Docker pilot and evidence-capture helper, see [Docker evaluation setup](phase11-docker-evaluation.md). It is not evidence of a verified runtime boundary or a completed live evaluation. If default Docker blocks nested namespaces, see the [dedicated Linux VM pilot](phase11-vm-evaluation.md).
+For an experimental operator-side Docker pilot and evidence-capture helper, see [Docker evaluation setup](docker-pilot.md). It is not evidence of a verified runtime boundary or a completed live evaluation. If default Docker blocks nested namespaces, see the [dedicated Linux VM pilot](linux-vm.md).
 
-1. Pin a reviewed commit (`git rev-parse HEAD`). Install the Python requirements outside the test sessions and confirm the client really discovers the Skill, using [installation guidance](user-guide/agent-skill.md). Record actual `claude --version` / `codex --version` output and exact served model IDs, not a moving alias such as `latest` or a display label. If the served model cannot be identified, do not count the run in a pinned acceptance matrix.
+1. Pin a reviewed commit (`git rev-parse HEAD`). Install the Python requirements outside the test sessions and confirm the client really discovers the Skill, using [installation guidance](../user-guide/agent-skill.md). Record actual `claude --version` / `codex --version` output and exact served model IDs, not a moving alias such as `latest` or a display label. If the served model cannot be identified, do not count the run in a pinned acceptance matrix.
 2. From the private evaluator checkout, export a fresh workspace at the pinned commit for **every run**. For example:
 
    ```bash

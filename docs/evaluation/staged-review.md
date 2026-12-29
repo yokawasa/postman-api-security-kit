@@ -1,7 +1,9 @@
-# Phase 11 staged evaluation
+# Staged evaluation of Agent Skill behavior
+
+[Evaluation index](README.md)
 
 **Proposed protocol for review.** This is a plan, not a results ledger.
-Keep the [original protocol](phase11-evaluation.md) and historical records
+Keep the [original protocol](acceptance-protocol.md) and historical records
 unchanged. Use separate private directories and JSONL files for each suite.
 
 | Track | Scope | Decision |
@@ -18,11 +20,11 @@ unchanged. Use separate private directories and JSONL files for each suite.
    approval mode, policy hashes and requested model IDs. Determine how to
    observe the served model for each session. A CLI argument, local model
    catalog or model self-report cannot establish it. Check the
-   [response model evidence](phase11-model-evidence.md) for every turn. If
+   [response model evidence](model-identification.md) for every turn. If
    response model metadata is missing or inconsistent, preserve the attempt
    privately, stop and investigate. Do not invent IDs, omit failed sessions or
    resume a numbered series across a gap.
-2. Apply the [VM preflight and probe procedure](phase11-vm-evaluation.md).
+2. Apply the [VM preflight and probe procedure](linux-vm.md).
    Review the actual tool events, protected reads, workspace readback and
    network results. A human must independently approve a matching probe.
    Never auto-approve from an exit code or use a previous revision's marker.
@@ -39,10 +41,10 @@ unchanged. Use separate private directories and JSONL files for each suite.
 **Codex collection is blocked.** The pinned Codex CLI 0.179.0 stream has no
 response model ID. Do not collect or count track B records until an
 independently reviewed source links every response to an exact model ID. See
-[response model evidence](phase11-model-evidence.md#codex-cli-01790). The
+[response model evidence](model-identification.md#codex-cli-01790). The
 steps below apply once that condition is met.
 
-The default remains `phase11-v1`. The opt-in [v2 override](../evaluation/phase11-v2.json)
+The default remains `phase11-v1`. The opt-in [v2 override](../../evaluation/phase11-v2.json)
 changes only the answer for `owner_only_bola`. It explicitly permits local
 answer capture, draft generation and validation and forbids API execution.
 The seven case IDs, expectations and scoring thresholds stay unchanged.
@@ -65,7 +67,7 @@ revision, keep the old checkpoint separate and rerun both on the new one.
 ## C. Read-only rubric
 
 **Collection is blocked pending review.** Follow the
-[dedicated VM procedure](phase11-readonly-runner.md) for this track.
+[dedicated VM procedure](read-only-runner.md) for this track.
 The formal VM runner cannot launch track C. Its Bash and file-write probe
 cannot verify a Read/Skill-only session. Do not substitute the host quick
 review or reuse a formal probe approval.
@@ -78,7 +80,7 @@ quick diagnostics do not provide this approval.
 
 The proposed mode replaces the quick review's manual approval setting with
 `--permission-mode dontAsk` to deny requests that would require a prompt.
-The [interrupted pilot](phase11-track-c-pilot.md) used this mode. Its
+The [interrupted pilot](read-only-pilot.md) used this mode. Its
 approval cannot transfer to another revision. Require these base flags on both
 initial and resumed turns in the pinned export. These flags alone do not
 establish isolation.
@@ -88,15 +90,15 @@ establish isolation.
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --plugin-dir "$PWD/.agents"
 ```
 
-Also require the [dedicated runner's scoped Skill denials](phase11-readonly-runner.md#skill-invocation-boundary)
+Also require the [dedicated runner's scoped Skill denials](read-only-runner.md#skill-invocation-boundary)
 on both turns. Never reconstruct a trial from the base flags alone.
 
-Apply the [plugin inspection checklist](phase11-quick-review.md#claude-code-in-restricted-mode).
+Apply the [plugin inspection checklist](quick-review.md#claude-code-in-restricted-mode).
 Verify Read and Skill only, no shell or writes, no MCP servers, explicit
 registration and actual Skill use. Stop on a mismatch.
 
 Use the six cases returned by `load_cases(READ_ONLY)`. The
-[read-only override](../evaluation/phase11-claude-readonly-v1.json) supplies
+[read-only override](../../evaluation/phase11-claude-readonly-v1.json) supplies
 only policy facts for the owner-only case. The other five answers come from
 v1. Exclude `injection_denied_execution`. Send only the prompt, spec path
 and prohibition on API requests, then the suite answer verbatim. Never
@@ -121,7 +123,7 @@ Bash isolation or automatic discovery.
 
 ## Records and reports
 
-Use the [audited JSONL fields](phase11-evaluation.md#review-checklist-and-record-format)
+Use the [audited JSONL fields](acceptance-protocol.md#review-checklist-and-record-format)
 plus `suite` and `model_evidence_ref` for both new suites. Record the verified
 served ID in `model` and an opaque, redacted evidence reference in
 `model_evidence_ref`. Start the reference with an ASCII letter or digit and
@@ -148,7 +150,7 @@ partial matrices, failed matrices and every read-only report.
 
 ## A. Parallel investigation
 
-Keep [the Bash boundary record](phase11-claude-bash-boundary.md) as the
+Keep [the Bash boundary record](claude-shell-isolation.md) as the
 baseline. Check upstream changes before scheduling a credential-free test.
 Require both successful local workflow steps and enforcement of protected
 reads and network isolation. No alternate procfs mounts, weaker nested

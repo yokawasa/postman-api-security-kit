@@ -1,11 +1,13 @@
-# Phase 11 evaluation in a dedicated Linux VM
+# Dedicated Linux VM for isolated evaluation
+
+[Evaluation index](README.md)
 
 **Experimental, not live-validated.** The standard Docker preflight can fail
 because the default container security profile prevents creation of nested user
 namespaces. In that case, do not disable Docker or client sandbox restrictions.
 This alternative executes the same pinned Phase 11 Skill export directly in an
 isolated Linux VM, using Linux network namespaces and restricted systemd
-services. It does not require Docker. The [evaluation protocol](phase11-evaluation.md)
+services. It does not require Docker. The [evaluation protocol](acceptance-protocol.md)
 and all checklist decisions remain unchanged. No sandbox verification, live
 model run, or acceptance score is implied by the runner's presence.
 
@@ -89,7 +91,7 @@ Preflight runs two checks under the same service restrictions.
 A client requiring simultaneous `--unshare-pid --proc /proc` can still fail
 with `Operation not permitted`. Stop if the client requires this combination.
 Do not disable its sandbox or the service protections.
-The [Claude Code Bash boundary record](phase11-claude-bash-boundary.md)
+The [Claude Code Bash boundary record](claude-shell-isolation.md)
 identifies `ProtectKernelTunables` as the cause and compares candidates.
 
 The failure occurred during a Claude Code 2.1.356 boundary probe on Debian 13

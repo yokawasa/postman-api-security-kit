@@ -20,7 +20,7 @@ Skill は決められたコマンドを実行し、所有権とアクセス条�
 
 認可ルールが不明または矛盾している場合、エージェントは API の責任者に確認する質問を提示します。連絡先の検索や問い合わせは利用者に任せます。
 
-同一テナント内の共有を許可し、テナントをまたぐアクセスを拒否する場合は、[テナント間の GET シナリオ（英語）](../../phase10-query-bola.md#cross-tenant-get-scenario)と[Security Profile の設定例](../../../examples/security-profile-tenant.example.yaml)を参照してください。`AUTHZ-TENANT-001` は手動の Profile 確認が必要で、パスに識別子が1つある単一オブジェクト取得の GET に対応します。所有者の閲覧と別テナントのユーザーの拒否を検証しますが、同一テナントの別ユーザーの閲覧やクエリ識別子は検証の対象外です。
+同一テナント内の共有を許可し、テナントをまたぐアクセスを拒否する場合は、[テナント間の GET シナリオ（英語）](../../read-authorization-templates.md#cross-tenant-get-scenario)と[Security Profile の設定例](../../../examples/security-profile-tenant.example.yaml)を参照してください。`AUTHZ-TENANT-001` は手動の Profile 確認が必要で、パスに識別子が1つある単一オブジェクト取得の GET に対応します。所有者の閲覧と別テナントのユーザーの拒否を検証しますが、同一テナントの別ユーザーの閲覧やクエリ識別子は検証の対象外です。
 
 `propose` は利用者が明示した `denial_statuses` を、提案するバインディングの `allowed_statuses` に反映します。404 のみを指定した場合、403 を勝手に追加してはいけません。スキーマの検証に通っても回答と照合してください。ステータスコードの設定は実行許可ではありません。
 
@@ -129,7 +129,7 @@ python scripts/profile_review.py status --spec "$spec" --profile "$work/draft.ya
 
 ## ローカルデモのみ実行可能
 
-Skill は[ローカルデモ](getting-started.md)の説明、および**利用者から別途明示的な許可を得た後**のテスト生成・実行を支援します。チュートリアルは手動で試すための手順です。エージェントによる実行には Postman CLI を直接呼び出すのではなく `scripts/run_security_tests.py` を使います。架空の認証情報と意図的に脆弱なモードを持つデモです。Phase 9 の実行スクリプトは、前提条件を満たさない署名済み Profile を拒否し、監査可能なリクエスト概要、使い捨ての nonce の管理、署名付き承認情報を扱います。ただし、独立した署名主体とネットワークを制限した実行環境は自動構築されません。要件は[実行・レポートの詳細（英語）](../../execution-reporting.md)を参照してください。Skill は実 API への HTTP リクエストや、テストを生成するためだけの確認フラグの変更を行ってはいけません。
+Skill は[ローカルデモ](getting-started.md)の説明、および**利用者から別途明示的な許可を得た後**のテスト生成・実行を支援します。チュートリアルは手動で試すための手順です。エージェントによる実行には Postman CLI を直接呼び出すのではなく `scripts/run_security_tests.py` を使います。架空の認証情報と意図的に脆弱なモードを持つデモです。実行スクリプトは、前提条件を満たさない署名済み Profile を拒否し、監査可能なリクエスト概要、使い捨ての nonce の管理、署名付き承認情報を扱います。ただし、独立した署名主体とネットワークを制限した実行環境は自動構築されません。要件は[実行・レポートの詳細（英語）](../../execution-reporting.md)を参照してください。Skill は実 API への HTTP リクエストや、テストを生成するためだけの確認フラグの変更を行ってはいけません。
 
 ### 推奨するエージェントの権限
 
@@ -141,8 +141,10 @@ Skill は[ローカルデモ](getting-started.md)の説明、および**利用�
 
 ## トラブルシューティングと手動設定
 
-Skill が見つからなければ、起動ディレクトリ、正本、Claude Code 用リンク、クライアント内での認識状況を確認します。依存ライブラリが足りなければエージェントの外で導入し、[オフライン解析](#対応するテスト候補をオフラインで解析する)をやり直します。認可ルールが不明・矛盾している場合は推測せず確認します。テナント間のアクセスは[対応する GET シナリオ（英語）](../../phase10-query-bola.md#cross-tenant-get-scenario)、独自のルールは[Security Profile の手動設定](security-profile.md)と[テストの生成](generating-tests.md)を参照してください。生成・実行できなかった理由は[結果の読み方](interpreting-results.md)と[トラブルシューティング](troubleshooting.md)で確認します。
+Skill が見つからなければ、起動ディレクトリ、正本、Claude Code 用リンク、クライアント内での認識状況を確認します。依存ライブラリが足りなければエージェントの外で導入し、[オフライン解析](#対応するテスト候補をオフラインで解析する)をやり直します。認可ルールが不明・矛盾している場合は推測せず確認します。テナント間のアクセスは[対応する GET シナリオ（英語）](../../read-authorization-templates.md#cross-tenant-get-scenario)、独自のルールは[Security Profile の手動設定](security-profile.md)と[テストの生成](generating-tests.md)を参照してください。生成・実行できなかった理由は[結果の読み方](interpreting-results.md)と[トラブルシューティング](troubleshooting.md)で確認します。
 
-## Phase 11の評価
+<a id="phase-11の評価"></a>
+
+## エージェントスキルの評価
 
 両クライアントを比較したい方は[手動評価](manual-evaluation.md)を利用してください。正式な評価基準と証跡は[技術資料の目次（英語）](../../README.md)に分けて掲載しています。手動での体験や簡易評価は正式な評価基準の充足を意味しません。

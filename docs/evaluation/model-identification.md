@@ -1,4 +1,6 @@
-# Phase 11 response model evidence
+# Identify the model that served a response
+
+[Evaluation index](README.md)
 
 Keep all turn files private. For each successful turn of the same session,
 compare the requested model with response metadata before proceeding.

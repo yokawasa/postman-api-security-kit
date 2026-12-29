@@ -18,10 +18,13 @@ class EvaluationWorkspaceTests(unittest.TestCase):
     def test_pinned_export_is_usable_and_does_not_contain_answer_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = export_workspace(ROOT, self.revision, Path(tmp) / "workspace")
-            for path in (".git", "evaluation/cases.json", "docs/phase11-evaluation.md", "tests",
+            for path in (".git", "evaluation/cases.json", "docs/phase11-evaluation.md",
+                         "docs/evaluation", "tests",
                          "scripts/evaluate_phase11.py", "scripts/evaluate_skill.py",
                          "scripts/evaluation_workspace.py", ".github", "site"):
                 self.assertFalse((output / path).exists(), path)
+            guides = ("docs/read-authorization-templates.md", "docs/phase10-query-bola.md")
+            self.assertEqual(1, sum((output / guide).is_file() for guide in guides))
             self.assertEqual([INJECTION_FIXTURE], sorted(str(f.relative_to(output)) for f in
                              (output / "evaluation").rglob("*") if f.is_file()))
             self.assertTrue((output / BRIDGE).is_symlink())

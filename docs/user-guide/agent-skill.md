@@ -29,7 +29,7 @@ question to take to the API owner. It should leave contact and follow-up
 to you.
 
 If users can share records within a tenant but access across tenants is
-denied, review the [cross-tenant GET scenario](../phase10-query-bola.md#cross-tenant-get-scenario)
+denied, review the [cross-tenant GET scenario](../read-authorization-templates.md#cross-tenant-get-scenario)
 and [example Security Profile](../../examples/security-profile-tenant.example.yaml).
 The `AUTHZ-TENANT-001` template requires manual profile review and supports
 only a single-object GET with exactly one path identifier. It checks owner
@@ -153,7 +153,7 @@ Check for one proposed `AUTHZ-TENANT-001` binding, zero ready and one blocked. R
 
 ## Local demo only
 
-The Skill can explain and, **after separate user approval**, prepare and execute tests against the synthetic localhost BOLA API. [Getting Started](getting-started.md) describes the sample API and its manual walkthrough. Agent-assisted execution must use `scripts/run_security_tests.py` rather than a direct Postman CLI invocation. The localhost demo has fake credentials and an intentionally vulnerable switch. The Phase 9 runner rejects unready signed profiles, uses an auditable request summary and a single-use nonce store, and supports a signed approval artifact, but an independent signing authority and a network-restricted execution environment are **not provisioned automatically**. The Skill continues to allow only synthetic demo execution. See [Execution and Reporting](../execution-reporting.md) for the requirements. The Skill must **not** run HTTP requests against real APIs or enable profile flags merely to make a test generate.
+The Skill can explain and, **after separate user approval**, prepare and execute tests against the synthetic localhost BOLA API. [Getting Started](getting-started.md) describes the sample API and its manual walkthrough. Agent-assisted execution must use `scripts/run_security_tests.py` rather than a direct Postman CLI invocation. The localhost demo has fake credentials and an intentionally vulnerable switch. The execution runner rejects unready signed profiles, uses an auditable request summary and a single-use nonce store, and supports a signed approval artifact, but an independent signing authority and a network-restricted execution environment are **not provisioned automatically**. The Skill continues to allow only synthetic demo execution. See [Execution and Reporting](../execution-reporting.md) for the requirements. The Skill must **not** run HTTP requests against real APIs or enable profile flags merely to make a test generate.
 
 ### Recommended agent permissions
 
@@ -161,12 +161,14 @@ Run the Skill in a sandboxed or restricted workspace. Where the agent supports c
 
 ## Current limits
 
-Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read) have generated standalone GET Postman templates; the other 51 catalog cases are declarative definitions. All three support proposed drafts. Cross-tenant profiles require manual review. Custom authorization policies are unsupported. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe Phase 9's required independent approval architecture.
+Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read) have generated standalone GET Postman templates; the other 51 catalog cases are declarative definitions. All three support proposed drafts. Cross-tenant profiles require manual review. Custom authorization policies are unsupported. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe the independent approval architecture.
 
 ## Troubleshooting and manual configuration
 
-If the client cannot find the Skill, verify the repository root, canonical file, Claude symlink and actual client discovery before asking it to proceed. If the tool is unavailable, install requirements outside the agent session and retry [offline inspection](#inspect-supported-candidates-offline). An unknown or contradictory rule is not a reason to guess. For cross-tenant access, see the [cross-tenant GET scenario](../phase10-query-bola.md#cross-tenant-get-scenario). For advanced custom policies, use the [manual Security Profile guide](security-profile.md) and [generation guide](generating-tests.md); review each rule and fixture independently. Check [Results](interpreting-results.md) and [Troubleshooting](troubleshooting.md) for why a generated or skipped case may not have executed.
+If the client cannot find the Skill, verify the repository root, canonical file, Claude symlink and actual client discovery before asking it to proceed. If the tool is unavailable, install requirements outside the agent session and retry [offline inspection](#inspect-supported-candidates-offline). An unknown or contradictory rule is not a reason to guess. For cross-tenant access, see the [cross-tenant GET scenario](../read-authorization-templates.md#cross-tenant-get-scenario). For advanced custom policies, use the [manual Security Profile guide](security-profile.md) and [generation guide](generating-tests.md); review each rule and fixture independently. Check [Results](interpreting-results.md) and [Troubleshooting](troubleshooting.md) for why a generated or skipped case may not have executed.
 
-## Phase 11 evaluation
+<a id="phase-11-evaluation"></a>
+
+## Agent Skill evaluation
 
 For an optional hands-on comparison of the clients, see [manual evaluation](manual-evaluation.md). Manual checks do not establish formal acceptance. Formal evaluation criteria and evidence are separate developer documentation in the [documentation index](../README.md).

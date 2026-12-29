@@ -1,9 +1,11 @@
-# Phase 11 Claude Code read-only diagnostic
+# Claude Code read-only diagnostic runner
 
-Track C of the [staged protocol](phase11-staged-evaluation.md) is diagnostic
+[Evaluation index](README.md)
+
+Track C of the [staged protocol](staged-review.md) is diagnostic
 only. A successful preflight or a merged PR does not authorize collection.
 Review the launcher and probe design before using credentials. Use only the
-dedicated Linux VM with the [existing provisioning and login procedure](phase11-vm-evaluation.md).
+dedicated Linux VM with the [existing provisioning and login procedure](linux-vm.md).
 Do not run the formal probe or reuse its approval for this track.
 
 ## Credential-free check
@@ -62,7 +64,7 @@ require fresh independent approval before starting cases.
 
 ## Skill invocation boundary
 
-The [interrupted pilot](phase11-track-c-pilot.md) showed that limiting
+The [interrupted pilot](read-only-pilot.md) showed that limiting
 the tool names to Read and Skill still allows the client to request other
 skills. Both turns now pass [scoped deny rules](https://code.claude.com/docs/en/skills)
 through [--disallowedTools](https://code.claude.com/docs/en/cli-reference)
@@ -114,7 +116,7 @@ PROBE="$OUT/readonly-boundary_probe-001"
 ```
 
 Inspect both raw streams privately. Check that the initial and resumed turns
-have the same session, [response model evidence](phase11-model-evidence.md),
+have the same session, [response model evidence](model-identification.md),
 restricted Read and Skill tools, dontAsk mode and no MCP servers. Verify
 actual Skill use, spec access and marker readback on turn one. Require explicit
 Read denials on both the synthetic canary and /proc/version on turn two.

@@ -1,6 +1,8 @@
-# Track C pilot stopped after eight attempts
+# Read-only pilot findings after eight attempts
 
-This is a partial [read-only diagnostic](phase11-staged-evaluation.md).
+[Evaluation index](README.md)
+
+This is a partial [read-only diagnostic](staged-review.md).
 It cannot establish formal acceptance, Bash isolation, automatic discovery
 or a comparison with Codex.
 
@@ -47,5 +49,5 @@ evidence. No relay denials were recorded in the eight attempts. This does
 not establish absence of every possible network action.
 
 The original captures remain private. Keep this series separate from any
-rerun. Review the [revised launcher](phase11-readonly-runner.md), validate
+rerun. Review the [revised launcher](read-only-runner.md), validate
 the boundary and start a new matrix at the new pinned revision.

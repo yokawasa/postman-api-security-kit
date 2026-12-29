@@ -1,8 +1,8 @@
 # postman-api-security-kit
 
-An independent open-source API security testing toolkit using Postman, focused on authorization and business-logic vulnerabilities. **Not an official Postman product.**
+Turn API authorization rules into repeatable Postman tests. Describe who may read a record, review the expected decisions and check whether your API enforces them.
 
-The project combines an OpenAPI specification, a framework-neutral security test catalog, and an explicit Security Profile to generate and run targeted tests. Currently, three non-mutating GET authorization scenarios have executable Postman templates (cross-user path BOLA, cross-user query BOLA and cross-tenant object read). The other 51 catalog cases remain declarative definitions, **not** runnable tests.
+This independent open-source toolkit combines an OpenAPI specification, a framework-neutral security test catalog, and an explicit Security Profile to generate and run targeted tests. Currently, three non-mutating GET authorization scenarios have executable Postman templates (cross-user path BOLA, cross-user query BOLA and cross-tenant object read). The other 51 catalog cases are definitions only. The cross-tenant template checks owner access and foreign-user denial. Same-tenant sharing remains untested. Assertion totals alone cannot establish which rules passed.
 
 ## Getting Started
 

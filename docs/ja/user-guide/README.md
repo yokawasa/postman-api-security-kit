@@ -28,7 +28,7 @@
 
 - [Agent Skill の詳細](agent-skill.md) — 認識方法、対応する認可ルール、権限、手動での下書き作成。
 - [Claude Code と Codex を比較する](manual-evaluation.md) — サンプル仕様書を使った任意の手動評価。
-- [追加の認可テスト例（英語）](../../phase10-query-bola.md) — クエリの識別子を使う BOLA とテナント間の読み取り。
+- [追加の認可テスト例（英語）](../../read-authorization-templates.md) — クエリの識別子を使う BOLA とテナント間の読み取り。
 - [トラブルシューティング](troubleshooting.md)
 
 ## 対応範囲

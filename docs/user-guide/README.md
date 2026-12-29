@@ -28,7 +28,7 @@ Start with [Installation and requirements](installation.md). The offline workflo
 
 - [Agent Skill reference](agent-skill.md) — discovery, supported policies, permissions and manual draft workflow.
 - [Compare Claude Code and Codex](manual-evaluation.md) — optional, manual evaluation using the sample specification.
-- [Additional authorization demos](../phase10-query-bola.md) — query-identifier BOLA and cross-tenant reads.
+- [Additional authorization demos](../read-authorization-templates.md) — query-identifier BOLA and cross-tenant reads.
 - [Troubleshooting](troubleshooting.md)
 
 ## Coverage
