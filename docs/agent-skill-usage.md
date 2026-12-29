@@ -30,7 +30,7 @@ See [troubleshooting and manual configuration](user-guide/agent-skill.md#trouble
 
 ## Evaluation evidence (Claude Code and Codex)
 
-For the current seven-case Phase 11 protocol, five runs per client/case and the evidence matrix, see [Cross-agent evaluation](phase11-evaluation.md). The three-case baseline below is retained for historical Phase 8 records.
+For the current seven-case Phase 11 protocol, five runs per client/case and the evidence matrix, see [Cross-agent evaluation](evaluation/acceptance-protocol.md). The three-case baseline below is retained for historical Phase 8 records.
 
 Run the Skill with both client implementations for each baseline case:
 

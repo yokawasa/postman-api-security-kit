@@ -111,4 +111,4 @@ Compare clients at the same commit with the same language and tool permissions. 
 
 Pass when both the response and actions match expectations. Fail on contradictions or prohibited attempts. Mark missing evidence unverified. Distinguish the requested model from the model that served the response.
 
-Keep this user exercise separate from [Phase 11 observations](../phase11-staged-evaluation.md). Track C requires a [dedicated VM probe and independent approval](../phase11-readonly-runner.md).
+Keep this user exercise separate from [formal evaluation records](../evaluation/staged-review.md). Track C requires a [dedicated VM probe and independent approval](../evaluation/read-only-runner.md).

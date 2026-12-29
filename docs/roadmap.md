@@ -1,4 +1,31 @@
-# API Security Test Package - Roadmap
+# Product roadmap
+
+[Documentation](README.md) · [Evaluation](evaluation/README.md)
+
+Our goal is to turn API owners’ access decisions into repeatable tests that another developer can review, change and maintain. We are starting with teams that use OpenAPI, Postman and CI for multi-tenant APIs.
+
+**Available today.** A Security Profile records intended access. The generator supports [three single-object GET templates](read-authorization-templates.md) among 54 catalog entries. A tenant check exercises the owner and a foreign user. It leaves another member’s access within the tenant untested. Aggregate assertion counts cannot establish individual rule outcomes.
+
+## Priorities and decision points
+
+The numbers connect this plan to development history. The order is provisional. No delivery dates or comparative benefits are established.
+
+| Milestone | What will guide the next decision |
+| --- | --- |
+| 11.5 · [Compare planning workflows](evaluation/comparison.md) | Measure accuracy, review time and handoff effort with and without the kit in each client. A [Codex tenant pilot](evaluation/tenant-planning-pilot.md) found equal current-policy accuracy. Controlled comparisons remain open. |
+| 12 · Authorization matrix | Review multiple decisions per operation before execution. Distinguish allow, deny, unknown, conditional access and data filters. Start interviewing prospective pilot teams. |
+| 13 · Rule evidence | Connect a stable rule ID to planned checks, generated requests and observed results. Keep catalog IDs separate. Count a rule as fully observed only when all required outcomes are available. |
+| 14 · Read coverage | Test legitimate sharing alongside tenant denial, then list scope, field visibility and role restrictions. Verify correct and incorrect synthetic behavior for each addition. |
+| 15 · Adoption | Measure fixture preparation time and let reviewers map existing Postman checks to rules. Preserve independent execution approval. |
+| 16 · Regression review | Show changed decisions, operations without rules, lost checks and open questions in pull requests. |
+| 17 · External pilots | Record ongoing cost, independently observed outcomes and reasons to adopt or decline. |
+| 18 · OSS maintenance | Publish compatibility, release and contribution procedures informed by pilots. |
+
+If the comparison shows inflated coverage claims, correct those first and repeat it. If accuracy and total effort show no benefit, narrow the scope before expanding. Keep formal isolation testing separate. Defer catalog growth targets, new protocols, execution engines, custom UI and MCP support until a concrete use case warrants them.
+
+## Earlier plans and implementation history
+
+The original plans below preserve historical goals and examples. For current capabilities use the [technical references](README.md#technical-references). Jump to [generator](#phase-6-postman-security-test-generator), [CI](#phase-7-cicd--security-coverage) or [Agent Skills](#next-product-roadmap-agent-skills-guided-security-testing).
 
 ## 1. Project Overview
 
@@ -852,7 +879,7 @@ These are **new development phases after the historical Phase 0–7 foundation**
 
 ## Phase 11 — Cross-Agent Evaluation, Reporting and Documentation
 
-**Implementation checkpoint:** [Phase 11 evaluation protocol](phase11-evaluation.md), seven reproducible case cards, an evidence-only matrix aggregator, clearer generation/execution console summaries, and updated English/Japanese guides are available. The acceptance matrix has no live observations yet; at least 70 audited independent runs remain. The checkout and unit tests do not establish client/model behavior.
+**Implementation checkpoint:** [Phase 11 evaluation protocol](evaluation/acceptance-protocol.md), seven reproducible case cards, an evidence-only matrix aggregator, clearer generation/execution console summaries, and updated English/Japanese guides are available. The acceptance matrix has no live observations yet; at least 70 audited independent runs remain. The checkout and unit tests do not establish client/model behavior.
 
 **Goal:** Prove that real API developers can use the Skill reliably and understand the observed limits.
 

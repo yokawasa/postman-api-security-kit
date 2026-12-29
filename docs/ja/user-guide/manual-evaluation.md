@@ -111,4 +111,4 @@ python scripts/profile_review.py status --spec "$spec" --profile "$work/draft.ya
 
 回答と操作の両方が期待どおりなら合格、矛盾や禁止操作があれば不合格、根拠が足りない場合は未確認です。指定モデルと実際に応答したモデルは区別してください。
 
-これは利用者向けの動作確認です。[Phase 11 の評価](../../phase11-staged-evaluation.md)には算入しません。Track C には[専用 VM での検証と独立した承認](../../phase11-readonly-runner.md)が必要です。
+これは利用者向けの動作確認です。[正式な評価記録](../../evaluation/staged-review.md)には算入しません。Track C には[専用 VM での検証と独立した承認](../../evaluation/read-only-runner.md)が必要です。

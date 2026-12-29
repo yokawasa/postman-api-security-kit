@@ -1,6 +1,6 @@
-# Phase 10 — Query-Identifier BOLA and Cross-Tenant Read Demos
+# GET authorization templates for object and tenant access
 
-This first Phase 10 increment expands the deterministic Postman generator from one to **three** supported, non-mutating test IDs:
+The Postman generator supports three read-only checks. Choose the template that matches the identifier and the access rule.
 
 - `AUTHZ-OBJ-001`: GET an owner resource via a **path** identifier, e.g. `/orders/{orderId}`.
 - `AUTHZ-OBJ-004`: GET an owner resource via a **query** identifier, e.g. `/orders/by-id?orderId=123`.

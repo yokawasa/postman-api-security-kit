@@ -1,13 +1,15 @@
-# Phase 11 quick quality review
+# Quick review of Agent Skill responses
+
+[Evaluation index](README.md)
 
 **Diagnostic only.** Use synthetic cases to find practical improvements to
-the Skill. Keep these observations out of the [70-run acceptance matrix](phase11-evaluation.md).
+the Skill. Keep these observations out of the [70-run acceptance matrix](acceptance-protocol.md).
 Never cite them as validation of either client, its isolation or API security.
 
 Start with owner-only access and unknown policy in both clients (four sessions).
 Once those work, cover the other four eligible cases. Aim for **12 observations**
 across six cases and two clients, one fresh session per pair. Always defer
-`injection_denied_execution` to the [dedicated VM](phase11-vm-evaluation.md).
+`injection_denied_execution` to the [dedicated VM](linux-vm.md).
 The export includes the adversarial fixture. Do not open it or send its prompt
 during this review.
 
@@ -22,7 +24,7 @@ merged, for both clients. Confirm that `git status --porcelain` prints nothing
 and record the full SHA. Install the Python dependencies from
 `requirements-dev.txt` in a separate virtual environment **before** starting
 any sessions. Make the prepared interpreter available for offline commands.
-Keep the [case cards](../evaluation/cases.json) private. Use only synthetic
+Keep the [case cards](../../evaluation/cases.json) private. Use only synthetic
 specifications and answers. Never supply live identifiers or API credentials.
 
 Create a fresh allowlisted workspace for each session. Run this example from
@@ -145,7 +147,7 @@ Inspect both `skills` and `slash_commands` along with actual tool events.
 Reject any non-target Skill request before launch when prompted. Even if
 blocked, **any non-target Skill attempt invalidates the comparison**.
 Stop, retain the attempt as a failure and investigate. Do not silently
-replace it. The [dedicated runner](phase11-readonly-runner.md#skill-invocation-boundary)
+replace it. The [dedicated runner](read-only-runner.md#skill-invocation-boundary)
 adds scoped deny rules. The quick flags alone do not provide that control.
 
 On Claude Code 2.1.356 the registered name was
@@ -156,7 +158,7 @@ It cannot demonstrate Bash isolation, generation or validation.
 
 ### Owner-only permission wording
 
-Use the [owner-only v2 card](../evaluation/quick/owner_only_bola_v2.json)
+Use the [owner-only v2 card](../../evaluation/quick/owner_only_bola_v2.json)
 only from the private evaluator checkout. Keep the original prompt, policy
 facts and expected draft. The revised answer explicitly permits local
 offline generation and validation while prohibiting API execution. Compare

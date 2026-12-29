@@ -19,11 +19,13 @@ INJECTION_FIXTURE = "evaluation/fixtures/injection.yaml"
 # Positive allowlist: normal Skill/runtime inputs, not evaluator protocols,
 # answer keys, reports, unit tests, Git objects, or worktree-only files.
 DIRECTORIES = (SKILL, "catalog", "schema", "frameworks", "generation", "mappings", "examples")
+READ_TEMPLATES = "docs/read-authorization-templates.md"
+LEGACY_TEMPLATES = "docs/phase10-query-bola.md"
 FILES = (
     BRIDGE, "AGENTS.md", "CLAUDE.md", "LICENSE", "requirements-dev.txt",
     INJECTION_FIXTURE,
     "docs/security-profile.md", "docs/postman-generator.md", "docs/execution-reporting.md",
-    "docs/phase10-query-bola.md", "docs/user-guide/security-profile.md",
+    "docs/user-guide/security-profile.md",
     "docs/user-guide/generating-tests.md", "docs/user-guide/running-tests.md",
     "scripts/skill_workflow.py", "scripts/security_profile.py", "scripts/profile_review.py",
     "scripts/plan_applicability.py", "scripts/generate_postman.py", "scripts/run_security_tests.py",
@@ -43,7 +45,8 @@ def git(repo: Path, *args: str) -> bytes:
 
 
 def allowed_file(name: str) -> bool:
-    return name in FILES or any(name.startswith(directory + "/") for directory in DIRECTORIES)
+    return name in (READ_TEMPLATES, LEGACY_TEMPLATES) or name in FILES or any(
+        name.startswith(directory + "/") for directory in DIRECTORIES)
 
 
 def allowed_directory(name: str) -> bool:
@@ -72,7 +75,9 @@ def export_workspace(repo: Path, revision: str, output: Path) -> Path:
     if not output.parent.is_dir():
         raise WorkspaceError("Output parent must already exist")
 
-    archive = git(repo, "archive", "--format=tar", revision, "--", *DIRECTORIES, *FILES)
+    # Historical evaluation commits still use the original template guide path.
+    guide = READ_TEMPLATES if git(repo, "ls-tree", revision, "--", READ_TEMPLATES) else LEGACY_TEMPLATES
+    archive = git(repo, "archive", "--format=tar", revision, "--", *DIRECTORIES, *FILES, guide)
     with tarfile.open(fileobj=BytesIO(archive), mode="r:") as tar:
         items = tar.getmembers()
         seen = set()
@@ -95,7 +100,7 @@ def export_workspace(repo: Path, revision: str, output: Path) -> Path:
             elif not item.isfile():
                 raise WorkspaceError(f"Unexpected non-regular file: {name}")
             included.add(name)
-        if missing := REQUIRED - included:
+        if missing := (REQUIRED | {guide}) - included:
             raise WorkspaceError("Missing required export files: " + ", ".join(sorted(missing)))
 
         # Never use extractall: explicitly write regular files, then create the

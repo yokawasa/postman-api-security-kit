@@ -1,9 +1,11 @@
-# Phase 11 Docker evaluation pilot
+# Docker evaluation pilot
+
+[Evaluation index](README.md)
 
 This operator-side helper is experimental. Unit tests do not establish Docker
 runtime compatibility, model access, Skill discovery or isolation. A live Docker
 probe has not yet been verified. It captures
-raw evidence; it does not score runs. Read the [evaluation protocol](phase11-evaluation.md)
+raw evidence; it does not score runs. Read the [evaluation protocol](acceptance-protocol.md)
 first. Do not count a probe or an exploratory pilot as an acceptance run.
 
 ## 1. Prepare the environment
@@ -39,7 +41,7 @@ This has not been verified against a running Docker daemon. Do not switch to
 privileged mode, disable seccomp, remove capability restrictions or bypass
 client sandboxes. A separately provisioned, independently verified isolated
 Linux VM with appropriate client sandbox support is an alternative evaluation
-environment; see [Linux VM evaluation setup](phase11-vm-evaluation.md). See [Docker seccomp documentation](https://docs.docker.com/engine/security/seccomp/).
+environment; see [Linux VM evaluation setup](linux-vm.md). See [Docker seccomp documentation](https://docs.docker.com/engine/security/seccomp/).
 Run `preflight` before login; `probe` also repeats it without credentials.
 
 Log in separately using dedicated, revocable credentials permitted for this

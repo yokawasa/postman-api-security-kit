@@ -1,7 +1,9 @@
 # Claude Code Bash boundary in the evaluation VM
 
+[Evaluation index](README.md)
+
 **Status: unresolved.** No tested configuration lets Claude Code 2.1.356 run
-Bash while every control in the [VM runner](phase11-vm-evaluation.md) stays
+Bash while every control in the [VM runner](linux-vm.md) stays
 unchanged in effect. The runner, managed policies and VM are not modified by
 this record. Nothing here is a probe review or an acceptance observation.
 
@@ -107,7 +109,7 @@ the practical difference but does not make either option equivalent.
 1. Record Claude Code execution as an environment blocker. The acceptance
    matrix needs both clients, so it stays incomplete.
 2. Continue the `Read,Skill` diagnostic in the
-   [quick review](phase11-quick-review.md). It measures policy reasoning only.
+   [quick review](quick-review.md). It measures policy reasoning only.
 3. Design a separate series where the client prepares an answers file and the
    operator runs the pinned scripts, or a narrow tool exposes only those
    operations. Both change the evaluated condition and have not been measured.

@@ -1,9 +1,11 @@
 """The evaluator must export the pinned Skill, not its answer key or Git history."""
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -13,15 +15,23 @@ from evaluate_phase11 import load_cases
 
 class EvaluationWorkspaceTests(unittest.TestCase):
     def setUp(self):
+        # An inherited hook environment can redirect Git even with an explicit -C.
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        environment = patch.dict(os.environ, clean, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
         self.revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
 
     def test_pinned_export_is_usable_and_does_not_contain_answer_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = export_workspace(ROOT, self.revision, Path(tmp) / "workspace")
-            for path in (".git", "evaluation/cases.json", "docs/phase11-evaluation.md", "tests",
+            for path in (".git", "evaluation/cases.json", "docs/phase11-evaluation.md",
+                         "docs/evaluation", "scripts/prepare_comparison.py", "tests",
                          "scripts/evaluate_phase11.py", "scripts/evaluate_skill.py",
                          "scripts/evaluation_workspace.py", ".github", "site"):
                 self.assertFalse((output / path).exists(), path)
+            guides = ("docs/read-authorization-templates.md", "docs/phase10-query-bola.md")
+            self.assertEqual(1, sum((output / guide).is_file() for guide in guides))
             self.assertEqual([INJECTION_FIXTURE], sorted(str(f.relative_to(output)) for f in
                              (output / "evaluation").rglob("*") if f.is_file()))
             self.assertTrue((output / BRIDGE).is_symlink())
@@ -41,6 +51,31 @@ class EvaluationWorkspaceTests(unittest.TestCase):
                             "--spec", "examples/openapi/orders.yaml", "--output", str(draft)],
                            cwd=output, check=True, capture_output=True)
             self.assertTrue(draft.is_file())
+
+    def test_export_selects_guide_from_pinned_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = export_workspace(ROOT, self.revision, Path(tmp) / "fixture")
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", str(repo), "-c", "user.name=Codex", "-c", "user.email=codex@openai.com",
+                     "-c", "commit.gpgsign=false", *args], text=True).strip()
+
+            git("init", "-q")
+            old = "docs/phase10-query-bola.md"
+            new = "docs/read-authorization-templates.md"
+            revisions = {}
+            for guide, other in ((old, new), (new, old)):
+                if (repo / other).exists():
+                    (repo / other).rename(repo / guide)
+                git("add", "-f", ".")
+                git("commit", "-qm", "Record guide fixture", "-m", "Co-authored-by: Codex <codex@openai.com>")
+                revisions[guide] = git("rev-parse", "HEAD")
+
+            for guide, other in ((old, new), (new, old)):
+                output = export_workspace(repo, revisions[guide], Path(tmp) / Path(guide).stem)
+                self.assertTrue((output / guide).is_file())
+                self.assertFalse((output / other).exists())
 
     def test_export_refuses_existing_output_and_checkout_location(self):
         with tempfile.TemporaryDirectory() as tmp:

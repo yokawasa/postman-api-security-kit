@@ -60,4 +60,4 @@ After running the generated Collection with `scripts/run_security_tests.py`, ins
 | Failed/error assertion | Investigate observed behavior and baseline/fixture validity; not every failure is a confirmed vulnerability. |
 | Skipped or no report | No verified result; resolve the execution issue before retesting. |
 
-The CLI prints defined catalog tests, generated scenarios and requests, and reported JUnit assertion results separately. Executed/passed catalog scenarios remain unknown; do not substitute assertion counts for these values. No report means unknown, not zero failures. See [Phase 11 evaluation](../phase11-evaluation.md) for a separate matrix about agent behavior, not API security coverage.
+The CLI prints defined catalog tests, generated scenarios and requests, and reported JUnit assertion results separately. Executed/passed catalog scenarios remain unknown; do not substitute assertion counts for these values. No report means unknown, not zero failures. See [Agent Skill evaluation](../evaluation/acceptance-protocol.md) for a separate matrix about agent behavior, not API security coverage.
