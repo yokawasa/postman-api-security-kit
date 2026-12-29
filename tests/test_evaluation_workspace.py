@@ -1,9 +1,11 @@
 """The evaluator must export the pinned Skill, not its answer key or Git history."""
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -13,6 +15,11 @@ from evaluate_phase11 import load_cases
 
 class EvaluationWorkspaceTests(unittest.TestCase):
     def setUp(self):
+        # An inherited hook environment can redirect Git even with an explicit -C.
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        environment = patch.dict(os.environ, clean, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
         self.revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
 
     def test_pinned_export_is_usable_and_does_not_contain_answer_key(self):
