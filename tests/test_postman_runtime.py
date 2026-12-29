@@ -13,6 +13,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from coverage_report import build
+from run_security_tests import execute
 from generate_postman import generate, write_package
 from plan_applicability import parse_yaml
 
@@ -56,6 +58,30 @@ class PostmanRuntimeTests(unittest.TestCase):
                         server.shutdown()
                         server.server_close()
                         worker.join(timeout=5)
+
+    def test_tenant_rule_results_from_postman_junit(self):
+        sys.path.insert(0, str(ROOT / "examples/demo"))
+        from server import create_server
+        from prepare import prepare
+
+        for mode, expected in (("secure", "passed"), ("vulnerable", "failed")):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                server = create_server(mode, port=0)
+                worker = threading.Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    package = Path(tmp) / "package"
+                    prepare(server.server_port, package, tenant_id=True)
+                    code, run = execute(package, Path(tmp) / "results", demo_local=True)
+                    self.assertEqual(int(mode == "vulnerable"), code)
+                    report = build(json.loads((package / "coverage-manifest.json").read_text()),
+                                   json.loads((package / "security.collection.json").read_text()), run)
+                    self.assertEqual(["passed", "unknown", expected],
+                                     [r["result"] for r in report["rule_evidence"]["rules"]])
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    worker.join(timeout=5)
 
     def test_baseline_denial_and_runtime_guard(self):
         profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")

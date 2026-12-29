@@ -64,6 +64,66 @@ def check_answers(spec, profile, answers, manifest, collection):
     return answers["policy"]
 
 
+def rule_evidence(plans, bindings, run):
+    outcomes = (run or {}).get("assertion_outcomes")
+    if outcomes is not None:
+        counts = run["executed_assertions"]
+        require(isinstance(outcomes, list) and counts and not run.get("report_error")
+                and len(outcomes) == counts["total"] == counts["passed"] + counts["failed"]
+                and outcomes.count("passed") == counts["passed"]
+                and outcomes.count("failed") == counts["failed"]
+                and run["cli_exit_code"] == int(bool(counts["failed"])))
+        requests = sorted((req for b in bindings for req in b["requests"]),
+                          key=lambda r: (r["folder_index"], r["request_index"]))
+        offset = 0
+        for req in requests:
+            size = len(req["assertions"])
+            require(size == req["request_index"] + 1)
+            req["outcomes"] = outcomes[offset:offset + size]
+            offset += size
+        require(offset == len(outcomes))
+
+    rows = []
+    seen = set()
+    linked = set()
+    require(isinstance(plans, list))
+    for plan in plans:
+        ident, decision = plan["rule_id"], plan["decision"]
+        require(re.fullmatch(r"rule-[0-9a-f]{24}", ident) and ident not in seen)
+        seen.add(ident)
+        require(decision in ("allow", "deny", "unknown", "conditional", "filtered"))
+        checks = []
+        confirmed = False
+        for check in plan["checks"]:
+            index, leg = check["binding_index"], check["leg"]
+            require(type(index) is int and 0 <= index < len(bindings))
+            binding = bindings[index]
+            require(binding["operation"] == plan["operation"] and leg in ("baseline", "denial", "manual"))
+            expected = "allow" if leg == "baseline" else binding["rule"]["decision"]
+            reviewed = binding["rule"]["review_state"] == "confirmed" and expected == decision
+            confirmed |= reviewed
+            result = "unknown"
+            if binding["status"] == "generated":
+                require(reviewed and leg != "manual" and (index, leg) not in linked)
+                linked.add((index, leg))
+                owner, denial = binding["requests"]
+                request = owner if leg == "baseline" else denial
+                request["rule_id"] = ident
+                if outcomes and (leg == "baseline" or owner["outcomes"] == ["passed"]):
+                    result = "failed" if "failed" in request["outcomes"] else "passed"
+            checks.append({"binding_index": index, "leg": leg, "result": result})
+        results = {c["result"] for c in checks}
+        result = "failed" if "failed" in results else (
+            "passed" if results == {"passed"} else "unknown")
+        rows.append({"rule_id": ident, "decision": decision, "confirmed": confirmed,
+                     "checks": checks, "result": result})
+    require(all((i, "denial") in linked for i, b in enumerate(bindings) if b["status"] == "generated"))
+    return {"confirmed": sum(r["confirmed"] for r in rows),
+            "fully_observed": sum(bool(r["checks"]) and all(c["result"] != "unknown" for c in r["checks"])
+                                  for r in rows),
+            "rules": rows}
+
+
 def build(manifest, collection, run=None, policy=None):
     outcomes = manifest["outcomes"]
     ids = {row["test_id"] for row in outcomes}
@@ -128,7 +188,7 @@ def build(manifest, collection, run=None, policy=None):
     require(all(b["rule"]["binding_index"] == i for i, b in enumerate(bindings)))
     require(not unbound.intersection(b["test_id"] for b in bindings))
     require(manifest["generated_requests"] == 2 * n)
-    return {
+    report = {
         "catalog": {"definitions": len(ids), "structural_candidates": sorted(candidates),
                     "templates": sorted(templates), "unbound": sorted(unbound)},
         "binding_counts": {s: counts[s] for s in NEXT if s != "unbound"},
@@ -136,6 +196,9 @@ def build(manifest, collection, run=None, policy=None):
         "execution": execution(manifest, collection, run),
         "scenario_results": {"executed": None, "passed": None, "failed": None},
     }
+    if "rule_plans" in manifest:
+        report["rule_evidence"] = rule_evidence(manifest["rule_plans"], bindings, run)
+    return report
 
 
 def markdown(report):
@@ -156,6 +219,13 @@ def markdown(report):
     else:
         lines += ["| Reported | Passed | Failed | Errors | Skipped |", "| ---: | ---: | ---: | ---: | ---: |",
                   "| " + " | ".join(str(a[k]) for k in COUNTS) + " |"]
+    if "rule_evidence" in report:
+        data = report["rule_evidence"]
+        lines += ["", "## Rule evidence", "",
+                  f"Fully observed {data['fully_observed']} of {data['confirmed']} confirmed rules.", ""]
+        for row in data["rules"]:
+            scope = "confirmed" if row["confirmed"] else "unconfirmed"
+            lines.append(f"- `{row['rule_id']}` {row['decision']} ({scope}) - {row['result']}")
     lines += ["", "## Profile and generated checks", "",
               "Matched answer policy " + (report["matched_answer_policy"] or "unverified") + ".", ""]
     for b in report["bindings"]:
@@ -171,6 +241,8 @@ def markdown(report):
         for req in b["requests"]:
             name = quote(req["name"], safe=" ().-/:,'")
             lines.append(f"- Collection item {req['folder_index']}, request {req['request_index']} - `{name}`")
+            if "rule_id" in req:
+                lines.append(f"  - Rule `{req['rule_id']}`")
             lines.extend("  - `" + quote(t, safe=" ().-/:,'") + "`" for t in req["assertions"])
         lines.append("")
     lines += ["## Remaining scope", "", "Structural matches do not establish authorization policy.",

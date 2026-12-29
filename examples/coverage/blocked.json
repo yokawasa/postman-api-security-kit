@@ -124,5 +124,24 @@
     "executed": null,
     "passed": null,
     "failed": null
+  },
+  "rule_evidence": {
+    "confirmed": 1,
+    "fully_observed": 0,
+    "rules": [
+      {
+        "rule_id": "rule-58ec590992cffc96ba7e5394",
+        "decision": "deny",
+        "confirmed": true,
+        "checks": [
+          {
+            "binding_index": 0,
+            "leg": "denial",
+            "result": "unknown"
+          }
+        ],
+        "result": "unknown"
+      }
+    ]
   }
 }

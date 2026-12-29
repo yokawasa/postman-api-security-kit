@@ -43,8 +43,16 @@ Markdown goes to stdout and JSON to `$work/coverage.json`. Expect one blocked bi
 
 - To check an original draft, add `--answers ANSWERS --spec SPEC --profile DRAFT` together. The report displays the supplied policy only if the answers reproduce the unapproved draft and generated artifacts. Omit these options for edited or approved profiles.
 - For a package already run through the wrapper, add `--execution PATH/TO/security-execution.json`. A digest of the manifest and Collection detects mismatches. It cannot distinguish runs or targets using identical artifacts or authenticate a report. Older artifacts without the required fields are rejected. Never rerun without permission to fill a gap.
-- `bindings[0]` identifies the first profile rule. Collection folder and request positions are also zero-based. Assertion names indicate planned checks. Individual results remain unknown. Missing execution data gives no pass or failure counts.
 - Exit zero means the report was built. Check `execution.status` in JSON for the run verdict. The report never reads the environment file. Keep reports private because they include operation paths and other metadata.
+- `bindings[0]` identifies the first profile binding. Folder and request positions are also zero-based.
+
+## Rule evidence
+
+Find the same `rule_id` in the authorization matrix and the coverage report. It identifies an operation, resource alias and actor alias within a profile lineage. Renaming any of these changes the ID. Reordering rules or editing a decision preserves it. Keep these identifiers private. Catalog IDs identify test definitions separately.
+
+`rule_evidence.confirmed` counts declared rules with a matching confirmed binding, including blocked checks. A declared owner allow rule can match its baseline. Rules without such a binding remain visible as unconfirmed. In the tenant demo, the same-tenant peer remains unknown.
+
+`fully_observed` includes both passes and failures. Only rules with results for every planned check count toward this total. A known failure still appears as `failed` when another check is missing. A failed owner baseline leaves the denial unknown. Missing, duplicate, skipped or unrecognized JUnit results prevent attribution for the run. The samples above replay aggregate counts only, so their rule results remain unknown. Inspect `bindings[].requests[].outcomes` in JSON for matched assertion results.
 
 ## Execution summary
 

@@ -4,7 +4,7 @@
 
 Our goal is to turn API owners’ access decisions into repeatable tests that another developer can review, change and maintain. We are starting with teams that use OpenAPI, Postman and CI for multi-tenant APIs.
 
-**Available today.** A Security Profile records intended access. The generator supports [three single-object GET templates](read-authorization-templates.md) among 54 catalog entries. A tenant check exercises the owner and a foreign user. It leaves another member’s access within the tenant untested. Aggregate assertion counts cannot establish individual rule outcomes.
+**Available today.** A Security Profile records intended access. The generator supports [three single-object GET templates](read-authorization-templates.md) among 54 catalog entries. A tenant check exercises the owner and a foreign user. It leaves another member’s access within the tenant untested. The [coverage report](user-guide/interpreting-results.md) links named Postman results to reviewed rules. Aggregate counts alone leave rule outcomes unknown.
 
 ## Priorities and decision points
 

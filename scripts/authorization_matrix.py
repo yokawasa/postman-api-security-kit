@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 import sys
 
-from generate_postman import SUPPORTED_IDS, generate
+from generate_postman import SUPPORTED_IDS, generate, rule_id
 from plan_applicability import operations, parse_yaml
 from security_profile import validate_profile, ProfileError
 
@@ -78,6 +78,7 @@ def snapshot(spec, profile):
             "oracle": oracles.get(key, {}),
         }
         rows[key] = {
+            "rule_id": rule_id(*key) if rule else None,
             "role": subject["role"], "tenant": subject["tenant"],
             "owner": obj["owner_actor"], "resource_tenant": obj["tenant"],
             "decision": decision, "notes": rule.get("notes", ""),
@@ -123,6 +124,8 @@ def describe(row):
     if row is None:
         return "—"
     parts = [row["decision"]]
+    if row["rule_id"]:
+        parts.append(row["rule_id"])
     if row["notes"]:
         parts.append(row["notes"])
     for check in row["checks"]:

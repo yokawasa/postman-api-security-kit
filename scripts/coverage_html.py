@@ -112,6 +112,8 @@ def binding(row):
     for req in row["requests"]:
         parts.append(f"""<article><small>COLLECTION ITEM {req['folder_index']} / REQUEST {req['request_index']}</small>
 <h3><bdi>{escape(req['name'])}</bdi></h3><ul>""")
+        if "rule_id" in req:
+            parts.append(f"<li>Rule {escape(req['rule_id'])}</li>")
         parts.extend(f"<li><bdi>{escape(title)}</bdi></li>" for title in req["assertions"])
         parts.append("</ul></article>")
     return "".join(parts) + "</details>"
@@ -134,6 +136,18 @@ def render(report):
                 "Individual assertion outcomes are unknown." if rows else "No profile bindings supplied.")
     remaining = (f"<p>Unbound structural candidates ({len(pending)}). Review these with the API owner.</p>{chips(pending)}"
                  if pending else "<p>Unbound structural candidates - none</p>")
+    evidence = ""
+    if "rule_evidence" in report:
+        data = report["rule_evidence"]
+        if rows:
+            guidance = "Expand bindings to inspect prerequisites and planned checks."
+        evidence = (f"<section><h2>Rule evidence</h2><p>Fully observed {data['fully_observed']} "
+                    f"of {data['confirmed']} confirmed rules.</p><ul>")
+        for row in data["rules"]:
+            review = "confirmed" if row["confirmed"] else "unconfirmed"
+            evidence += (f"<li>{escape(row['rule_id'])} {escape(row['decision'])} "
+                         f"({review}) - {escape(row['result'])}</li>")
+        evidence += "</ul></section>"
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'">
@@ -151,7 +165,7 @@ def render(report):
 <section><h2>Catalog scope</h2>{scope}
 <p>Structural matches do not establish access rules. These counts overlap.</p></section>
 </div>
-<section><div class="row"><h2>Profile bindings</h2><strong>{report['generated_requests']} generated requests</strong></div>
+{evidence}<section><div class="row"><h2>Profile bindings</h2><strong>{report['generated_requests']} generated requests</strong></div>
 <div class="tags">{counts}</div>
 <p>Matched answer policy &middot; {escape(report['matched_answer_policy'] or 'unverified')}</p>
 <p>{guidance}</p>

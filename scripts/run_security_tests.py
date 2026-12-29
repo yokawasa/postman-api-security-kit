@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run a generated security Collection and record execution separately from coverage.
 
-Postman CLI remains the actual test runner. JUnit is used only for assertion
-counts, not as evidence of framework compliance. No secrets or response bodies
+Postman CLI remains the actual test runner. JUnit provides assertion
+counts and named outcomes, not as evidence of framework compliance. No secrets or response bodies
 are copied into the summary. This tool never prints subprocess output.
 """
 from __future__ import annotations
@@ -222,7 +222,46 @@ def _check_execution_approval(package: Path, collection: dict, *,
         raise ExecutionError("Signed execution approval missing, invalid, expired or mismatched") from exc
 
 
-def summarize_junit(path: Path) -> dict:
+def match_assertions(root, manifest):
+    """Return statuses in Collection order only for a complete one-to-one match."""
+    if root.tag != "testsuites" or any(root.get(k, "0") != "0" for k in ("errors", "skipped")):
+        return []
+    suites = root.findall("testsuite")
+    by_name = {s.get("name"): s for s in suites}
+    expected = [(folder["collection_folder"] + " / " + item["name"], item)
+                for folder in manifest.get("generation_traceability", []) for item in folder["requests"]]
+    if len(suites) != len(by_name) or len(suites) != len(expected):
+        return []
+
+    results = []
+    for name, item in expected:
+        suite = by_name.pop(name, None)
+        if suite is None:
+            return []
+        titles = item["assertions"]
+        cases = suite.findall("testcase")
+        named = {c.get("name"): c for c in cases}
+        if len(named) != len(cases) or len(cases) != len(titles) or set(named) != set(titles):
+            return []
+        failed = 0
+        for title in titles:
+            case = named[title]
+            if set(case.attrib) - {"name", "time", "classname"}:
+                return []
+            if len(case) == 0:
+                results.append("passed")
+            elif len(case) == 1 and case[0].tag == "failure" and case[0].get("type") == "AssertionFailure":
+                results.append("failed")
+                failed += 1
+            else:
+                return []
+        if (suite.get("tests") != str(len(titles)) or suite.get("failures") != str(failed)
+                or suite.get("errors") != "0" or suite.get("skipped", "0") != "0"):
+            return []
+    return results if len(results) == len(root.findall(".//testcase")) else []
+
+
+def summarize_junit(path: Path, manifest=None, outcomes=None) -> dict:
     """Parse JUnit, fail closed if no test cases, malformed XML or missing report."""
     try:
         with path.open("rb") as stream:
@@ -238,6 +277,11 @@ def summarize_junit(path: Path) -> dict:
     total = len(cases)
     if total == 0:
         raise ExecutionError("No assertion testcases in JUnit report")
+    if manifest is not None and outcomes is not None:
+        try:
+            outcomes.extend(match_assertions(root, manifest))
+        except (KeyError, TypeError, AttributeError):
+            pass  # Missing or malformed trace. Keep aggregate counts only.
     failed = sum(c.find("failure") is not None for c in cases)
     errors = sum(c.find("error") is not None for c in cases)
     skipped = sum(c.find("skipped") is not None for c in cases)
@@ -320,11 +364,14 @@ def execute(package: Path, output: Path, postman: str = "postman",
         except (OSError, subprocess.TimeoutExpired) as exc:
             failure = f"Postman CLI failed to launch or finish: {type(exc).__name__}"
         assertions = None
+        outcomes = []
         try:
-            assertions = summarize_junit(junit)
+            assertions = summarize_junit(junit, checked_manifest, outcomes)
         except ExecutionError as exc:
             failure = "; ".join(filter(None, (failure, str(exc))))
         report = summary(checked_manifest, cli_code, assertions, failure)
+        if outcomes and not failure and cli_code == int("failed" in outcomes):
+            report["assertion_outcomes"] = outcomes
         report["generation_sha256"] = artifact_digest(checked_manifest, checked_collection)
         (output / "security-execution.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
