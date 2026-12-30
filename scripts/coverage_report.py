@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from coverage_html import render as html_report
 from generate_postman import assertion_names, generate
-from security_profile import LIST_TEMPLATE
+from security_profile import FIELD_TEMPLATES, LIST_TEMPLATE
 from plan_applicability import parse_yaml
 from run_security_tests import artifact_digest, summary
 from skill_workflow import propose, read_answers
@@ -98,7 +98,7 @@ def rule_evidence(plans, bindings, run):
             index, leg = check["binding_index"], check["leg"]
             require(type(index) is int and 0 <= index < len(bindings))
             binding = bindings[index]
-            require(binding["operation"] == plan["operation"] and leg in ("baseline", "denial", "shared_read", "list_scope", "manual"))
+            require(binding["operation"] == plan["operation"] and leg in ("baseline", "denial", "shared_read", "list_scope", "field_visibility", "manual"))
             expected = "allow" if leg in ("baseline", "shared_read") else binding["rule"]["decision"]
             reviewed = binding["rule"]["review_state"] == "confirmed" and expected == decision
             confirmed |= reviewed
@@ -108,17 +108,27 @@ def rule_evidence(plans, bindings, run):
                 linked.add((index, leg))
                 owner = binding["requests"][0]
                 legs = ("list_scope",) if binding["test_id"] == LIST_TEMPLATE else ("baseline", "denial", "shared_read")
+                fields = binding["test_id"] in FIELD_TEMPLATES
+                if fields:
+                    legs = ("baseline", "field_visibility")
                 require(leg in legs)
                 position = legs.index(leg)
                 require(position < len(binding["requests"]))
                 request = binding["requests"][position]
-                if len(binding["requests"]) != 2:
+                if fields or len(binding["requests"]) != 2:
                     require(request["rule_id"] == ident)
                 request["rule_id"] = ident
                 if outcomes and leg == "list_scope":
                     shape, tenant, ids = request["outcomes"]
                     if shape == "passed":
                         result = "failed" if "failed" in (tenant, ids) else "passed"
+                elif outcomes and leg == "field_visibility":
+                    records, protection, visible = request["outcomes"]
+                    if owner["outcomes"] == ["passed"]:
+                        if protection == "failed":
+                            result = "failed"
+                        elif records == "passed":
+                            result = visible
                 elif outcomes and (leg == "baseline" or owner["outcomes"] == ["passed"]):
                     result = "failed" if "failed" in request["outcomes"] else "passed"
             checks.append({"binding_index": index, "leg": leg, "result": result})
@@ -130,6 +140,9 @@ def rule_evidence(plans, bindings, run):
     for i, binding in enumerate(bindings):
         if binding["requests"]:
             required = "list_scope" if binding["test_id"] == LIST_TEMPLATE else "denial"
+            if binding["test_id"] in FIELD_TEMPLATES:
+                required = "field_visibility"
+                require((i, "baseline") in linked)
             require((i, required) in linked)
             if len(binding["requests"]) == 3:
                 require((i, "baseline") in linked and (i, "shared_read") in linked)
@@ -182,14 +195,17 @@ def build(manifest, collection, run=None, policy=None):
         if status == "generated":
             trace = traces[n]
             folder = collection["item"][n]
+            fields = ident in FIELD_TEMPLATES
             listing = ident == LIST_TEMPLATE
             require(ident in templates and trace["test_id"] == ident and trace["operation"] == op
                     and rule["review_state"] == trace["profile_review_state"] == "confirmed"
-                    and rule["decision"] == trace["expected_decision"] == ("filtered" if listing else "deny")
+                    and rule["decision"] == trace["expected_decision"] == ("filtered" if listing or fields else "deny")
                     and trace["collection_folder"] == folder["name"])
             size = len(folder["item"])
             require(len(trace["requests"]) == size and size in ((1,) if listing else (2, 3)))
-            if listing:
+            if fields:
+                require(size == 2)
+            if listing or fields:
                 require("rule_plans" in manifest and rule["allowed_statuses"] == [200] and op["method"] == "GET")
             if size == 3:
                 require(ident == "AUTHZ-TENANT-001" and "rule_plans" in manifest)
@@ -203,8 +219,8 @@ def build(manifest, collection, run=None, policy=None):
                 require(isinstance(titles, list) and titles and all(isinstance(t, str) for t in titles))
                 entry["requests"].append({"folder_index": n, "request_index": i,
                                           "name": request["name"], "assertions": titles})
-                require(len(titles) == (3 if listing else (1, 2, 1)[i]))
-                if size != 2:
+                require(len(titles) == (3 if listing else (1, 3 if fields else 2, 1)[i]))
+                if fields or size != 2:
                     entry["requests"][-1]["rule_id"] = request.get("rule_id")
             n += 1
         bindings.append(entry)

@@ -27,7 +27,7 @@ for row in p["outcomes"]:
 PY
 ```
 
-The generator supports four GET templates. The other 50 catalog scenarios remain declarative. The generated environment contains no credentials, base URL or fixture IDs.
+The generator supports six GET templates. The other 48 catalog scenarios remain declarative. The generated environment contains no credentials, base URL or fixture IDs.
 
 To see a **populated, runnable localhost-only example**, follow [Getting Started](getting-started.md) or the [query BOLA and cross-tenant demos](../read-authorization-templates.md). Do not copy its demo-only approval settings into a real-world profile.
 
@@ -64,3 +64,20 @@ For your API, compare the [contract](../../examples/openapi/tenant-list.yaml) an
 Independently verify the actor, seed records in at least two tenants and confirm isolation before setting `isolation_verified`. Supply the expected tenant in `list_orders_tenant` and all visible IDs in `list_orders_ids` as a JSON string such as `["a","b"]` in the private runtime environment. The names use the resource fixture alias. Derive expectations from the fixtures independently of the response. Order is irrelevant. Duplicates, missing records and unexpected IDs fail. [Independent approval](running-tests.md) is required for real targets.
 
 A non-200 response or a body that is not a JSON array fails the run and leaves list scope unknown. With multiple filtered bindings, use the generated variable names. They include the rule ID suffix to separate expectations.
+
+## Check field visibility
+
+Start the [local demo](getting-started.md) in secure mode. In another terminal run the detail check, then repeat with `--fields list` in a fresh directory.
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --fields detail --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+Both GETs must return 200 and the same expected records. The owner must see populated visible and protected fields. The reader must receive exactly `id` and `description` on every record. Expect four passing assertions. Restart with `--mode vulnerable` (a protected key remains with a null value) or `--mode overrestricted` (missing description). Both exit with code 1 and fail the reader rule. Run the report even after failure. An invalid baseline leaves reader visibility unknown. With a valid baseline, a protected key in any returned 200 record fails the rule even if IDs differ. Other record mismatches leave visibility unknown.
+
+Compare the [contract](../../examples/openapi/field-visibility.yaml) and unapproved [detail](../../examples/security-profile-field-detail.example.yaml) and [list](../../examples/security-profile-field-list.example.yaml) profiles. Verify two distinct same-tenant accounts and isolated fixtures before setting `isolation_verified`. Supply separate tokens and an independently known `fixture_orders_id` or a nonempty JSON array of unique strings in `list_orders_ids`. Use a bearer GET with one final path ID or a complete array without parameters. Only top-level scalar fields are checked. Nested filtering, masking and value equality are outside scope. Real targets require [independent approval](running-tests.md).
+
+Use the exact names in the generated `security.environment.json`. Adding a second filtered binding for the same field template gives each fixture variable a rule-specific suffix before `_id` or `_ids`. Update existing runtime inputs accordingly. If you tried the three-assertion field preview, regenerate the package and rerun it with fresh approval before reporting. Its results lack the separate protected-key check.

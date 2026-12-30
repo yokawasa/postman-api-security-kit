@@ -78,8 +78,8 @@ The execution summary reports independently:
 | Item | Meaning |
 | --- | --- |
 | `catalog_total` | All defined catalog attack tests (currently 54) |
-| `generated_scenarios` | Scenarios compiled into Postman Collections (four standalone GET templates currently supported) |
-| `generated_requests` | Requests in the generated Collection (one for a filtered list, two for BOLA, or three with a `shared_reader`) |
+| `generated_scenarios` | Scenarios compiled into Postman Collections (six standalone GET templates currently supported) |
+| `generated_requests` | Requests in the generated Collection (one for tenant list scope, two for field visibility or BOLA, or three with a `shared_reader`) |
 | `executed_assertions` | JUnit test-case results (total, passed, failed, skipped, errors) |
 | `execution_status` | passed, failed or incomplete; not a security grade |
 | `assertion_outcomes` | Optional pass/fail values in Collection request and assertion order. The runner requires unique, complete JUnit suite and case matches, consistent suite counts and a matching CLI exit code. |
@@ -105,7 +105,7 @@ No external API is used, no real credentials are involved, and no cloud-reportin
 
 ## Roadmap
 
-The runner supports AUTHZ-OBJ-001, AUTHZ-OBJ-004, AUTHZ-TENANT-001 and AUTHZ-TENANT-003. The other 50 catalog scenarios remain unimplemented for execution. Expand renderers and per-test traceability before claiming broader coverage. Test failure is evidence of the particular observed security invariant, not proof that every form of authorization weakness was detected.
+The runner supports AUTHZ-OBJ-001, AUTHZ-OBJ-004, AUTHZ-TENANT-001, AUTHZ-TENANT-003, AUTHZ-PROP-005 and AUTHZ-PROP-006. The other 48 catalog scenarios remain unimplemented for execution. Expand renderers and per-test traceability before claiming broader coverage. Test failure is evidence of the particular observed security invariant, not proof that every form of authorization weakness was detected.
 
 ## Current validation boundaries
 

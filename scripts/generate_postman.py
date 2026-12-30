@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate an offline Postman Collection from explicitly reviewed read bindings.
 
-Supports reviewed GET cross-user BOLA and tenant object and list reads.
+Supports reviewed GET object, tenant list and field visibility checks.
 No HTTP requests are sent; unsupported and blocked tests are reported separately.
 """
 from __future__ import annotations
@@ -17,9 +17,9 @@ import sys
 import tempfile
 
 from plan_applicability import PlanningError, parse_yaml, operations, resolve, bearer_scheme
-from security_profile import ProfileError, LIST_TEMPLATE, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
+from security_profile import ProfileError, FIELD_TEMPLATES, LIST_TEMPLATE, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
 
-SUPPORTED_IDS = READ_DENIAL_TEMPLATES | {LIST_TEMPLATE}
+SUPPORTED_IDS = READ_DENIAL_TEMPLATES | {LIST_TEMPLATE} | FIELD_TEMPLATES
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -69,12 +69,7 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     return token_var, owner_var, object_var, canary_var
 
 
-def list_item(binding, definition, profile, spec):
-    """Check a complete, unpaginated list without a client-side tenant filter."""
-    path = binding["operation"]["path"]
-    if (binding["decision"] != "filtered" or not re.fullmatch(r"(/[A-Za-z0-9_~-]+)+", path)
-            or spec is None):
-        raise GenerationError("List scope requires a reviewed filtered GET on a static path")
+def read_contract(spec, path):
     operation = next(o for o in operations(spec) if o["method"] == "GET" and o["path"] == path)
     route = resolve(spec["paths"][path], spec)
     get = route["get"]
@@ -86,22 +81,36 @@ def list_item(binding, definition, profile, spec):
             parameter = resolve(entry, spec)
             key = (parameter["name"], parameter["in"])
             if key in local:
-                raise GenerationError("Duplicate list parameter at the same level")
+                raise GenerationError("Duplicate read parameter at the same level")
             local[key] = parameter
         params.update(local)
     requirements = get.get("security", spec.get("security", []))
     if (not operation["security_declared"] or not operation["bearer_declared"]
             or not any(len(req) == 1 and bearer_scheme(spec, req) for req in requirements)
-            or "requestBody" in get
-            or any(p.get("required") or p["in"] != "query" or p["name"] != "tenantId" for p in params.values())):
-        raise GenerationError("List scope requires bearer auth and only an optional tenantId parameter")
+            or "requestBody" in get):
+        raise GenerationError("Read requires bearer auth without a request body")
     responses = get.get("responses")
     if not isinstance(responses, dict):
-        raise GenerationError("List scope requires a responses mapping")
+        raise GenerationError("Read requires a responses mapping")
     try:
         # Unquoted YAML status keys load as integers.
         response = resolve(responses.get("200", responses.get(200)), spec)
         schema = resolve(response["content"]["application/json"]["schema"], spec)
+        return params, schema
+    except (KeyError, TypeError, PlanningError) as exc:
+        raise GenerationError("Unsupported read response schema") from exc
+
+
+def list_item(binding, definition, profile, spec):
+    """Check a complete, unpaginated list without a client-side tenant filter."""
+    path = binding["operation"]["path"]
+    if (binding["decision"] != "filtered" or not re.fullmatch(r"(/[A-Za-z0-9_~-]+)+", path)
+            or spec is None):
+        raise GenerationError("List scope requires a reviewed filtered GET on a static path")
+    params, schema = read_contract(spec, path)
+    if any(p.get("required") or p["in"] != "query" or p["name"] != "tenantId" for p in params.values()):
+        raise GenerationError("List scope accepts only an optional tenantId parameter")
+    try:
         row = resolve(schema["items"], spec)
         if (schema["type"] != "array" or row["type"] != "object"
                 or any(resolve(row["properties"][k], spec)["type"] != "string" for k in ("id", "tenantId"))):
@@ -114,7 +123,7 @@ def list_item(binding, definition, profile, spec):
     if not all(SAFE_FIXTURE.fullmatch(a) for a in (actor, resource)):
         raise GenerationError("Unsafe list fixture alias")
     token = f"actor_{actor}_token"
-    if sum(b["decision"] == "filtered" for b in profile["bindings"]) > 1:
+    if sum(b["test_id"] == LIST_TEMPLATE and b["decision"] == "filtered" for b in profile["bindings"]) > 1:
         scope = rule_id("GET " + path, binding["resources"][0], binding["actor"])
         resource += "_" + scope.removeprefix("rule-")
     tenant = f"list_{resource}_tenant"
@@ -160,7 +169,110 @@ def list_item(binding, definition, profile, spec):
               "enabled": True} for k in keys])
 
 
+def field_item(binding, definition, profile, spec):
+    """Compare two independently authenticated views of the same fixture set."""
+    path = binding["operation"]["path"]
+    listing = definition["id"] == "AUTHZ-PROP-006"
+    pattern = r"(?:/[A-Za-z0-9_~-]+)+" + ("" if listing else r"/\{([A-Za-z_][A-Za-z0-9_]*)\}")
+    match = re.fullmatch(pattern, path)
+    if not match or binding["decision"] != "filtered" or spec is None:
+        raise GenerationError("Field visibility needs a filtered GET on a fixed list or detail path")
+    params, schema = read_contract(spec, path)
+    visible = binding["visible_properties"]
+    protected = profile["resources"][binding["resources"][0]]["protected_properties"]
+    try:
+        if listing:
+            if params or schema["type"] != "array":
+                raise GenerationError("Field lists require an unparameterized array response")
+            row = resolve(schema["items"], spec)
+        else:
+            param = (match[1], "path")
+            if set(params) != {param} or params[param].get("required") is not True:
+                raise GenerationError("Field detail requires one required path identifier")
+            row = schema
+        types = {key: resolve(row["properties"][key], spec)["type"] for key in visible + protected}
+        if (row["type"] != "object" or types["id"] != "string"
+                or any(t not in ("string", "boolean", "integer", "number") for t in types.values())):
+            raise GenerationError("Field visibility requires scalar properties and a string id")
+    except (KeyError, TypeError, PlanningError) as exc:
+        raise GenerationError("Unsupported field response schema") from exc
+
+    obj = profile["resources"][binding["resources"][0]]
+    owner, viewer = [profile["actors"][a]["fixture"] for a in (obj["owner_actor"], binding["actor"])]
+    fixture = obj["fixture"]
+    if owner == viewer or not all(SAFE_FIXTURE.fullmatch(a) for a in (owner, viewer, fixture)):
+        raise GenerationError("Field visibility requires safe aliases and distinct actors")
+    tokens = [f"actor_{a}_token" for a in (owner, viewer)]
+    if sum(b["test_id"] == definition["id"] and b["decision"] == "filtered" for b in profile["bindings"]) > 1:
+        scope = rule_id("GET " + path, binding["resources"][0], binding["actor"])
+        fixture += "_" + scope.removeprefix("rule-")
+    ids = f"list_{fixture}_ids" if listing else f"fixture_{fixture}_id"
+    keys = ["base_url", *tokens, ids]
+    url = "{{base_url}}" + (path if listing else path.rsplit("/", 1)[0] + "/{{" + ids + "}}")
+    pre = [
+        "const required = " + json.dumps(keys) + ";",
+        "const values = required.map(k => pm.environment.get(k));",
+        "if (!values.every(v => typeof v === 'string' && v.trim()) || values[1].trim() === values[2].trim())",
+        "  throw new Error('Missing field input or repeated credentials');",
+    ]
+    if not listing:
+        pre.append("if (!/^[A-Za-z0-9._~-]+$/.test(values[3]) || ['.', '..'].includes(values[3])) throw new Error('Invalid ID');")
+    common = [
+        "const raw = pm.environment.get(" + json.dumps(ids) + ");",
+        "const expected = " + ("JSON.parse(raw);" if listing else "[raw];"),
+        "const rows = () => " + ("pm.response.json();" if listing else "[pm.response.json()];"),
+        "const idSet = new Set(Array.isArray(expected) ? expected : []);",
+        "const matches = data => Array.isArray(data) && Array.isArray(expected) && expected.length > 0 &&",
+        "  expected.every(id => typeof id === 'string' && id.trim()) && idSet.size === expected.length &&",
+        "  data.length === expected.length && data.every(r => r && typeof r === 'object' && !Array.isArray(r)) &&",
+        "  new Set(data.map(r => r.id)).size === data.length && data.every(r => idSet.has(r.id));",
+        "const types = new Map(" + json.dumps(list(types.items())) + ");",
+        "const valid = (v, t) => t === 'string' ? typeof v === 'string' && !!v.trim() :",
+        "  t === 'integer' ? Number.isInteger(v) : t === 'number' ? Number.isFinite(v) : typeof v === 'boolean';",
+        "const populated = (r, keys) => keys.every(k => Object.prototype.hasOwnProperty.call(r, k) && valid(r[k], types.get(k)));",
+        "const visible = " + json.dumps(visible) + ";",
+    ]
+    baseline = common + [
+        "const protectedKeys = " + json.dumps(protected) + ";",
+        'pm.test("Owner sees populated visible and protected fields on every fixture", function () {',
+        "  pm.expect(pm.response.code === 200 && matches(rows()) &&",
+        "    rows().every(r => populated(r, visible.concat(protectedKeys)))).to.equal(true);",
+        "});",
+    ]
+    filtered = common + [
+        "const protectedKeys = " + json.dumps(protected) + ";",
+        "let data;",
+        "try { data = rows(); } catch (_) { data = null; }",
+        'pm.test("Reader receives the same fixtures", function () {',
+        "  pm.expect(pm.response.code === 200 && matches(data)).to.equal(true);",
+        "});",
+        'pm.test("No protected keys observed in returned reader records", function () {',
+        "  const exposed = pm.response.code === 200 && Array.isArray(data) && data.some(r =>",
+        "    r && typeof r === 'object' && protectedKeys.some(k => Object.prototype.hasOwnProperty.call(r, k)));",
+        "  pm.expect(exposed).to.equal(false);",
+        "});",
+        'pm.test("Reader records have populated permitted fields and no unclassified keys", function () {',
+        "  pm.expect(Array.isArray(data) && data.every(r => r && populated(r, visible) &&",
+        "    Object.keys(r).every(k => visible.includes(k) || protectedKeys.includes(k)))).to.equal(true);",
+        "});",
+    ]
+    requests = []
+    for name, token, tests in zip(("Owner field baseline", "Reader field visibility"), tokens, (baseline, filtered)):
+        requests.append({
+            "name": name,
+            "request": {"method": "GET", "url": url, "auth": {"type": "bearer", "bearer": [
+                {"key": "token", "value": "{{" + token + "}}", "type": "string"}]}},
+            "event": [{"listen": stage, "script": {"type": "text/javascript", "exec": lines}}
+                      for stage, lines in (("prerequest", pre), ("test", tests))],
+        })
+    return ({"name": definition["id"] + " — " + definition["title"], "item": requests},
+            [{"key": k, "value": "", "type": "default" if k == "base_url" else "secret",
+              "enabled": True} for k in keys])
+
+
 def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None = None) -> tuple[dict, list[dict]]:
+    if definition["id"] in FIELD_TEMPLATES:
+        return field_item(binding, definition, profile, spec)
     if definition["id"] == LIST_TEMPLATE:
         return list_item(binding, definition, profile, spec)
     token_var, owner_token_var, object_var, canary_var = require_supported_binding(binding, definition, profile)
@@ -304,6 +416,9 @@ def rule_plans(profile):
             actors = [(binding["actor"], "denial" if binding["test_id"] in READ_DENIAL_TEMPLATES else "manual")]
             if binding["test_id"] == LIST_TEMPLATE and binding["decision"] == "filtered":
                 actors = [(binding["actor"], "list_scope")]
+            if binding["test_id"] in FIELD_TEMPLATES and binding["decision"] == "filtered":
+                actors = [(profile["resources"][resource]["owner_actor"], "baseline"),
+                          (binding["actor"], "field_visibility")]
             if binding["test_id"] in READ_DENIAL_TEMPLATES and len(binding["resources"]) == 1:
                 actors.append((profile["resources"][resource]["owner_actor"], "baseline"))
             if "shared_reader" in binding:
@@ -382,9 +497,9 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 ],
                 "evidence_status": "generated_only",
             })
-            if "shared_reader" in binding:
+            if "shared_reader" in binding or binding["test_id"] in FIELD_TEMPLATES:
                 resource = binding["resources"][0]
-                actors = (profile["resources"][resource]["owner_actor"], binding["actor"], binding["shared_reader"])
+                actors = (profile["resources"][resource]["owner_actor"], binding["actor"], binding.get("shared_reader"))
                 for request, actor in zip(traceability[-1]["requests"], actors):
                     request["rule_id"] = rule_id("{method} {path}".format(**op), resource, actor)
             if binding["test_id"] == LIST_TEMPLATE and binding["decision"] == "filtered":

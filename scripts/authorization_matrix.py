@@ -10,7 +10,7 @@ import sys
 
 from generate_postman import SUPPORTED_IDS, generate, rule_id
 from plan_applicability import operations, parse_yaml
-from security_profile import LIST_TEMPLATE, validate_profile, ProfileError
+from security_profile import FIELD_TEMPLATES, LIST_TEMPLATE, validate_profile, ProfileError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,6 +37,11 @@ def snapshot(spec, profile):
         if binding["test_id"] == LIST_TEMPLATE:
             leg = "list scope" if binding["decision"] == "filtered" else "manual"
             legs = [(binding["actor"], binding["decision"], leg)]
+        fields = binding["test_id"] in FIELD_TEMPLATES and binding["decision"] == "filtered"
+        if fields:
+            legs = [(owner, "allow", "owner baseline"), (binding["actor"], "filtered", "field visibility")]
+        elif binding["test_id"] in FIELD_TEMPLATES:
+            legs = [(binding["actor"], binding["decision"], "manual")]
         if "shared_reader" in binding:
             legs.append((binding["shared_reader"], "allow", "shared read"))
         for actor, decision, leg in legs:
@@ -49,11 +54,14 @@ def snapshot(spec, profile):
                 "test_id": outcome["test_id"],
                 "leg": leg,
                 "expected": decision,
-                "statuses": ["2xx"] if decision == "allow" else sorted(binding.get("allowed_statuses", [])),
+                "statuses": ["2xx"] if decision == "allow" and not fields else sorted(binding.get("allowed_statuses", [])),
                 "review": binding["review_state"],
                 "preview": outcome["status"],
                 "blockers": outcome.get("unmet_requirements", []),
             })
+            if fields:
+                checks[key][-1].update(visible=sorted(binding["visible_properties"]),
+                                       protected=sorted(profile["resources"][resource]["protected_properties"]))
 
     rows = {}
     context = {}
@@ -138,6 +146,8 @@ def describe(row):
     if row["notes"]:
         parts.append(row["notes"])
     for check in row["checks"]:
+        if "visible" in check:
+            parts.append("Visible " + ", ".join(check["visible"]) + " / protected " + ", ".join(check["protected"]))
         codes = "/".join(map(str, check["statuses"])) or "unspecified"
         parts.append(f"{check['test_id']} {check['leg']} {codes} ({check['review']}, {check['preview']})")
     return " · ".join(cell(part) for part in parts)
