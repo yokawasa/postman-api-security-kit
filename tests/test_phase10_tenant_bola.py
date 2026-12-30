@@ -62,7 +62,7 @@ class CrossTenantReadTests(unittest.TestCase):
                        lambda p: p["authorization"][1].update(decision="deny")):
             invalid = deepcopy(profile)
             change(invalid)
-            with self.assertRaisesRegex(ProfileError, "shared_reader"):
+            with self.assertRaisesRegex(ProfileError, r"bindings\.AUTHZ-TENANT-001: shared_reader .*\(GET /tenant-orders/"):
                 generate(self.spec, invalid, ROOT)
         duplicate = deepcopy(profile)
         duplicate["actors"]["same_tenant_peer"]["fixture"] = duplicate["actors"]["owner"]["fixture"]

@@ -35,6 +35,8 @@ The [authorization matrix](user-guide/authorization-matrix.md) groups `authoriza
 
 `workflows` represents named states/transitions and their review status. `bindings` ties a **catalog test ID** to an OpenAPI method/path, attack actor, resources and policy expectation. Every binding is `proposed` until reviewed. The `not_applicable` state is permitted only with an explicit reason; absence of a structural match is *not* proof that a test does not apply.
 
+An `AUTHZ-TENANT-001` binding may set `shared_reader` to an actor who should be able to read the same object. It requires a single resource, a peer distinct from the owner and the denied actor, the peer and owner in the resource's known tenant, a denied actor in a different known tenant and explicit `allow` rules for both the owner and the peer on that operation. The generated scenario then has three requests, and readiness also requires verified owner and peer fixtures. Without the field it has two.
+
 A confirmed binding requires a behavioral oracle, an acceptable status list and an isolation-review flag; for allow/deny checks, an exact corresponding authorization rule must also exist. The validator checks that a binding refers to a published catalog test, known declared actors/resources, and an existing structural operation. It does not certify the underlying business intent or verify the external API.
 
 Every authorization rule must name an operation present in OpenAPI using exact `METHOD path` notation, even when no binding uses it. Agreement between a binding and its authorization rule is a consistency check, not independent evidence that the policy is correct. Review the policy against the application's authorization requirements.
