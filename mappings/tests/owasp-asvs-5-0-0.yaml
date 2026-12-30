@@ -15,6 +15,7 @@ mappings:
       - "AUTHZ-FUNC-005"
       - "AUTHZ-FUNC-006"
       - "AUTHZ-FUNC-007"
+      - "AUTHZ-FUNC-008"
     relationship: "partial"
     rationale: "Function authorization probes only; not a complete ASVS requirement check."
   -

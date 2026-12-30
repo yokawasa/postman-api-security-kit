@@ -30,6 +30,7 @@ mappings:
       - "AUTHZ-FUNC-005"
       - "AUTHZ-FUNC-006"
       - "AUTHZ-FUNC-007"
+      - "AUTHZ-FUNC-008"
     relationship: "partial"
     rationale: "Missing authorization possibility for privileged operations."
   -
