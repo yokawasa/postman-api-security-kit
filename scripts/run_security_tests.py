@@ -90,6 +90,12 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
     missing = sorted(k for k in required if not isinstance(values.get(k), str) or not values[k].strip())
     if missing:
         raise ExecutionError("Required runtime environment values missing: " + ", ".join(missing))
+    for folder in collection["item"]:
+        if len(folder["item"]) == 3:
+            keys = required_runtime_keys({"item": [folder]})
+            tokens = [values[k].strip() for k in keys if k.startswith("actor_") and k.endswith("_token")]
+            if len(tokens) != 3 or len(set(tokens)) != 3:
+                raise ExecutionError("Shared reads require three distinct actor tokens")
     # Identifiers are substituted into URLs. Restrict them to unreserved
     # characters so a populated environment cannot introduce URL delimiters.
     for key in sorted(required):
@@ -142,6 +148,9 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
                 for fixture in sample[group].values():
                     fixture["fixture_status"] = "verified"
             trusted.append(generate(parse_yaml(root / spec_name), sample, root)["security.collection.json"])
+            if spec_name == "examples/openapi/orders-tenant.yaml":
+                sample["bindings"][0]["shared_reader"] = "same_tenant_peer"
+                trusted.append(generate(parse_yaml(root / spec_name), sample, root)["security.collection.json"])
         if collection not in trusted:
             raise ExecutionError("Demo mode requires the unmodified trusted synthetic Collection")
         # Only validate tokens actually used by this trusted Collection;
@@ -149,6 +158,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         synthetic_tokens = {
             "actor_owner_token": ("demo-owner-token", "fake-owner"),
             "actor_non_owner_token": ("demo-peer-token", "fake-peer"),
+            "actor_same_tenant_peer_token": ("demo-peer-token",),
             "actor_foreign_tenant_user_token": ("demo-foreign-token",),
         }
         for key in required_runtime_keys(collection):
@@ -158,7 +168,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
             raise ExecutionError("Demo mode requires one BOLA scenario")
         folder = collection["item"][0]
         requests = folder["item"]
-        if len(requests) != 2 or any(
+        if len(requests) not in (2, 3) or any(
             item["request"]["method"] != "GET" or
             not item["request"]["url"].startswith(("{{base_url}}/orders/", "{{base_url}}/tenant-orders/")) or
             "://" in item["request"]["url"].replace("{{base_url}}", "")

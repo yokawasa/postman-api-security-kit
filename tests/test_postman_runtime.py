@@ -64,19 +64,25 @@ class PostmanRuntimeTests(unittest.TestCase):
         from server import create_server
         from prepare import prepare
 
-        for mode, expected in (("secure", "passed"), ("vulnerable", "failed")):
-            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+        for mode, shared, peer, foreign in (
+            ("secure", False, "unknown", "passed"),
+            ("vulnerable", False, "unknown", "failed"),
+            ("secure", True, "passed", "passed"),
+            ("overrestricted", True, "failed", "passed"),
+            ("vulnerable", True, "passed", "failed"),
+        ):
+            with self.subTest(mode=mode, shared=shared), tempfile.TemporaryDirectory() as tmp:
                 server = create_server(mode, port=0)
                 worker = threading.Thread(target=server.serve_forever, daemon=True)
                 worker.start()
                 try:
                     package = Path(tmp) / "package"
-                    prepare(server.server_port, package, tenant_id=True)
+                    prepare(server.server_port, package, tenant_id=True, shared_read=shared)
                     code, run = execute(package, Path(tmp) / "results", demo_local=True)
-                    self.assertEqual(int(mode == "vulnerable"), code)
+                    self.assertEqual(int(mode != "secure"), code)
                     report = build(json.loads((package / "coverage-manifest.json").read_text()),
                                    json.loads((package / "security.collection.json").read_text()), run)
-                    self.assertEqual(["passed", "unknown", expected],
+                    self.assertEqual(["passed", peer, foreign],
                                      [r["result"] for r in report["rule_evidence"]["rules"]])
                 finally:
                     server.shutdown()

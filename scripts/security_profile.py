@@ -182,6 +182,23 @@ def _validate_profile(profile, spec, root, definitions=None):
             errors.append(f"bindings.{ident}: required resources are absent from binding")
         if any(r not in resources for r in binding["resources"]):
             errors.append(f"bindings.{ident}: unknown resource")
+        if "shared_reader" in binding:
+            peer = binding["shared_reader"]
+            resource = binding["resources"][0]
+            obj = resources.get(resource, {})
+            owner = obj.get("owner_actor")
+            tenant = obj.get("tenant")
+            foreign = actors.get(binding["actor"], {}).get("tenant")
+            operation = f"{op_key[0]} {op_key[1]}"
+            if (ident != "AUTHZ-TENANT-001" or len(binding["resources"]) != 1
+                    or binding["operation"]["method"] != "GET"):
+                errors.append("shared_reader requires a single tenant read")
+            elif (peer in (owner, binding["actor"]) or not tenant or tenant != tenant.strip()
+                  or not foreign or foreign != foreign.strip() or foreign == tenant
+                  or any(actors.get(name, {}).get("tenant") != tenant for name in (owner, peer))):
+                errors.append("shared_reader requires a distinct peer in the owner's known tenant")
+            elif any(rules.get((name, resource, operation)) != "allow" for name in (owner, peer)):
+                errors.append("shared_reader requires explicit owner and peer allow rules")
         if binding["review_state"] == "confirmed":
             if binding["decision"] == "deny" and any(
                 status < 400 or status >= 500 for status in binding.get("allowed_statuses", [])
@@ -250,7 +267,10 @@ def refine(spec: dict, profile: dict, root: Path) -> dict:
                     missing.append("target_authorization")
                 if not profile["target"]["isolated_environment"]:
                     missing.append("isolated_environment")
-                for name in definition["requires"]["actors"]:
+                required_actors = set(definition["requires"]["actors"])
+                if "shared_reader" in b:
+                    required_actors.update((b["shared_reader"], profile["resources"][b["resources"][0]]["owner_actor"]))
+                for name in required_actors:
                     if profile["actors"][name].get("fixture_status") != "verified":
                         missing.append(f"actor_fixture:{name}")
                 for name in b["resources"]:

@@ -9,6 +9,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from plan_applicability import parse_yaml
 from generate_postman import generate
 from security_profile import refine, ProfileError
+from authorization_matrix import matrix
+from coverage_report import build
+from run_security_tests import artifact_digest, summary
 
 
 class CrossTenantReadTests(unittest.TestCase):
@@ -47,6 +50,44 @@ class CrossTenantReadTests(unittest.TestCase):
         keys = {entry["key"] for entry in result["security.environment.json"]["values"]}
         self.assertIn("fixture_tenant_resource_id", keys)
         self.assertIn("canary_tenant_resource", keys)
+
+    def test_shared_read_requires_explicit_policy_and_verified_peer(self):
+        profile = self.ready()
+        profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
+        for change in (lambda p: p["bindings"][0].update(shared_reader="owner"),
+                       lambda p: p["bindings"][0].update(shared_reader="missing"),
+                       lambda p: p["actors"]["same_tenant_peer"].update(tenant="tenant_b"),
+                       lambda p: p["actors"]["owner"].update(tenant=None),
+                       lambda p: p["authorization"].pop(0),
+                       lambda p: p["authorization"][1].update(decision="deny")):
+            invalid = deepcopy(profile)
+            change(invalid)
+            with self.assertRaisesRegex(ProfileError, "shared_reader"):
+                generate(self.spec, invalid, ROOT)
+        profile["actors"]["same_tenant_peer"]["fixture_status"] = "missing"
+        preview = matrix(self.spec, profile)
+        peer = next(r["current"] for r in preview["rows"] if r["actor"] == "same_tenant_peer")
+        self.assertEqual("shared read", peer["checks"][0]["leg"])
+        self.assertIn("actor_fixture:same_tenant_peer", peer["checks"][0]["blockers"])
+        self.assertEqual(0, generate(self.spec, profile, ROOT)["coverage-manifest.json"]["generated_requests"])
+
+    def test_shared_read_evidence_depends_on_owner_not_foreign_result(self):
+        profile = self.ready()
+        profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
+        pkg = generate(self.spec, profile, ROOT)
+        m, c = pkg["coverage-manifest.json"], pkg["security.collection.json"]
+        self.assertEqual(3, m["generated_requests"])
+        self.assertTrue(all(v["value"] == "" for v in pkg["security.environment.json"]["values"]))
+        self.assertEqual(3, build(m, c)["rule_evidence"]["confirmed"])
+        for failure, expected in [(0, ["failed", "unknown", "unknown"]),
+                                  (1, ["passed", "passed", "failed"]),
+                                  (3, ["passed", "failed", "passed"])]:
+            run = summary(m, 1, dict(total=4, passed=3, failed=1, skipped=0, errors=0))
+            run.update(generation_sha256=artifact_digest(m, c), assertion_outcomes=["passed"] * 4)
+            run["assertion_outcomes"][failure] = "failed"
+            evidence = build(m, c, run)["rule_evidence"]
+            self.assertEqual(expected, [r["result"] for r in evidence["rules"]])
+            self.assertEqual(1 if failure == 0 else 3, evidence["fully_observed"])
 
     def test_same_tenant_foreign_actor_is_invalid(self):
         p = self.ready()

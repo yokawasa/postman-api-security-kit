@@ -90,6 +90,13 @@ def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None 
     # Do not render any arbitrary profile content inside the JavaScript.
     allowed = json.dumps(binding["allowed_statuses"])
     required_variables = ["base_url", token_var, owner_token_var, object_var, canary_var]
+    peer_token = None
+    if "shared_reader" in binding:
+        alias = profile["actors"][binding["shared_reader"]]["fixture"]
+        if not SAFE_FIXTURE.fullmatch(alias):
+            raise GenerationError("Invalid shared reader fixture alias")
+        peer_token = f"actor_{alias}_token"
+        required_variables.append(peer_token)
     pre_request = [
         "const required = " + json.dumps(required_variables) + ";",
         "for (const key of required) {",
@@ -103,6 +110,12 @@ def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None 
         "  throw new Error('Unsafe runtime fixture identifier');",
         "}",
     ]
+    if peer_token:
+        tokens = json.dumps([owner_token_var, token_var, peer_token])
+        pre_request += [
+            "const identities = " + tokens + ".map(key => pm.environment.get(key).trim());",
+            "if (new Set(identities).size !== 3) throw new Error('Distinct actor tokens required');",
+        ]
     baseline_script = [
         "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
         "pm.test(" + json.dumps("Owner can read the fixture before negative testing") + ", function () {",
@@ -157,6 +170,16 @@ def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None 
         {"key": object_var, "value": "", "type": "default", "enabled": True},
         {"key": canary_var, "value": "", "type": "secret", "enabled": True},
     ]
+    if peer_token:
+        item["description"] = "Verify owner access, foreign tenant denial and explicit same-tenant sharing."
+        item["item"].append(request_item("3. Shared reader (must pass)", peer_token, [
+            "const canary = pm.environment.get(" + json.dumps(canary_var) + ");",
+            'pm.test("Shared reader can read the same fixture", function () {',
+            "  pm.expect(pm.response.code).to.be.within(200, 299);",
+            "  pm.expect(pm.response.text()).to.include(canary);",
+            "});",
+        ]))
+        variables.append({"key": peer_token, "value": "", "type": "secret", "enabled": True})
     return item, variables
 
 
@@ -188,6 +211,8 @@ def rule_plans(profile):
             actors = [(binding["actor"], "denial" if binding["test_id"] in SUPPORTED_IDS else "manual")]
             if binding["test_id"] in SUPPORTED_IDS and len(binding["resources"]) == 1:
                 actors.append((profile["resources"][resource]["owner_actor"], "baseline"))
+            if "shared_reader" in binding:
+                actors.append((binding["shared_reader"], "shared_read"))
             for actor, leg in actors:
                 plan = plans.get((operation, resource, actor))
                 if plan:

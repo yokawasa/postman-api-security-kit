@@ -18,7 +18,7 @@ The [sample profile](../../examples/security-profile-tenant.example.yaml) declar
 | Another member of the same tenant | Allow | No matching check. An owner success cannot establish that sharing works. |
 | Foreign user | Deny | Expect 403 or 404 without the protected marker. |
 
-The two planned checks are blocked by missing prerequisites. The peer has no matching template binding even if those prerequisites are met. A generated preview has no execution evidence. Only a separate, authorized run can produce results.
+The two planned checks are blocked by missing prerequisites. To include the peer, [opt into a shared read](generating-tests.md) and repeat the preview. A generated preview has no execution evidence. Only a separate, authorized run can produce results.
 
 ## Record open decisions and constraints
 

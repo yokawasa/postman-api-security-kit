@@ -78,7 +78,7 @@ def rule_evidence(plans, bindings, run):
         offset = 0
         for req in requests:
             size = len(req["assertions"])
-            require(size == req["request_index"] + 1)
+            require(size == (1, 2, 1)[req["request_index"]])
             req["outcomes"] = outcomes[offset:offset + size]
             offset += size
         require(offset == len(outcomes))
@@ -98,16 +98,18 @@ def rule_evidence(plans, bindings, run):
             index, leg = check["binding_index"], check["leg"]
             require(type(index) is int and 0 <= index < len(bindings))
             binding = bindings[index]
-            require(binding["operation"] == plan["operation"] and leg in ("baseline", "denial", "manual"))
-            expected = "allow" if leg == "baseline" else binding["rule"]["decision"]
+            require(binding["operation"] == plan["operation"] and leg in ("baseline", "denial", "shared_read", "manual"))
+            expected = "allow" if leg in ("baseline", "shared_read") else binding["rule"]["decision"]
             reviewed = binding["rule"]["review_state"] == "confirmed" and expected == decision
             confirmed |= reviewed
             result = "unknown"
             if binding["status"] == "generated":
                 require(reviewed and leg != "manual" and (index, leg) not in linked)
                 linked.add((index, leg))
-                owner, denial = binding["requests"]
-                request = owner if leg == "baseline" else denial
+                owner = binding["requests"][0]
+                position = ("baseline", "denial", "shared_read").index(leg)
+                require(position < len(binding["requests"]))
+                request = binding["requests"][position]
                 request["rule_id"] = ident
                 if outcomes and (leg == "baseline" or owner["outcomes"] == ["passed"]):
                     result = "failed" if "failed" in request["outcomes"] else "passed"
@@ -117,7 +119,11 @@ def rule_evidence(plans, bindings, run):
             "passed" if results == {"passed"} else "unknown")
         rows.append({"rule_id": ident, "decision": decision, "confirmed": confirmed,
                      "checks": checks, "result": result})
-    require(all((i, "denial") in linked for i, b in enumerate(bindings) if b["status"] == "generated"))
+    for i, binding in enumerate(bindings):
+        if binding["requests"]:
+            require((i, "denial") in linked)
+            if len(binding["requests"]) == 3:
+                require((i, "baseline") in linked and (i, "shared_read") in linked)
     return {"confirmed": sum(r["confirmed"] for r in rows),
             "fully_observed": sum(bool(r["checks"]) and all(c["result"] != "unknown" for c in r["checks"])
                                   for r in rows),
@@ -171,7 +177,10 @@ def build(manifest, collection, run=None, policy=None):
                     and rule["review_state"] == trace["profile_review_state"] == "confirmed"
                     and rule["decision"] == trace["expected_decision"] == "deny"
                     and trace["collection_folder"] == folder["name"])
-            require(len(trace["requests"]) == len(folder["item"]) == 2)
+            size = len(folder["item"])
+            require(len(trace["requests"]) == size and size in (2, 3))
+            if size == 3:
+                require(ident == "AUTHZ-TENANT-001" and "rule_plans" in manifest)
             for i, (request, item) in enumerate(zip(trace["requests"], folder["item"])):
                 require(request["name"] == item["name"] and request["url"] == item["request"]["url"]
                         and request["method"] == item["request"]["method"] == op["method"])
@@ -187,12 +196,13 @@ def build(manifest, collection, run=None, policy=None):
     bindings.sort(key=lambda b: b["rule"]["binding_index"])
     require(all(b["rule"]["binding_index"] == i for i, b in enumerate(bindings)))
     require(not unbound.intersection(b["test_id"] for b in bindings))
-    require(manifest["generated_requests"] == 2 * n)
+    request_count = sum(len(b["requests"]) for b in bindings)
+    require(manifest["generated_requests"] == request_count)
     report = {
         "catalog": {"definitions": len(ids), "structural_candidates": sorted(candidates),
                     "templates": sorted(templates), "unbound": sorted(unbound)},
         "binding_counts": {s: counts[s] for s in NEXT if s != "unbound"},
-        "generated_requests": 2 * n, "matched_answer_policy": policy, "bindings": bindings,
+        "generated_requests": request_count, "matched_answer_policy": policy, "bindings": bindings,
         "execution": execution(manifest, collection, run),
         "scenario_results": {"executed": None, "passed": None, "failed": None},
     }

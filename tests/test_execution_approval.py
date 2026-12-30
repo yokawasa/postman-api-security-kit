@@ -17,7 +17,7 @@ from execution_approval import (
     ApprovalError, build_request, canonical_origin, sign_request, verify,
     package_fingerprint,
 )
-from run_security_tests import ExecutionError, execute
+from run_security_tests import ExecutionError, execute, inspect_package
 from generate_postman import generate, write_package
 from plan_applicability import parse_yaml
 
@@ -111,6 +111,35 @@ class SignedApprovalTests(unittest.TestCase):
             build_request(self.package, self.profile, self.spec)
         with self.assertRaises(ApprovalError):
             verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
+
+    def test_shared_reader_requires_matching_package_and_distinct_credentials(self):
+        profile = parse_yaml(ROOT / "examples/security-profile-tenant.example.yaml")
+        spec = ROOT / "examples/openapi/orders-tenant.yaml"
+        profile["target"].update(authorization_confirmed=True, isolated_environment=True)
+        for group in ("actors", "resources"):
+            for fixture in profile[group].values():
+                fixture["fixture_status"] = "verified"
+        profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
+        self.profile.write_text(json.dumps(profile))
+        package = self.root / "shared"
+        pkg = generate(parse_yaml(spec), profile, ROOT)
+        for entry in pkg["security.environment.json"]["values"]:
+            entry["value"] = profile["target"]["base_url"] if entry["key"] == "base_url" else entry["key"]
+        write_package(pkg, package)
+        inspect_package(package)
+        request = build_request(package, self.profile, spec)
+        self.assertEqual(4, request["review_summary"]["declared_assertion_count"])
+        self.assertIn("Shared reader", request["review_summary"]["requests"][2]["purpose"])
+        verify(package, self.profile, spec, sign_request(request, self.private_pem), self.public_pem)
+        del profile["bindings"][0]["shared_reader"]
+        self.profile.write_text(json.dumps(profile))
+        with self.assertRaises(ApprovalError):
+            build_request(package, self.profile, spec)
+        env = package / "security.environment.json"
+        env.write_text(env.read_text().replace('"value": "actor_same_tenant_peer_token"',
+                                               '"value": "actor_owner_token"'))
+        with self.assertRaisesRegex(ExecutionError, "distinct actor tokens"):
+            inspect_package(package)
 
     def test_review_summary_contains_methods_paths_and_count(self):
         summary = self.approval["request"]["review_summary"]
