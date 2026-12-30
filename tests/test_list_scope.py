@@ -56,6 +56,57 @@ class ListScopeTests(unittest.TestCase):
             self.assertEqual(0, m["generated_requests"])
             self.assertIn("unsupported", [r["status"] for r in m["outcomes"]])
 
+    def test_accept_equivalent_contracts(self):
+        def referenced_path(spec):
+            spec["components"]["pathItems"] = {"List": spec["paths"]["/tenant-orders"]}
+            spec["paths"]["/tenant-orders"] = {"$ref": "#/components/pathItems/List"}
+
+        def integer_status(spec):
+            responses = spec["paths"]["/tenant-orders"]["get"]["responses"]
+            responses[200] = responses.pop("200")
+
+        def overridden_parameter(spec):
+            spec["paths"]["/tenant-orders"]["parameters"] = [
+                {"name": "tenantId", "in": "query", "required": True, "schema": {"type": "string"}}]
+
+        for change in (referenced_path, integer_status, overridden_parameter):
+            with self.subTest(change=change.__name__):
+                spec = deepcopy(self.spec)
+                change(spec)
+                manifest = generate(spec, self.profile, ROOT)["coverage-manifest.json"]
+                self.assertEqual(1, manifest["generated_requests"])
+
+    def test_referenced_parameter_override_and_duplicates(self):
+        self.add_invoice_list()
+        route = self.spec["paths"]["/tenant-orders"]
+        optional = route["get"]["parameters"][0]
+        self.spec["components"]["parameters"] = {
+            "Optional": optional, "Required": dict(optional, required=True)
+        }
+        required_ref = {"$ref": "#/components/parameters/Required"}
+        optional_ref = {"$ref": "#/components/parameters/Optional"}
+        for path_params, op_params, expected in (
+            ([required_ref], [optional_ref], "generated"),
+            ([optional_ref], [required_ref], "unsupported"),
+            ([required_ref, optional_ref], [optional_ref], "unsupported"),
+            ([optional_ref, required_ref], [optional_ref], "unsupported"),
+            ([], [required_ref, optional], "unsupported"),
+            ([], [optional, required_ref], "unsupported"),
+        ):
+            with self.subTest(path_params=path_params, op_params=op_params):
+                route["parameters"] = path_params
+                route["get"]["parameters"] = op_params
+                pkg = generate(self.spec, self.profile, ROOT)
+                report = build(pkg["coverage-manifest.json"], pkg["security.collection.json"])
+                self.assertEqual({"GET /tenant-orders": expected, "GET /invoices": "generated"},
+                                 {b["operation"]: b["status"] for b in report["bindings"]})
+
+    def test_external_response_reference_is_unsupported(self):
+        content = self.spec["paths"]["/tenant-orders"]["get"]["responses"]["200"]["content"]
+        content["application/json"]["schema"] = {"$ref": "./schemas.yaml#/Orders"}
+        manifest = generate(self.spec, self.profile, ROOT)["coverage-manifest.json"]
+        self.assertIn("unsupported", [r["status"] for r in manifest["outcomes"]])
+
     def test_legacy_denial_is_manual(self):
         self.binding.update(decision="deny", allowed_statuses=[403])
         self.profile["authorization"][0]["decision"] = "deny"
@@ -69,7 +120,7 @@ class ListScopeTests(unittest.TestCase):
         self.assertEqual(0, report["generated_requests"])
         self.assertEqual("manual", report["rule_evidence"]["rules"][0]["checks"][0]["leg"])
 
-    def test_multiple_lists_use_separate_expectations(self):
+    def add_invoice_list(self):
         route = deepcopy(self.spec["paths"]["/tenant-orders"])
         route["get"]["operationId"] = "listInvoices"
         self.spec["paths"]["/invoices"] = route
@@ -77,6 +128,20 @@ class ListScopeTests(unittest.TestCase):
         other["operation"]["path"] = "/invoices"
         self.profile["bindings"].append(other)
         self.profile["authorization"].append(dict(self.profile["authorization"][0], operation="GET /invoices"))
+
+    def test_invalid_responses_only_block_the_affected_list(self):
+        self.add_invoice_list()
+        for responses in (None, [], "invalid", {}, {"200": {"$ref": "./responses.yaml#/Orders"}}):
+            with self.subTest(responses=responses):
+                self.spec["paths"]["/tenant-orders"]["get"]["responses"] = responses
+                pkg = generate(self.spec, self.profile, ROOT)
+                report = build(pkg["coverage-manifest.json"], pkg["security.collection.json"])
+                self.assertEqual(1, report["generated_requests"])
+                self.assertEqual({"GET /tenant-orders": "unsupported", "GET /invoices": "generated"},
+                                 {b["operation"]: b["status"] for b in report["bindings"]})
+
+    def test_multiple_lists_use_separate_expectations(self):
+        self.add_invoice_list()
         pkg = generate(self.spec, self.profile, ROOT)
         keys = {v["key"] for v in pkg["security.environment.json"]["values"]}
         self.assertEqual(2, sum(k.endswith("_ids") for k in keys))

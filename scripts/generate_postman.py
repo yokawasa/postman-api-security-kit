@@ -76,23 +76,37 @@ def list_item(binding, definition, profile, spec):
             or spec is None):
         raise GenerationError("List scope requires a reviewed filtered GET on a static path")
     operation = next(o for o in operations(spec) if o["method"] == "GET" and o["path"] == path)
-    route = spec["paths"][path]
+    route = resolve(spec["paths"][path], spec)
     get = route["get"]
-    params = [resolve(p, spec) for p in route.get("parameters", []) + get.get("parameters", [])]
+    # As in operations(), an operation parameter overrides the path-level one.
+    params = {}
+    for level in (route, get):
+        local = {}
+        for entry in level.get("parameters", []):
+            parameter = resolve(entry, spec)
+            key = (parameter["name"], parameter["in"])
+            if key in local:
+                raise GenerationError("Duplicate list parameter at the same level")
+            local[key] = parameter
+        params.update(local)
     requirements = get.get("security", spec.get("security", []))
     if (not operation["security_declared"] or not operation["bearer_declared"]
             or not any(len(req) == 1 and bearer_scheme(spec, req) for req in requirements)
             or "requestBody" in get
-            or any(p.get("required") or p["in"] != "query" or p["name"] != "tenantId" for p in params)):
+            or any(p.get("required") or p["in"] != "query" or p["name"] != "tenantId" for p in params.values())):
         raise GenerationError("List scope requires bearer auth and only an optional tenantId parameter")
+    responses = get.get("responses")
+    if not isinstance(responses, dict):
+        raise GenerationError("List scope requires a responses mapping")
     try:
-        response = resolve(get["responses"]["200"], spec)
+        # Unquoted YAML status keys load as integers.
+        response = resolve(responses.get("200", responses.get(200)), spec)
         schema = resolve(response["content"]["application/json"]["schema"], spec)
         row = resolve(schema["items"], spec)
         if (schema["type"] != "array" or row["type"] != "object"
                 or any(resolve(row["properties"][k], spec)["type"] != "string" for k in ("id", "tenantId"))):
             raise GenerationError("List scope requires an array of objects with string id and tenantId")
-    except (KeyError, TypeError) as exc:
+    except (KeyError, TypeError, PlanningError) as exc:
         raise GenerationError("Unsupported list response schema") from exc
 
     actor = profile["actors"][binding["actor"]]["fixture"]

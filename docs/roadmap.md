@@ -129,7 +129,7 @@ Example interaction for `GET /orders/{orderId}`:
 | Security knowledge | 54 declarative catalog cases | Expand executable attack patterns based on utility and evidence |
 | Security Profile | Skeleton generation, schema/semantic checks and operator-asserted flags (no independent human provenance) | Skill-guided drafting, review and an enforceable human-approval boundary |
 | Authorization interpretation | Requires operator-supplied rules and fixtures | Ask for intended behavior; never invent authorization intent |
-| Postman generation | Three GET templates (`AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`) | Expand BOLA, BOPLA, BFLA and business-logic templates |
+| Postman generation | Four GET templates (`AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`, `AUTHZ-TENANT-003`) | Expand BOLA, BOPLA, BFLA and business-logic templates |
 | Execution and reporting | Postman CLI, local CI demos and signed target-bound approval verification in the runner | Independently isolated executor, actionable feedback and per-scenario runtime evidence |
 | Onboarding | English/Japanese guides, synthetic demos and canonical Agent Skill for Claude Code and Codex | Complete live cross-agent evaluation and improve guided workflow |
 
