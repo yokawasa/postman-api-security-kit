@@ -29,7 +29,7 @@ for row in p["outcomes"]:
 PY
 ```
 
-現在Postmanテストを生成できるのは **`AUTHZ-OBJ-001`（パスでID指定）、`AUTHZ-OBJ-004`（クエリでID指定）、`AUTHZ-TENANT-001`（別テナントからの読み取り）**の3種類です。ほかの51件はカタログ上の定義であり、マニフェストには `unbound` や `unsupported` などが記録されます。生成された環境変数ファイルにはトークン、ベースURL、実際のリソースIDは入っていません。
+GET テンプレートは4種類で、残り50件は定義のみです。生成された環境変数ファイルにはトークン、ベース URL、実際のリソース ID は入りません。
 
 **すぐにリクエスト入りのCollectionを確認したい場合は、[はじめに](getting-started.md)のローカル専用デモ、または[クエリBOLA・テナント間認可デモ（英語）](../../read-authorization-templates.md)を使ってください。** デモ用の承認設定を実際のAPIへコピーしないでください。
 
@@ -49,3 +49,22 @@ python scripts/coverage_report.py --package "$work/package" --execution "$work/r
 ```
 
 3つのルールに対して4件のアサーションが成功します。同じポートで `--mode overrestricted` に切り替えてサーバーを再起動し、新しい作業ディレクトリで同じ手順を繰り返します。実行コマンドが終了コード 1 を返した後もレポートを確認してください。同一テナントの別利用者だけが失敗します。`--mode vulnerable` では別テナントからのアクセス拒否だけが失敗します。所有者の事前確認が失敗した場合は、残りの2つが不明になります。
+
+## 一覧取得でテナントの範囲を確認する
+
+[ローカルデモ](getting-started.md)を secure モードで起動します。別の端末で、テナントの絞り込み条件を送らずに一覧を取得します。
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --list-scope --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+GET 1件でアサーション3件が成功します。`--mode vulnerable` で再起動し、新しいディレクトリで繰り返します。別テナントの注文が混ざるため、テナントと ID 集合の検査が失敗します。`--mode overrestricted` では注文が欠けるため、ID 集合の検査だけが失敗します。どちらも終了コードは 1 です。失敗後もレポートのコマンドを実行してください。
+
+自分の API では[仕様](../../../examples/openapi/tenant-list.yaml)と[未承認のプロファイル](../../../examples/security-profile-list.example.yaml)を参考に、`AUTHZ-TENANT-003` のルールとバインディングの両方に `filtered` を指定します。対象は Bearer 認証の固定パスの GET で、文字列の `id` と `tenantId` を持つオブジェクトを JSON 配列で全件返すものです。パラメーターは任意のクエリ `tenantId` に限ります。このパラメーターがない場合は手動レビュー後に構造判定を上書きする理由を記録します。ページ分割、オブジェクトで包んだ一覧、空の一覧は対象外です。
+
+利用者を確認し、少なくとも2テナントにテストデータを用意して、隔離を確認してから `isolation_verified` を設定します。非公開の実行環境で `list_orders_tenant` に期待するテナント、`list_orders_ids` に閲覧できる全 ID を `["a","b"]` のような JSON 文字列で設定します。変数名にはリソースのテストデータの別名が入ります。期待値は応答を見る前にテストデータから決めます。順序は問いません。重複、欠落、想定外の ID は失敗です。実際の API には[独立した承認](running-tests.md)が必要です。
+
+200 以外の応答や JSON 配列以外の本文では、実行は失敗し、一覧の範囲は判定不能になります。複数の一覧を設定すると期待値を区別するため変数名にルール ID の末尾が入ります。生成された変数名を使ってください。

@@ -22,7 +22,7 @@ The two planned checks are blocked by missing prerequisites. To include the peer
 
 ## Record open decisions and constraints
 
-Add one `authorization` entry per operation, resource and actor in the [Security Profile](security-profile.md). Declare the actor and resource first. Use `unknown` for an unanswered policy question. Use `conditional` for a known condition or `filtered` for a limit on visible records or fields. For the latter two, describe the constraint in `notes`. These are review-only decisions. An example replacement for the peer rule follows.
+Add one `authorization` entry per operation, resource and actor in the [Security Profile](security-profile.md). Declare the actor and resource first. Use `unknown` for an unanswered policy question. Use `conditional` for a known condition or `filtered` for a limit on visible records or fields. For the latter two, describe the constraint in `notes`. These need manual review. A [filtered list binding](generating-tests.md) can check one specific record scope. An example replacement for the peer rule follows.
 
 ```yaml
 - actor: same_tenant_peer

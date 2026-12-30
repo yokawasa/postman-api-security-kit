@@ -96,6 +96,16 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
             tokens = [values[k].strip() for k in keys if k.startswith("actor_") and k.endswith("_token")]
             if len(tokens) != 3 or len(set(tokens)) != 3:
                 raise ExecutionError("Shared reads require three distinct actor tokens")
+    for key in required:
+        if key.startswith("list_") and key.endswith("_ids"):
+            try:
+                ids = json.loads(values[key])
+            except (ValueError, RecursionError) as exc:
+                raise ExecutionError("Expected a JSON array of list IDs") from exc
+            if (not isinstance(ids, list) or not ids
+                    or not all(isinstance(i, str) and i.strip() for i in ids)
+                    or len(ids) != len(set(ids))):
+                raise ExecutionError("List IDs must be nonempty unique strings")
     # Identifiers are substituted into URLs. Restrict them to unreserved
     # characters so a populated environment cannot introduce URL delimiters.
     for key in sorted(required):
@@ -140,9 +150,12 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
             ("examples/security-profile-query.example.yaml", "examples/openapi/orders-query.yaml"),
             ("examples/security-profile-tenant.example.yaml", "examples/openapi/orders-tenant.yaml"),
         ]
+        templates.append(("examples/security-profile-list.example.yaml", "examples/openapi/tenant-list.yaml"))
         trusted = []
         for profile_name, spec_name in templates:
             sample = parse_yaml(root / profile_name)
+            if spec_name == "examples/openapi/tenant-list.yaml":
+                sample["bindings"][0]["isolation_verified"] = True
             sample["target"].update(authorization_confirmed=True, isolated_environment=True)
             for group in ("actors", "resources"):
                 for fixture in sample[group].values():
@@ -156,6 +169,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         # Only validate tokens actually used by this trusted Collection;
         # an unrelated environment entry must not select a different check.
         synthetic_tokens = {
+            "actor_tenant_user_token": ("demo-owner-token",),
             "actor_owner_token": ("demo-owner-token", "fake-owner"),
             "actor_non_owner_token": ("demo-peer-token", "fake-peer"),
             "actor_same_tenant_peer_token": ("demo-peer-token",),
@@ -168,9 +182,10 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
             raise ExecutionError("Demo mode requires one BOLA scenario")
         folder = collection["item"][0]
         requests = folder["item"]
-        if len(requests) not in (2, 3) or any(
+        if len(requests) not in (1, 2, 3) or any(
             item["request"]["method"] != "GET" or
-            not item["request"]["url"].startswith(("{{base_url}}/orders/", "{{base_url}}/tenant-orders/")) or
+            (item["request"]["url"] != "{{base_url}}/tenant-orders" and
+             not item["request"]["url"].startswith(("{{base_url}}/orders/", "{{base_url}}/tenant-orders/"))) or
             "://" in item["request"]["url"].replace("{{base_url}}", "")
             for item in requests
         ):

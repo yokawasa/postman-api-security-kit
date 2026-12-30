@@ -27,7 +27,7 @@ for row in p["outcomes"]:
 PY
 ```
 
-Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query), and `AUTHZ-TENANT-001` (cross-tenant path read) currently have executable GET templates. The other 51 catalog scenarios remain descriptions; the manifest reports them as unbound or unsupported. The generated **environment template contains no secrets, base URL, or fixture IDs**.
+The generator supports four GET templates. The other 50 catalog scenarios remain declarative. The generated environment contains no credentials, base URL or fixture IDs.
 
 To see a **populated, runnable localhost-only example**, follow [Getting Started](getting-started.md) or the [query BOLA and cross-tenant demos](../read-authorization-templates.md). Do not copy its demo-only approval settings into a real-world profile.
 
@@ -45,3 +45,22 @@ python scripts/coverage_report.py --package "$work/package" --execution "$work/r
 ```
 
 Expect four passing assertions for three rules. Restart the server on the same port with `--mode overrestricted` and repeat the commands with a new work directory. The runner exits with status 1. Read the report even after that failure. Only the peer should fail. With `--mode vulnerable`, only foreign access denial should fail. A failed owner baseline leaves both other results unknown.
+
+## Check the scope of a tenant list
+
+Start the [local demo](getting-started.md) in secure mode. From a second terminal, request the complete list without sending a tenant filter.
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --list-scope --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+Expect one GET and three passing assertions. Restart in `--mode vulnerable` and repeat in a fresh directory. A foreign order fails the tenant and ID checks. In `--mode overrestricted`, a missing order fails only the ID check. Both failures give exit code 1. Run the report command even then.
+
+For your API, compare the [contract](../../examples/openapi/tenant-list.yaml) and [unapproved profile](../../examples/security-profile-list.example.yaml). Use `AUTHZ-TENANT-003` with `filtered` on both the rule and binding. Use a static bearer GET returning a complete JSON array of objects with string `id` and `tenantId`. Only an optional `tenantId` query parameter is supported. For a route without this parameter, document the structural override after manual review. Skip paginated, wrapped and empty lists.
+
+Independently verify the actor, seed records in at least two tenants and confirm isolation before setting `isolation_verified`. Supply the expected tenant in `list_orders_tenant` and all visible IDs in `list_orders_ids` as a JSON string such as `["a","b"]` in the private runtime environment. The names use the resource fixture alias. Derive expectations from the fixtures independently of the response. Order is irrelevant. Duplicates, missing records and unexpected IDs fail. [Independent approval](running-tests.md) is required for real targets.
+
+A non-200 response or a body that is not a JSON array fails the run and leaves list scope unknown. With multiple filtered bindings, use the generated variable names. They include the rule ID suffix to separate expectations.

@@ -25,7 +25,8 @@
     "templates": [
       "AUTHZ-OBJ-001",
       "AUTHZ-OBJ-004",
-      "AUTHZ-TENANT-001"
+      "AUTHZ-TENANT-001",
+      "AUTHZ-TENANT-003"
     ],
     "unbound": [
       "AUTHN-IDENTITY-001",

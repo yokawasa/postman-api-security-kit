@@ -36,6 +36,6 @@ Start with [Installation and requirements](installation.md). The offline workflo
 
 The [local sample API](../../examples/demo/server.py) deliberately supports both correct and broken object authorization. It uses synthetic identities, never external services. It is **not** a production service.
 
-Current capability: the generator supports **AUTHZ-OBJ-001**, **AUTHZ-OBJ-004** and **AUTHZ-TENANT-001** as three standalone non-mutating GET authorization tests. Each uses an owner-baseline request followed by a denied non-owner or foreign-tenant request. The remaining 51 catalog entries are declarative definitions, not Postman implementations. Test generation does not execute requests. Postman CLI execution and CI reporting are documented in [Running Tests](running-tests.md) and [Execution and Reporting](../execution-reporting.md).
+Four GET templates cover object reads (`AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`) and tenant list scope (`AUTHZ-TENANT-003`). The other 50 catalog entries remain declarative. Generation sends no requests. See [Running Tests](running-tests.md) and [Execution and Reporting](../execution-reporting.md).
 
 For local development without a Postman CLI install, Python unit tests validate the sample API's secure/vulnerable behavior. To execute the generated Postman JavaScript, install the Postman CLI separately.

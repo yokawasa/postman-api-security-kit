@@ -30,6 +30,18 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.respond(200, {"service": "postman-api-security-kit-demo",
                                "mode": self.server.demo_mode})
             return
+        if parsed.path == "/tenant-orders" and not parsed.query:
+            if self.headers.get("Authorization") != f"Bearer {OWNER_TOKEN}":
+                self.respond(401, {"error": "unauthenticated"})
+                return
+            records = [{"id": "order-1002", "tenantId": "tenant_a"},
+                       {"id": DEMO_ORDER_ID, "tenantId": "tenant_a"}]
+            if self.server.demo_mode == "vulnerable":
+                records.append({"id": "order-2001", "tenantId": "tenant_b"})
+            if self.server.demo_mode == "overrestricted":
+                records.pop()
+            self.respond(200, records)
+            return
         cross_tenant_endpoint = parsed.path == f"/tenant-orders/{DEMO_ORDER_ID}" and not parsed.query
         if parsed.path == "/orders/by-id":
             values = parse_qs(parsed.query, keep_blank_values=True)
@@ -60,7 +72,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             "canary": DEMO_CANARY,
         })
 
-    def respond(self, code: int, payload: dict):
+    def respond(self, code: int, payload: dict | list):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
