@@ -76,6 +76,31 @@ class ListScopeTests(unittest.TestCase):
                 manifest = generate(spec, self.profile, ROOT)["coverage-manifest.json"]
                 self.assertEqual(1, manifest["generated_requests"])
 
+    def test_referenced_parameter_override_and_duplicates(self):
+        self.add_invoice_list()
+        route = self.spec["paths"]["/tenant-orders"]
+        optional = route["get"]["parameters"][0]
+        self.spec["components"]["parameters"] = {
+            "Optional": optional, "Required": dict(optional, required=True)
+        }
+        required_ref = {"$ref": "#/components/parameters/Required"}
+        optional_ref = {"$ref": "#/components/parameters/Optional"}
+        for path_params, op_params, expected in (
+            ([required_ref], [optional_ref], "generated"),
+            ([optional_ref], [required_ref], "unsupported"),
+            ([required_ref, optional_ref], [optional_ref], "unsupported"),
+            ([optional_ref, required_ref], [optional_ref], "unsupported"),
+            ([], [required_ref, optional], "unsupported"),
+            ([], [optional, required_ref], "unsupported"),
+        ):
+            with self.subTest(path_params=path_params, op_params=op_params):
+                route["parameters"] = path_params
+                route["get"]["parameters"] = op_params
+                pkg = generate(self.spec, self.profile, ROOT)
+                report = build(pkg["coverage-manifest.json"], pkg["security.collection.json"])
+                self.assertEqual({"GET /tenant-orders": expected, "GET /invoices": "generated"},
+                                 {b["operation"]: b["status"] for b in report["bindings"]})
+
     def test_external_response_reference_is_unsupported(self):
         content = self.spec["paths"]["/tenant-orders"]["get"]["responses"]["200"]["content"]
         content["application/json"]["schema"] = {"$ref": "./schemas.yaml#/Orders"}

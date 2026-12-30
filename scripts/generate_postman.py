@@ -80,9 +80,15 @@ def list_item(binding, definition, profile, spec):
     get = route["get"]
     # As in operations(), an operation parameter overrides the path-level one.
     params = {}
-    for parameter in route.get("parameters", []) + get.get("parameters", []):
-        parameter = resolve(parameter, spec)
-        params[parameter["name"], parameter["in"]] = parameter
+    for level in (route, get):
+        local = {}
+        for entry in level.get("parameters", []):
+            parameter = resolve(entry, spec)
+            key = (parameter["name"], parameter["in"])
+            if key in local:
+                raise GenerationError("Duplicate list parameter at the same level")
+            local[key] = parameter
+        params.update(local)
     requirements = get.get("security", spec.get("security", []))
     if (not operation["security_declared"] or not operation["bearer_declared"]
             or not any(len(req) == 1 and bearer_scheme(spec, req) for req in requirements)
