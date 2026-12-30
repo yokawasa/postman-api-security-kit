@@ -30,6 +30,23 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.respond(200, {"service": "postman-api-security-kit-demo",
                                "mode": self.server.demo_mode})
             return
+        if parsed.path in ("/order-views", f"/order-views/{DEMO_ORDER_ID}") and not parsed.query:
+            auth = self.headers.get("Authorization")
+            if auth not in (f"Bearer {OWNER_TOKEN}", f"Bearer {PEER_TOKEN}"):
+                self.respond(401, {"error": "unauthenticated"})
+                return
+            listing = parsed.path == "/order-views"
+            ids = ["order-1002", DEMO_ORDER_ID] if listing else [DEMO_ORDER_ID]
+            rows = [{"id": key, "description": "Synthetic order"} for key in ids]
+            if auth == f"Bearer {OWNER_TOKEN}":
+                for row in rows:
+                    row.update(internalNote="Synthetic note", unitCost=0)
+            elif self.server.demo_mode == "vulnerable":
+                rows[-1]["internalNote"] = None
+            elif self.server.demo_mode == "overrestricted":
+                del rows[-1]["description"]
+            self.respond(200, rows if listing else rows[0])
+            return
         if parsed.path == "/tenant-orders" and not parsed.query:
             if self.headers.get("Authorization") != f"Bearer {OWNER_TOKEN}":
                 self.respond(401, {"error": "unauthenticated"})

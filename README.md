@@ -2,7 +2,7 @@
 
 Turn API authorization rules into repeatable Postman tests. Describe who may read a record, review the expected decisions and check whether your API enforces them.
 
-This independent open-source toolkit combines OpenAPI, a framework-neutral security test catalog and a reviewed Security Profile to generate and run targeted tests. Four of 54 catalog entries have executable GET templates. They cover cross-user path and query reads, cross-tenant object access with optional sharing, and tenant list filtering. Assertion totals alone cannot establish which rules passed.
+This independent open-source toolkit combines OpenAPI, a framework-neutral security test catalog and a reviewed Security Profile to generate and run targeted tests. Six of 54 catalog entries have executable GET templates. They cover cross-user path and query reads, cross-tenant object access with optional sharing, tenant list filtering and field visibility in detail and list responses. Assertion totals alone cannot establish which rules passed.
 
 ## Getting Started
 

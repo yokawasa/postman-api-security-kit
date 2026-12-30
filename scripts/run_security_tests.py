@@ -90,11 +90,16 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
     missing = sorted(k for k in required if not isinstance(values.get(k), str) or not values[k].strip())
     if missing:
         raise ExecutionError("Required runtime environment values missing: " + ", ".join(missing))
+    from security_profile import FIELD_TEMPLATES
     for folder in collection["item"]:
-        if len(folder["item"]) == 3:
+        fields = folder.get("name", "").split(" — ")[0] in FIELD_TEMPLATES
+        if fields or len(folder["item"]) == 3:
             keys = required_runtime_keys({"item": [folder]})
             tokens = [values[k].strip() for k in keys if k.startswith("actor_") and k.endswith("_token")]
-            if len(tokens) != 3 or len(set(tokens)) != 3:
+            if fields:
+                if len(tokens) != 2 or len(set(tokens)) != 2:
+                    raise ExecutionError("Field visibility requires two distinct actor tokens")
+            elif len(tokens) != 3 or len(set(tokens)) != 3:
                 raise ExecutionError("Shared reads require three distinct actor tokens")
     for key in required:
         if key.startswith("list_") and key.endswith("_ids"):
@@ -151,10 +156,12 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
             ("examples/security-profile-tenant.example.yaml", "examples/openapi/orders-tenant.yaml"),
         ]
         templates.append(("examples/security-profile-list.example.yaml", "examples/openapi/tenant-list.yaml"))
+        for kind in ("detail", "list"):
+            templates.append((f"examples/security-profile-field-{kind}.example.yaml", "examples/openapi/field-visibility.yaml"))
         trusted = []
         for profile_name, spec_name in templates:
             sample = parse_yaml(root / profile_name)
-            if spec_name == "examples/openapi/tenant-list.yaml":
+            if sample["bindings"][0]["decision"] == "filtered":
                 sample["bindings"][0]["isolation_verified"] = True
             sample["target"].update(authorization_confirmed=True, isolated_environment=True)
             for group in ("actors", "resources"):
@@ -169,6 +176,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         # Only validate tokens actually used by this trusted Collection;
         # an unrelated environment entry must not select a different check.
         synthetic_tokens = {
+            "actor_reader_token": ("demo-peer-token",),
             "actor_tenant_user_token": ("demo-owner-token",),
             "actor_owner_token": ("demo-owner-token", "fake-owner"),
             "actor_non_owner_token": ("demo-peer-token", "fake-peer"),
@@ -179,12 +187,13 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
             if key in synthetic_tokens and values[key] not in synthetic_tokens[key]:
                 raise ExecutionError("Demo mode requires a synthetic token: " + key)
         if len(collection.get("item", [])) != 1:
-            raise ExecutionError("Demo mode requires one BOLA scenario")
+            raise ExecutionError("Demo mode requires one read scenario")
         folder = collection["item"][0]
         requests = folder["item"]
         if len(requests) not in (1, 2, 3) or any(
             item["request"]["method"] != "GET" or
-            (item["request"]["url"] != "{{base_url}}/tenant-orders" and
+            (item["request"]["url"] not in ("{{base_url}}/tenant-orders", "{{base_url}}/order-views",
+                                               "{{base_url}}/order-views/{{fixture_orders_id}}") and
              not item["request"]["url"].startswith(("{{base_url}}/orders/", "{{base_url}}/tenant-orders/"))) or
             "://" in item["request"]["url"].replace("{{base_url}}", "")
             for item in requests

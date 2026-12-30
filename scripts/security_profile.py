@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 import sys
 from urllib.parse import urlsplit
@@ -17,8 +18,9 @@ import yaml
 from plan_applicability import PlanningError, infer, operations, parse_yaml, candidate_match
 
 
-# Both legs of these templates are fixed: owner success, then actor denial.
+FIELD_TEMPLATES = frozenset({"AUTHZ-PROP-005", "AUTHZ-PROP-006"})
 LIST_TEMPLATE = "AUTHZ-TENANT-003"
+# The owner succeeds and the other actor is denied.
 READ_DENIAL_TEMPLATES = frozenset({"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"})
 
 
@@ -201,6 +203,28 @@ def _validate_profile(profile, spec, root, definitions=None):
             elif any(rules.get((name, resource, operation)) != "allow" for name in (owner, peer)):
                 errors.append(f"bindings.{ident}: shared_reader requires explicit owner and peer allow rules ({operation})")
         listing = ident == LIST_TEMPLATE and binding["decision"] == "filtered"
+        fields = ident in FIELD_TEMPLATES and binding["decision"] == "filtered"
+        if "visible_properties" in binding and not fields:
+            errors.append(f"bindings.{ident}: visible_properties requires a filtered field template")
+        if fields:
+            resource = binding["resources"][0]
+            obj = resources.get(resource, {})
+            owner = obj.get("owner_actor")
+            viewer = binding["actor"]
+            tenant = obj.get("tenant")
+            visible = set(binding.get("visible_properties", []))
+            protected = set(obj.get("protected_properties", []))
+            if op_key[0] != "GET" or len(binding["resources"]) != 1:
+                errors.append(f"bindings.{ident}: field visibility requires one GET resource")
+            if ("id" not in visible or not protected or visible & protected
+                    or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) for k in visible | protected)):
+                errors.append(f"bindings.{ident}: require visible id and disjoint visible and protected field names")
+            if binding["review_state"] == "confirmed":
+                if (owner == viewer or not tenant or tenant != tenant.strip()
+                        or any(actors.get(a, {}).get("tenant") != tenant for a in (owner, viewer))
+                        or rules.get((owner, resource, f"{op_key[0]} {op_key[1]}")) != "allow"
+                        or binding.get("allowed_statuses") != [200]):
+                    errors.append(f"bindings.{ident}: require a distinct allowed owner, same tenant and status 200")
         if listing and (op_key[0] != "GET" or len(binding["resources"]) != 1):
             errors.append(f"bindings.{ident}: filtered lists require one GET resource")
         if binding["review_state"] == "confirmed":
@@ -233,7 +257,7 @@ def _validate_profile(profile, spec, root, definitions=None):
                             actors[owner]["tenant"] != resource["tenant"]
                         ):
                             errors.append(f"bindings.{ident}: declared resource tenant conflicts with owner tenant")
-        if not listing and binding["decision"] != definition["expected"]["decision"]:
+        if not (listing or fields) and binding["decision"] != definition["expected"]["decision"]:
             errors.append(f"bindings.{ident}: decision conflicts with catalog scenario")
         if definition["requires"]["business_flow"] and binding["review_state"] == "confirmed":
             flow_name = binding.get("workflow")
@@ -280,6 +304,11 @@ def refine(spec: dict, profile: dict, root: Path) -> dict:
                 required_actors = set(definition["requires"]["actors"])
                 if "shared_reader" in b:
                     required_actors.update((b["shared_reader"], profile["resources"][b["resources"][0]]["owner_actor"]))
+                field_check = row["test_id"] in FIELD_TEMPLATES and b["decision"] == "filtered"
+                if field_check:
+                    owner = profile["resources"][b["resources"][0]]["owner_actor"]
+                    if owner:
+                        required_actors.add(owner)
                 for name in required_actors:
                     if profile["actors"][name].get("fixture_status") != "verified":
                         missing.append(f"actor_fixture:{name}")
@@ -292,7 +321,7 @@ def refine(spec: dict, profile: dict, root: Path) -> dict:
                 ):
                     missing.append("confirmed_workflow")
                 if b["decision"] == "filtered" and not b.get("isolation_verified"):
-                    missing.append("list_fixture_isolation")
+                    missing.append("field_fixture_isolation" if field_check else "list_fixture_isolation")
                 if definition["safety"]["mutates_state"] and not b.get("isolation_verified", False):
                     missing.append("mutation_isolation_review")
                 if not missing:

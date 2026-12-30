@@ -29,7 +29,7 @@ for row in p["outcomes"]:
 PY
 ```
 
-GET テンプレートは4種類で、残り50件は定義のみです。生成された環境変数ファイルにはトークン、ベース URL、実際のリソース ID は入りません。
+GET テンプレートは6種類で、残り48件は定義のみです。生成された環境変数ファイルにはトークン、ベース URL、実際のリソース ID は入りません。
 
 **すぐにリクエスト入りのCollectionを確認したい場合は、[はじめに](getting-started.md)のローカル専用デモ、または[クエリBOLA・テナント間認可デモ（英語）](../../read-authorization-templates.md)を使ってください。** デモ用の承認設定を実際のAPIへコピーしないでください。
 
@@ -68,3 +68,18 @@ GET 1件でアサーション3件が成功します。`--mode vulnerable` で再
 利用者を確認し、少なくとも2テナントにテストデータを用意して、隔離を確認してから `isolation_verified` を設定します。非公開の実行環境で `list_orders_tenant` に期待するテナント、`list_orders_ids` に閲覧できる全 ID を `["a","b"]` のような JSON 文字列で設定します。変数名にはリソースのテストデータの別名が入ります。期待値は応答を見る前にテストデータから決めます。順序は問いません。重複、欠落、想定外の ID は失敗です。実際の API には[独立した承認](running-tests.md)が必要です。
 
 200 以外の応答や JSON 配列以外の本文では、実行は失敗し、一覧の範囲は判定不能になります。複数の一覧を設定すると期待値を区別するため変数名にルール ID の末尾が入ります。生成された変数名を使ってください。
+
+## フィールド単位の表示制御を確認する
+
+[ローカルデモ](getting-started.md)を secure モードで起動します。別の端末で詳細取得を試し、新しいディレクトリで `--fields list` に変えて一覧も確認します。
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --fields detail --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+両方の GET が 200 を返し、同じ想定レコードを取得できることが前提です。所有者には公開項目と保護項目の両方に値が入り、閲覧者には全件で `id` と `description` だけが返れば、3件のアサーションが成功します。`--mode vulnerable`（保護項目が null で残る）または `--mode overrestricted`（説明が欠落）で再起動すると、閲覧者のルールが失敗し、終了コードは 1 になります。失敗時もレポートを確認してください。所有者の基準を満たさない場合や対象レコードが一致しない場合、閲覧者の表示制御は判定不能です。
+
+[仕様](../../../examples/openapi/field-visibility.yaml)と未承認の[詳細用](../../../examples/security-profile-field-detail.example.yaml)・[一覧用](../../../examples/security-profile-field-list.example.yaml)プロファイルを参照してください。同一テナントの異なる2アカウントとデータの隔離を確認してから `isolation_verified` を設定します。別々のトークンと、応答とは独立に確認した `fixture_orders_id` または重複のない文字列の空でない JSON 配列 `list_orders_ids` を用意します。Bearer 認証の GET で、末尾に ID が1つある詳細取得か、パラメータのない全件配列に対応します。対象はトップレベルのスカラー項目です。ネスト、マスキング、値の一致は検証しません。実環境には[独立した承認](running-tests.md)が必要です。

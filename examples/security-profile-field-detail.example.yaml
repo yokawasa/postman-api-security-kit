@@ -1,0 +1,46 @@
+schema_version: "0.1.0"
+target:
+  base_url: "https://example.invalid"
+  authorization_confirmed: false
+  isolated_environment: false
+  notes: "Verify both views against the same isolated orders."
+actors:
+  owner:
+    role: owner
+    tenant: tenant_a
+    fixture: owner
+    fixture_status: configured
+  unauthorized_viewer:
+    role: reader
+    tenant: tenant_a
+    fixture: reader
+    fixture_status: configured
+resources:
+  sensitive_record:
+    owner_actor: owner
+    tenant: tenant_a
+    fixture: orders
+    fixture_status: configured
+    protected_properties: [internalNote, unitCost]
+authorization:
+  - actor: owner
+    resource: sensitive_record
+    operation: GET /order-views/{orderId}
+    decision: allow
+  - actor: unauthorized_viewer
+    resource: sensitive_record
+    operation: GET /order-views/{orderId}
+    decision: filtered
+    notes: "The reader may see only the order ID and description."
+workflows: {}
+bindings:
+  - test_id: AUTHZ-PROP-005
+    operation: {method: GET, path: "/order-views/{orderId}"}
+    actor: unauthorized_viewer
+    resources: [sensitive_record]
+    decision: filtered
+    visible_properties: [id, description]
+    review_state: confirmed
+    oracle: "The owner sees internalNote and unitCost. The reader sees exactly id and description."
+    allowed_statuses: [200]
+    isolation_verified: false

@@ -23,7 +23,7 @@ import yaml
 
 from generate_postman import generate, SUPPORTED_IDS
 from plan_applicability import parse_yaml
-from security_profile import LIST_TEMPLATE, refine, validate_profile
+from security_profile import FIELD_TEMPLATES, LIST_TEMPLATE, refine, validate_profile
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
@@ -101,7 +101,7 @@ def assert_profile_target(package: Path, profile: Path) -> None:
 
 
 def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
-    """Fail closed unless the signed policy matches one ready generated BOLA test."""
+    """Fail closed unless the signed policy matches one ready generated read test."""
     root = Path(__file__).resolve().parents[1]
     try:
         contract, policy = parse_yaml(spec), parse_yaml(profile)
@@ -110,10 +110,11 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
             raise ApprovalError("Invalid reviewed profile: " + "; ".join(problems))
         report = refine(contract, policy, root)
         supported = SUPPORTED_IDS
-        filtered_ops = [b["operation"] for b in policy["bindings"] if b["decision"] == "filtered"]
+        filtered_ops = [(b["test_id"], b["operation"]) for b in policy["bindings"] if b["decision"] == "filtered"]
         ready = [(row["test_id"], a) for row in report["results"] if row["test_id"] in supported
                  for a in row["profile_assessments"] if a["status"] == "ready"
-                 and (row["test_id"] != LIST_TEMPLATE or a["operation"] in filtered_ops)]
+                 and (row["test_id"] not in FIELD_TEMPLATES | {LIST_TEMPLATE}
+                      or (row["test_id"], a["operation"]) in filtered_ops)]
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         generated = [r for r in manifest["outcomes"]
                      if r["test_id"] in supported and r["status"] == "generated"]
@@ -130,12 +131,12 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
                 ready[0][1]["operation"] != generated[0]["operation"] or
                 manifest["generated_scenarios"] != 1 or
                 manifest["generated_requests"] != request_count):
-            raise ApprovalError("No matching ready BOLA profile binding")
+            raise ApprovalError("No matching ready BOLA or filtered read profile binding")
         return ready[0][1]["operation"]
     except (OSError, KeyError, TypeError, ValueError) as exc:
         if isinstance(exc, ApprovalError):
             raise
-        raise ApprovalError("Could not validate reviewed BOLA profile") from exc
+        raise ApprovalError("Could not validate reviewed read profile") from exc
 
 
 def review_summary(package: Path, operation: dict) -> dict:
@@ -148,6 +149,8 @@ def review_summary(package: Path, operation: dict) -> dict:
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         if len(folders[0]["item"]) != manifest["generated_requests"]:
             raise ApprovalError("Request count differs from manifest")
+        field_ids = [t["test_id"] for t in manifest.get("generation_traceability", [])
+                     if t["test_id"] in FIELD_TEMPLATES]
         requests = []
         assertions = 0
         for item in folders[0]["item"]:
@@ -158,7 +161,7 @@ def review_summary(package: Path, operation: dict) -> dict:
                     "://" in req["url"].replace("{{base_url}}", "")):
                 raise ApprovalError("Out-of-scope request in reviewed Collection")
             requests.append({"method": req["method"], "url": req["url"]})
-            if len(folders[0]["item"]) != 2:
+            if field_ids or len(folders[0]["item"]) != 2:
                 requests[-1]["purpose"] = item["name"]
             for event in item.get("event", []):
                 if event.get("listen") == "test":
@@ -166,7 +169,8 @@ def review_summary(package: Path, operation: dict) -> dict:
                                       for line in event["script"]["exec"])
         if assertions < 3:
             raise ApprovalError("Expected read assertions missing")
-        return {"target_origin": package_target(package),
+        return {**({"field_template": field_ids[0]} if field_ids else {}),
+                "target_origin": package_target(package),
                 "profile_operation": operation,
                 "requests": requests,
                 "declared_assertion_count": assertions,
@@ -181,6 +185,8 @@ def fixture_scope(review):
     requests = review.get("requests")
     if isinstance(requests, list) and len(requests) == 1:
         return "operator-reviewed isolated tenant list fixtures"
+    if review.get("field_template") in FIELD_TEMPLATES:
+        return "operator-reviewed isolated field visibility fixtures"
     return "operator-reviewed isolated BOLA fixtures"
 
 

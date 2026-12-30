@@ -160,7 +160,7 @@ Run the Skill in a sandboxed or restricted workspace. Where the agent supports c
 
 ## Current limits
 
-The Skill drafts `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read). The fourth template, `AUTHZ-TENANT-003`, requires a manual binding. Cross-tenant profiles require manual review. Custom authorization policies are unsupported. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe the independent approval architecture.
+The Skill drafts `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read). Tenant lists and both field checks require manual bindings. Cross-tenant profiles require manual review. Custom authorization policies are unsupported. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe the independent approval architecture.
 
 ## Troubleshooting and manual configuration
 

@@ -34,4 +34,4 @@ Other languages: [Japanese documentation](ja/README.md).
 - [Agent evaluation](evaluation/README.md) — protocols, pilot findings and isolated environments
 - [Find a renamed document](evaluation/document-moves.md)
 
-**Current implementation limit:** `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001` and `AUTHZ-TENANT-003` have standalone GET Postman execution templates. The other 50 catalog scenarios are definitions and do not represent executed test coverage.
+**Current implementation limit:** `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`, `AUTHZ-TENANT-003`, `AUTHZ-PROP-005` and `AUTHZ-PROP-006` have standalone GET Postman execution templates. The other 48 catalog scenarios are definitions and do not represent executed test coverage.

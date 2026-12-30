@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info: {title: Synthetic order views, version: 1.0.0}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  schemas:
+    Order:
+      type: object
+      required: [id, description]
+      properties:
+        id: {type: string}
+        description: {type: string}
+        internalNote: {type: string}
+        unitCost: {type: number}
+security:
+  - bearerAuth: []
+paths:
+  /order-views/{orderId}:
+    get:
+      operationId: readOrderView
+      parameters:
+        - {name: orderId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Order fields visible to the caller
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Order"}
+  /order-views:
+    get:
+      operationId: listOrderViews
+      responses:
+        "200":
+          description: All shared orders with fields visible to the caller
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Order"}
