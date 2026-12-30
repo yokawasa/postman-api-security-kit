@@ -24,6 +24,8 @@ on:
       - "tests/test_execution_approval.py"
       - "tests/test_phase10_query_bola.py"
       - "tests/test_phase10_tenant_bola.py"
+      - "tests/test_postman_runtime.py"
+      - "examples/security-profile-list.example.yaml"
       - ".github/workflows/bola-demo.yml"
   push:
     branches: [main]
@@ -144,6 +146,10 @@ jobs:
               grep -Fq ">$expected</span>" "$run/coverage.html"
             done
           done
+      - name: Run Postman smoke tests
+        env:
+          RUN_POSTMAN_SMOKE: "1"
+        run: python -m unittest discover -s tests -p test_postman_runtime.py -v
       - name: Upload synthetic demo reports
         if: always()
         uses: actions/upload-artifact@v4
