@@ -101,7 +101,8 @@ def matrix(spec, profile, previous=None):
             elif new is None:
                 change = "removed"
             else:
-                changed_fields = [field for field in new if new[field] != old[field]]
+                # rule_id follows from the row key and the presence of a rule; decision shows that change.
+                changed_fields = [field for field in new if field != "rule_id" and new[field] != old[field]]
                 changed_fields.extend(field for field in context[key] if context[key][field] != prior[key][field])
                 change = "changed" if changed_fields else "unchanged"
         rows.append({"operation": key[0], "resource": key[1], "actor": key[2],

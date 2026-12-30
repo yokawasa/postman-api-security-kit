@@ -129,6 +129,23 @@ class CoverageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build(m, c, run)
 
+    def test_same_template_on_two_operations_gets_distinct_suites(self):
+        spec, profile = deepcopy(self.spec), deepcopy(self.ready)
+        other = "/invoices/{orderId}"
+        spec["paths"][other] = deepcopy(spec["paths"]["/orders/{orderId}"])
+        binding = deepcopy(profile["bindings"][0])
+        binding["operation"]["path"] = other
+        profile["bindings"].append(binding)
+        profile["authorization"] += [dict(r, operation="GET " + other) for r in profile["authorization"]
+                                     if r["operation"] == "GET /orders/{orderId}"]
+        pkg = generate(spec, profile, ROOT)
+        manifest, collection = pkg["coverage-manifest.json"], pkg["security.collection.json"]
+        names = [folder["name"] for folder in collection["item"]]
+        self.assertEqual(2, len(set(names)))
+        self.assertEqual(names, [t["collection_folder"] for t in manifest["generation_traceability"]])
+        self.assertNotIn("[binding", self.collection["item"][0]["name"])
+        self.assertEqual(2, len(build(manifest, collection)["bindings"]))
+
     def test_user_guide_samples(self):
         samples = ROOT / "examples/coverage"
         blocked = generate(self.spec, self.profile, ROOT)

@@ -63,6 +63,13 @@ class MatrixTests(unittest.TestCase):
         self.assertIn("denial 403/404", text)
         self.assertIn("denial 404", text)
 
+    def test_declaring_a_rule_does_not_report_its_id_as_changed(self):
+        previous = deepcopy(self.profile)
+        del previous["authorization"][0]
+        row = next(r for r in matrix(self.spec, self.profile, previous)["rows"] if r["actor"] == "owner")
+        self.assertIn("decision", row["changed_fields"])
+        self.assertNotIn("rule_id", row["changed_fields"])
+
     def test_added_removed_and_absent_owner(self):
         previous = deepcopy(self.profile)
         self.profile["authorization"] = self.profile["authorization"][2:]
