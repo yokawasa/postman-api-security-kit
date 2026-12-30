@@ -23,7 +23,7 @@ import yaml
 
 from generate_postman import generate, SUPPORTED_IDS
 from plan_applicability import parse_yaml
-from security_profile import refine, validate_profile
+from security_profile import LIST_TEMPLATE, refine, validate_profile
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
@@ -110,8 +110,10 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
             raise ApprovalError("Invalid reviewed profile: " + "; ".join(problems))
         report = refine(contract, policy, root)
         supported = SUPPORTED_IDS
+        filtered_ops = [b["operation"] for b in policy["bindings"] if b["decision"] == "filtered"]
         ready = [(row["test_id"], a) for row in report["results"] if row["test_id"] in supported
-                 for a in row["profile_assessments"] if a["status"] == "ready"]
+                 for a in row["profile_assessments"] if a["status"] == "ready"
+                 and (row["test_id"] != LIST_TEMPLATE or a["operation"] in filtered_ops)]
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         generated = [r for r in manifest["outcomes"]
                      if r["test_id"] in supported and r["status"] == "generated"]

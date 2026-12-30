@@ -16,7 +16,7 @@ import shutil
 import sys
 import tempfile
 
-from plan_applicability import PlanningError, parse_yaml, operations, resolve
+from plan_applicability import PlanningError, parse_yaml, operations, resolve, bearer_scheme
 from security_profile import ProfileError, LIST_TEMPLATE, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
 
 SUPPORTED_IDS = READ_DENIAL_TEMPLATES | {LIST_TEMPLATE}
@@ -79,7 +79,10 @@ def list_item(binding, definition, profile, spec):
     route = spec["paths"][path]
     get = route["get"]
     params = [resolve(p, spec) for p in route.get("parameters", []) + get.get("parameters", [])]
-    if (not operation["security_declared"] or not operation["bearer_declared"] or "requestBody" in get
+    requirements = get.get("security", spec.get("security", []))
+    if (not operation["security_declared"] or not operation["bearer_declared"]
+            or not any(len(req) == 1 and bearer_scheme(spec, req) for req in requirements)
+            or "requestBody" in get
             or any(p.get("required") or p["in"] != "query" or p["name"] != "tenantId" for p in params)):
         raise GenerationError("List scope requires bearer auth and only an optional tenantId parameter")
     try:
@@ -97,6 +100,9 @@ def list_item(binding, definition, profile, spec):
     if not all(SAFE_FIXTURE.fullmatch(a) for a in (actor, resource)):
         raise GenerationError("Unsafe list fixture alias")
     token = f"actor_{actor}_token"
+    if sum(b["decision"] == "filtered" for b in profile["bindings"]) > 1:
+        scope = rule_id("GET " + path, binding["resources"][0], binding["actor"])
+        resource += "_" + scope.removeprefix("rule-")
     tenant = f"list_{resource}_tenant"
     ids = f"list_{resource}_ids"
     keys = ["base_url", token, tenant, ids]
@@ -282,7 +288,7 @@ def rule_plans(profile):
         operation = "{method} {path}".format(**binding["operation"])
         for resource in binding["resources"]:
             actors = [(binding["actor"], "denial" if binding["test_id"] in READ_DENIAL_TEMPLATES else "manual")]
-            if binding["decision"] == "filtered":
+            if binding["test_id"] == LIST_TEMPLATE and binding["decision"] == "filtered":
                 actors = [(binding["actor"], "list_scope")]
             if binding["test_id"] in READ_DENIAL_TEMPLATES and len(binding["resources"]) == 1:
                 actors.append((profile["resources"][resource]["owner_actor"], "baseline"))
@@ -367,7 +373,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 actors = (profile["resources"][resource]["owner_actor"], binding["actor"], binding["shared_reader"])
                 for request, actor in zip(traceability[-1]["requests"], actors):
                     request["rule_id"] = rule_id("{method} {path}".format(**op), resource, actor)
-            if binding["decision"] == "filtered":
+            if binding["test_id"] == LIST_TEMPLATE and binding["decision"] == "filtered":
                 traceability[-1]["requests"][0]["rule_id"] = rule_id(
                     "{method} {path}".format(**op), binding["resources"][0], binding["actor"])
             for entry in required_variables:

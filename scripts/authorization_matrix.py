@@ -35,9 +35,8 @@ def snapshot(spec, profile):
         owner = profile["resources"][resource]["owner_actor"]
         legs = [(owner, "allow", "owner baseline"), (binding["actor"], "deny", "denial")]
         if binding["test_id"] == LIST_TEMPLATE:
-            if binding["decision"] != "filtered":
-                continue
-            legs = [(binding["actor"], "filtered", "list scope")]
+            leg = "list scope" if binding["decision"] == "filtered" else "manual"
+            legs = [(binding["actor"], binding["decision"], leg)]
         if "shared_reader" in binding:
             legs.append((binding["shared_reader"], "allow", "shared read"))
         for actor, decision, leg in legs:
@@ -73,6 +72,8 @@ def snapshot(spec, profile):
             gap = "no matching template binding"
         elif any(c["expected"] != decision for c in planned):
             gap = "binding conflicts with policy"
+        elif any(c["leg"] == "manual" for c in planned):
+            gap = "manual check required"
         elif any(c["preview"] != "generated" for c in planned):
             gap = "check not generated"
         else:

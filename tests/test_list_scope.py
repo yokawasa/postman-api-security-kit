@@ -47,6 +47,7 @@ class ListScopeTests(unittest.TestCase):
         for change in (lambda op: op["parameters"][0].update(required=True),
                        lambda op: op["parameters"][0].update(name="pageId"),
                        lambda op: op["responses"].clear(),
+                       lambda op: op["responses"]["200"]["content"]["application/json"]["schema"].update(type="object"),
                        lambda op: op.update(security=[])):
             spec = deepcopy(self.spec)
             change(spec["paths"]["/tenant-orders"]["get"])
@@ -54,6 +55,32 @@ class ListScopeTests(unittest.TestCase):
             m = generate(spec, self.profile, ROOT)["coverage-manifest.json"]
             self.assertEqual(0, m["generated_requests"])
             self.assertIn("unsupported", [r["status"] for r in m["outcomes"]])
+
+    def test_legacy_denial_is_manual(self):
+        self.binding.update(decision="deny", allowed_statuses=[403])
+        self.profile["authorization"][0]["decision"] = "deny"
+        self.profile["actors"]["owner"] = dict(self.profile["actors"]["tenant_user"],
+                                                fixture="owner", tenant="tenant_b")
+        self.profile["resources"]["multi_tenant_records"].update(owner_actor="owner", tenant="tenant_b")
+        row = matrix(self.spec, self.profile)["rows"][0]["current"]
+        self.assertEqual("manual check required", row["gap"])
+        pkg = generate(self.spec, self.profile, ROOT)
+        report = build(pkg["coverage-manifest.json"], pkg["security.collection.json"])
+        self.assertEqual(0, report["generated_requests"])
+        self.assertEqual("manual", report["rule_evidence"]["rules"][0]["checks"][0]["leg"])
+
+    def test_multiple_lists_use_separate_expectations(self):
+        route = deepcopy(self.spec["paths"]["/tenant-orders"])
+        route["get"]["operationId"] = "listInvoices"
+        self.spec["paths"]["/invoices"] = route
+        other = deepcopy(self.binding)
+        other["operation"]["path"] = "/invoices"
+        self.profile["bindings"].append(other)
+        self.profile["authorization"].append(dict(self.profile["authorization"][0], operation="GET /invoices"))
+        pkg = generate(self.spec, self.profile, ROOT)
+        keys = {v["key"] for v in pkg["security.environment.json"]["values"]}
+        self.assertEqual(2, sum(k.endswith("_ids") for k in keys))
+        self.assertEqual(2, sum(k.endswith("_tenant") for k in keys))
 
     def test_rule_results(self):
         pkg = generate(self.spec, self.profile, ROOT)
@@ -69,6 +96,11 @@ class ListScopeTests(unittest.TestCase):
             data = build(m, c, run)["rule_evidence"]
             self.assertEqual(1, data["fully_observed"])
             self.assertEqual("failed" if failed else "passed", data["rules"][0]["result"])
+        run["assertion_outcomes"] = ["failed", "passed", "passed"]
+        report = build(m, c, run)
+        self.assertEqual("failed", report["execution"]["status"])
+        self.assertEqual("unknown", report["rule_evidence"]["rules"][0]["result"])
+        self.assertEqual(0, report["rule_evidence"]["fully_observed"])
         m["rule_plans"][0]["checks"].clear()
         with self.assertRaises(ValueError):
             build(m, c)

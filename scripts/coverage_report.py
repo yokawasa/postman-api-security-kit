@@ -115,7 +115,11 @@ def rule_evidence(plans, bindings, run):
                 if len(binding["requests"]) != 2:
                     require(request["rule_id"] == ident)
                 request["rule_id"] = ident
-                if outcomes and (leg in ("baseline", "list_scope") or owner["outcomes"] == ["passed"]):
+                if outcomes and leg == "list_scope":
+                    shape, tenant, ids = request["outcomes"]
+                    if shape == "passed":
+                        result = "failed" if "failed" in (tenant, ids) else "passed"
+                elif outcomes and (leg == "baseline" or owner["outcomes"] == ["passed"]):
                     result = "failed" if "failed" in request["outcomes"] else "passed"
             checks.append({"binding_index": index, "leg": leg, "result": result})
         results = {c["result"] for c in checks}
