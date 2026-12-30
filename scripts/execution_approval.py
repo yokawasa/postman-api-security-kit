@@ -142,7 +142,8 @@ def review_summary(package: Path, operation: dict) -> dict:
         folders = collection["item"]
         if len(folders) != 1 or len(folders[0]["item"]) not in (2, 3):
             raise ApprovalError("Only one reviewed BOLA scenario is supported")
-        if len(folders[0]["item"]) != json.loads((package / FILES[2]).read_text())["generated_requests"]:
+        manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
+        if len(folders[0]["item"]) != manifest["generated_requests"]:
             raise ApprovalError("Request count differs from manifest")
         requests = []
         assertions = 0

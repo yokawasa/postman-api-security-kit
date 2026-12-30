@@ -64,6 +64,10 @@ class CrossTenantReadTests(unittest.TestCase):
             change(invalid)
             with self.assertRaisesRegex(ProfileError, "shared_reader"):
                 generate(self.spec, invalid, ROOT)
+        duplicate = deepcopy(profile)
+        duplicate["actors"]["same_tenant_peer"]["fixture"] = duplicate["actors"]["owner"]["fixture"]
+        with self.assertRaisesRegex(ProfileError, "duplicate fixture alias"):
+            generate(self.spec, duplicate, ROOT)
         profile["actors"]["same_tenant_peer"]["fixture_status"] = "missing"
         preview = matrix(self.spec, profile)
         peer = next(r["current"] for r in preview["rows"] if r["actor"] == "same_tenant_peer")
@@ -79,6 +83,11 @@ class CrossTenantReadTests(unittest.TestCase):
         self.assertEqual(3, m["generated_requests"])
         self.assertTrue(all(v["value"] == "" for v in pkg["security.environment.json"]["values"]))
         self.assertEqual(3, build(m, c)["rule_evidence"]["confirmed"])
+        swapped = deepcopy(m)
+        owner, peer = swapped["rule_plans"][:2]
+        owner["checks"], peer["checks"] = peer["checks"], owner["checks"]
+        with self.assertRaises(ValueError):
+            build(swapped, c)
         for failure, expected in [(0, ["failed", "unknown", "unknown"]),
                                   (1, ["passed", "passed", "failed"]),
                                   (3, ["passed", "failed", "passed"])]:

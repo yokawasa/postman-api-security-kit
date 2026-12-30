@@ -131,15 +131,26 @@ class SignedApprovalTests(unittest.TestCase):
         self.assertEqual(4, request["review_summary"]["declared_assertion_count"])
         self.assertIn("Shared reader", request["review_summary"]["requests"][2]["purpose"])
         verify(package, self.profile, spec, sign_request(request, self.private_pem), self.public_pem)
+        collection = package / "security.collection.json"
+        original = collection.read_bytes()
+        changed = json.loads(original)
+        changed["item"][0]["item"][2]["request"]["url"] += "/other"
+        collection.write_text(json.dumps(changed), encoding="utf-8")
+        with self.assertRaisesRegex(ApprovalError, "differs from the reviewed profile"):
+            build_request(package, self.profile, spec)
+        collection.write_bytes(original)
         del profile["bindings"][0]["shared_reader"]
         self.profile.write_text(json.dumps(profile))
         with self.assertRaises(ApprovalError):
             build_request(package, self.profile, spec)
         env = package / "security.environment.json"
-        env.write_text(env.read_text().replace('"value": "actor_same_tenant_peer_token"',
-                                               '"value": "actor_owner_token"'))
-        with self.assertRaisesRegex(ExecutionError, "distinct actor tokens"):
-            inspect_package(package)
+        environment = json.loads(env.read_text(encoding="utf-8"))
+        peer = next(v for v in environment["values"] if v["key"] == "actor_same_tenant_peer_token")
+        for duplicate in ("actor_owner_token", " actor_foreign_tenant_user_token "):
+            peer["value"] = duplicate
+            env.write_text(json.dumps(environment), encoding="utf-8")
+            with self.assertRaisesRegex(ExecutionError, "distinct actor tokens"):
+                inspect_package(package)
 
     def test_review_summary_contains_methods_paths_and_count(self):
         summary = self.approval["request"]["review_summary"]

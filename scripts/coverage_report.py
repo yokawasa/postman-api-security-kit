@@ -110,6 +110,8 @@ def rule_evidence(plans, bindings, run):
                 position = ("baseline", "denial", "shared_read").index(leg)
                 require(position < len(binding["requests"]))
                 request = binding["requests"][position]
+                if len(binding["requests"]) == 3:
+                    require(request["rule_id"] == ident)
                 request["rule_id"] = ident
                 if outcomes and (leg == "baseline" or owner["outcomes"] == ["passed"]):
                     result = "failed" if "failed" in request["outcomes"] else "passed"
@@ -191,6 +193,8 @@ def build(manifest, collection, run=None, policy=None):
                 require(isinstance(titles, list) and titles and all(isinstance(t, str) for t in titles))
                 entry["requests"].append({"folder_index": n, "request_index": i,
                                           "name": request["name"], "assertions": titles})
+                if size == 3:
+                    entry["requests"][-1]["rule_id"] = request.get("rule_id")
             n += 1
         bindings.append(entry)
     bindings.sort(key=lambda b: b["rule"]["binding_index"])

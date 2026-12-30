@@ -287,6 +287,11 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 ],
                 "evidence_status": "generated_only",
             })
+            if "shared_reader" in binding:
+                resource = binding["resources"][0]
+                actors = (profile["resources"][resource]["owner_actor"], binding["actor"], binding["shared_reader"])
+                for request, actor in zip(traceability[-1]["requests"], actors):
+                    request["rule_id"] = rule_id("{method} {path}".format(**op), resource, actor)
             for entry in required_variables:
                 variables.setdefault(entry["key"], entry)
             outcomes.append({**label, "status": "generated",
