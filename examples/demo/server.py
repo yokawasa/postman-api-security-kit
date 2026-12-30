@@ -11,6 +11,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from urllib.parse import urlsplit, parse_qs
 
+ADMIN_TOKEN = "demo-admin-token"
+MEMBER_TOKEN = "demo-member-token"
+REPORT_MARKER = "SYNTHETIC-REPORT-ONLY"
 DEMO_ORDER_ID = "order-1001"
 DEMO_CANARY = "DEMO-OWNER-CANARY-DO-NOT-SHARE"
 OWNER_TOKEN = "demo-owner-token"
@@ -29,6 +32,17 @@ class DemoHandler(BaseHTTPRequestHandler):
         if parsed.path == "/health" and not parsed.query:
             self.respond(200, {"service": "postman-api-security-kit-demo",
                                "mode": self.server.demo_mode})
+            return
+        if parsed.path == "/admin/report" and not parsed.query:
+            auth = self.headers.get("Authorization")
+            if auth not in (f"Bearer {ADMIN_TOKEN}", f"Bearer {MEMBER_TOKEN}"):
+                self.respond(401, {"error": "unauthenticated"})
+            elif self.server.demo_mode == "overrestricted" or (
+                auth == f"Bearer {MEMBER_TOKEN}" and self.server.demo_mode != "vulnerable"
+            ):
+                self.respond(403, {"error": "forbidden"})
+            else:
+                self.respond(200, {"canary": REPORT_MARKER})
             return
         if parsed.path in ("/order-views", f"/order-views/{DEMO_ORDER_ID}") and not parsed.query:
             auth = self.headers.get("Authorization")

@@ -10,7 +10,7 @@ import sys
 
 from generate_postman import SUPPORTED_IDS, generate, rule_id
 from plan_applicability import operations, parse_yaml
-from security_profile import FIELD_TEMPLATES, LIST_TEMPLATE, validate_profile, ProfileError
+from security_profile import ROLE_TEMPLATE, FIELD_TEMPLATES, LIST_TEMPLATE, validate_profile, ProfileError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,6 +34,8 @@ def snapshot(spec, profile):
         resource = binding["resources"][0]
         owner = profile["resources"][resource]["owner_actor"]
         legs = [(owner, "allow", "owner baseline"), (binding["actor"], "deny", "denial")]
+        if binding["test_id"] == ROLE_TEMPLATE:
+            legs = [("admin", "allow", "administrator baseline"), ("member", "deny", "member denial")]
         if binding["test_id"] == LIST_TEMPLATE:
             leg = "list scope" if binding["decision"] == "filtered" else "manual"
             legs = [(binding["actor"], binding["decision"], leg)]
@@ -54,7 +56,8 @@ def snapshot(spec, profile):
                 "test_id": outcome["test_id"],
                 "leg": leg,
                 "expected": decision,
-                "statuses": ["2xx"] if decision == "allow" and not fields else sorted(binding.get("allowed_statuses", [])),
+                "statuses": ([200] if binding["test_id"] == ROLE_TEMPLATE else ["2xx"])
+                            if decision == "allow" and not fields else sorted(binding.get("allowed_statuses", [])),
                 "review": binding["review_state"],
                 "preview": outcome["status"],
                 "blockers": outcome.get("unmet_requirements", []),

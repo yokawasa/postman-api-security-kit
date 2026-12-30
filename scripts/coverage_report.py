@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from coverage_html import render as html_report
 from generate_postman import assertion_names, generate
-from security_profile import FIELD_TEMPLATES, LIST_TEMPLATE
+from security_profile import ROLE_TEMPLATE, FIELD_TEMPLATES, LIST_TEMPLATE
 from plan_applicability import parse_yaml
 from run_security_tests import artifact_digest, summary
 from skill_workflow import propose, read_answers
@@ -115,7 +115,7 @@ def rule_evidence(plans, bindings, run):
                 position = legs.index(leg)
                 require(position < len(binding["requests"]))
                 request = binding["requests"][position]
-                if fields or len(binding["requests"]) != 2:
+                if fields or binding["test_id"] == ROLE_TEMPLATE or len(binding["requests"]) != 2:
                     require(request["rule_id"] == ident)
                 request["rule_id"] = ident
                 if outcomes and leg == "list_scope":
@@ -142,6 +142,8 @@ def rule_evidence(plans, bindings, run):
             required = "list_scope" if binding["test_id"] == LIST_TEMPLATE else "denial"
             if binding["test_id"] in FIELD_TEMPLATES:
                 required = "field_visibility"
+                require((i, "baseline") in linked)
+            if binding["test_id"] == ROLE_TEMPLATE:
                 require((i, "baseline") in linked)
             require((i, required) in linked)
             if len(binding["requests"]) == 3:
@@ -203,7 +205,10 @@ def build(manifest, collection, run=None, policy=None):
                     and trace["collection_folder"] == folder["name"])
             size = len(folder["item"])
             require(len(trace["requests"]) == size and size in ((1,) if listing else (2, 3)))
-            if fields:
+            if ident == ROLE_TEMPLATE:
+                require("rule_plans" in manifest and op["method"] == "GET" and
+                        bool(rule["allowed_statuses"]) and set(rule["allowed_statuses"]) <= {403, 404})
+            if fields or ident == ROLE_TEMPLATE:
                 require(size == 2)
             if listing or fields:
                 require("rule_plans" in manifest and rule["allowed_statuses"] == [200] and op["method"] == "GET")
@@ -220,7 +225,7 @@ def build(manifest, collection, run=None, policy=None):
                 entry["requests"].append({"folder_index": n, "request_index": i,
                                           "name": request["name"], "assertions": titles})
                 require(len(titles) == (3 if listing else (1, 3 if fields else 2, 1)[i]))
-                if fields or size != 2:
+                if fields or ident == ROLE_TEMPLATE or size != 2:
                     entry["requests"][-1]["rule_id"] = request.get("rule_id")
             n += 1
         bindings.append(entry)

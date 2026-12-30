@@ -2,7 +2,7 @@
 
 ## Goal
 
-Discover **candidate operations** for the 54 framework-neutral API security scenarios from an OpenAPI 3.0.x or 3.1.x document, without pretending the contract establishes authorization, ownership, tenant boundaries or business rules.
+Discover **candidate operations** for the 55 framework-neutral API security scenarios from an OpenAPI 3.0.x or 3.1.x document, without pretending the contract establishes authorization, ownership, tenant boundaries or business rules.
 
 The implementation is intentionally conservative and **offline**. It makes no HTTP requests, does not fetch remote schemas, does not create Postman test scripts and does not report vulnerabilities. This is an inference component, not a scanner.
 

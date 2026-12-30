@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from generate_postman import generate, write_package, GenerationError
 from plan_applicability import parse_yaml
-from server import DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
+from server import ADMIN_TOKEN, MEMBER_TOKEN, REPORT_MARKER, DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -47,24 +47,26 @@ def assert_demo(port: int) -> str:
 
 def prepare(port: int, output: Path, *, query_id: bool = False,
             tenant_id: bool = False, shared_read: bool = False, list_scope: bool = False,
-            fields: str | None = None) -> dict:
+            fields: str | None = None, role_read: bool = False) -> dict:
     base = assert_demo(port)
     tenant_id = tenant_id or shared_read
     if fields not in (None, "detail", "list"):
         raise ValueError("Invalid field scenario")
-    if sum((query_id, tenant_id, list_scope, bool(fields))) > 1:
+    if sum((query_id, tenant_id, list_scope, role_read, bool(fields))) > 1:
         raise ValueError("Select only one demo scenario")
-    profile_name = (f"security-profile-field-{fields}.example.yaml" if fields else
+    profile_name = ("security-profile-role.example.yaml" if role_read else
+                    f"security-profile-field-{fields}.example.yaml" if fields else
                     "security-profile-list.example.yaml" if list_scope else
                     "security-profile-tenant.example.yaml" if tenant_id else
                     "security-profile-query.example.yaml" if query_id else
                     "security-profile.example.yaml")
-    spec_name = ("field-visibility.yaml" if fields else
+    spec_name = ("role-read.yaml" if role_read else
+                 "field-visibility.yaml" if fields else
                  "tenant-list.yaml" if list_scope else
                  "orders-tenant.yaml" if tenant_id else
                  "orders-query.yaml" if query_id else "orders.yaml")
     profile = deepcopy(parse_yaml(ROOT / "examples" / profile_name))
-    if list_scope or fields:
+    if list_scope or fields or role_read:
         profile["bindings"][0]["isolation_verified"] = True
     if shared_read:
         profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
@@ -85,6 +87,9 @@ def prepare(port: int, output: Path, *, query_id: bool = False,
         "list_orders_tenant": "tenant_a",
         "list_orders_ids": json.dumps([DEMO_ORDER_ID, "order-1002"]),
         "fixture_orders_id": DEMO_ORDER_ID,
+        "actor_admin_token": ADMIN_TOKEN,
+        "actor_member_token": MEMBER_TOKEN,
+        "canary_report": REPORT_MARKER,
         "actor_reader_token": PEER_TOKEN,
         "actor_owner_token": OWNER_TOKEN,
         "actor_non_owner_token": PEER_TOKEN,
@@ -111,13 +116,14 @@ def main() -> int:
     group.add_argument("--query-id", action="store_true", help="Use AUTHZ-OBJ-004 query-ID scenario")
     group.add_argument("--tenant-id", action="store_true", help="Use AUTHZ-TENANT-001 cross-tenant scenario")
     group.add_argument("--shared-read", action="store_true", help="Include a same-tenant reader in the tenant demo")
+    group.add_argument("--role-read", action="store_true", help="Check administrator and member report access")
     group.add_argument("--fields", choices=("detail", "list"), help="Compare owner and reader fields")
     group.add_argument("--list-scope", action="store_true", help="Check the complete tenant order list")
     args = parser.parse_args()
     try:
         result = prepare(args.port, args.output, query_id=args.query_id,
                          tenant_id=args.tenant_id, shared_read=args.shared_read, list_scope=args.list_scope,
-                         fields=args.fields)
+                         fields=args.fields, role_read=args.role_read)
     except (ValueError, GenerationError, OSError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

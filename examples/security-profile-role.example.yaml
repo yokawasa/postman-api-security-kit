@@ -1,0 +1,29 @@
+schema_version: "0.1.0"
+target:
+  base_url: "https://example.invalid"
+  authorization_confirmed: false
+  isolated_environment: false
+  notes: Verify the report marker and both roles in the isolated tenant.
+actors:
+  admin: {role: admin, tenant: tenant_a, fixture: admin, fixture_status: configured}
+  member: {role: member, tenant: tenant_a, fixture: member, fixture_status: configured}
+resources:
+  restricted_report:
+    owner_actor: null
+    tenant: tenant_a
+    fixture: report
+    fixture_status: configured
+authorization:
+  - {actor: admin, resource: restricted_report, operation: "GET /admin/report", decision: allow}
+  - {actor: member, resource: restricted_report, operation: "GET /admin/report", decision: deny}
+workflows: {}
+bindings:
+  - test_id: AUTHZ-FUNC-008
+    operation: {method: GET, path: /admin/report}
+    actor: member
+    resources: [restricted_report]
+    decision: deny
+    review_state: confirmed
+    oracle: The admin sees the report canary. The member receives 403 without the canary.
+    allowed_statuses: [403]
+    isolation_verified: false

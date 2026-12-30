@@ -6,7 +6,7 @@
 
 `postman-api-security-kit` aims to make API security testing accessible to **API developers without specialized authorization expertise**. The proposed primary experience uses a portable **Agent Skill** with Claude Code or Codex. The LLM explains candidate risks and asks for missing facts; existing deterministic tools validate declared policy fields and render tests. **Human-approval provenance and target-bound execution permission are not currently enforced independently of the agent.** The initial Agent Skill package and structured proposal interface are implemented; repeated real-client evaluation remains outstanding.
 
-The project's security focus is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations and state-dependent actions. The current foundation supports OpenAPI planning, Security Profile validation, six executable GET scenarios (path/query BOLA, cross-tenant read, tenant list scope and two field checks), Postman CLI and CI reporting.
+The project's security focus is **authorization and business-logic testing**: object ownership, cross-user/cross-tenant access, protected properties, privileged operations and state-dependent actions. The current foundation supports OpenAPI planning, Security Profile validation, seven executable GET scenarios (path/query BOLA, cross-tenant read, tenant list scope, two field checks and a role check), Postman CLI and CI reporting.
 
 The project is an **independent, unofficial Postman-related open-source package**. It is not an official Postman product or supported by Postman.
 
@@ -142,7 +142,7 @@ See the [Agent Skills design contract](./agent-skills-design.md) for the propose
 
 The planner reports current structural statuses such as `candidate`, `context_required`, `flow_required`, and `no_structural_match`. After an operator-reviewed Security Profile is provided, the refinement tool reports per-binding `blocked`, `ready`, or explicitly reviewed `not_applicable`. These are distinct from execution success. The Skill cannot turn structural guesses into verified policy or claim unsupported cases are applicable.
 
-For selected, supported tests, the generator produces a Postman Collection, blank environment **template**, and generation manifest; the executable templates cover `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`, `AUTHZ-TENANT-003`, `AUTHZ-PROP-005` and `AUTHZ-PROP-006`. Generated requests need deterministic setup, unambiguous expectations, cleanup where possible, and safe defaults. Mutating, resource-heavy, or potentially disruptive checks are disabled by default until explicitly enabled against an authorized environment.
+For selected, supported tests, the generator produces a Postman Collection, blank environment **template**, and generation manifest; the executable templates cover `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`, `AUTHZ-TENANT-003`, `AUTHZ-PROP-005`, `AUTHZ-PROP-006` and `AUTHZ-FUNC-008`. Generated requests need deterministic setup, unambiguous expectations, cleanup where possible, and safe defaults. Mutating, resource-heavy, or potentially disruptive checks are disabled by default until explicitly enabled against an authorized environment.
 
 ### 3.8 Execution and reports
 

@@ -62,6 +62,7 @@ mappings:
       - "AUTHZ-FUNC-005"
       - "AUTHZ-FUNC-006"
       - "AUTHZ-FUNC-007"
+      - "AUTHZ-FUNC-008"
     relationship: "partial"
     rationale: "Role-level restrictions for privileged function access."
   -

@@ -42,7 +42,7 @@ class SecurityProfileTests(unittest.TestCase):
         self.assertEqual("blocked",assessment["status"])
         self.assertIn("target_authorization",assessment["unmet_requirements"])
         self.assertIn("isolated_environment",assessment["unmet_requirements"])
-        self.assertEqual(54,result["total_tests"])
+        self.assertEqual(55,result["total_tests"])
 
     def test_ready_requires_verified_fixtures_and_target_approval(self):
         p=deepcopy(self.example)

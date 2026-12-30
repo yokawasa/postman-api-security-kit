@@ -17,9 +17,9 @@ import sys
 import tempfile
 
 from plan_applicability import PlanningError, parse_yaml, operations, resolve, bearer_scheme
-from security_profile import ProfileError, FIELD_TEMPLATES, LIST_TEMPLATE, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
+from security_profile import ProfileError, ROLE_TEMPLATE, FIELD_TEMPLATES, LIST_TEMPLATE, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
 
-SUPPORTED_IDS = READ_DENIAL_TEMPLATES | {LIST_TEMPLATE} | FIELD_TEMPLATES
+SUPPORTED_IDS = READ_DENIAL_TEMPLATES | {LIST_TEMPLATE} | FIELD_TEMPLATES | {ROLE_TEMPLATE}
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -256,8 +256,61 @@ def field_item(binding, definition, profile, spec):
         "    Object.keys(r).every(k => visible.includes(k) || protectedKeys.includes(k)))).to.equal(true);",
         "});",
     ]
+    return paired_read(definition, keys, url, pre, tokens, ("Owner field baseline", "Reader field visibility"),
+                       (baseline, filtered))
+
+
+def role_item(binding, definition, profile, spec):
+    path = binding["operation"]["path"]
+    if spec is None or not re.fullmatch(r"(/[A-Za-z0-9_~-]+)+", path):
+        raise GenerationError("Role reads require a static report path")
+    params, schema = read_contract(spec, path)
+    try:
+        if (params or schema["type"] != "object"
+                or resolve(schema["properties"]["canary"], spec)["type"] != "string"):
+            raise GenerationError("Role reads require a parameterless report with a string canary")
+    except (KeyError, TypeError, PlanningError) as exc:
+        raise GenerationError("Unsupported role report schema") from exc
+    aliases = [profile["actors"][a]["fixture"] for a in ("admin", "member")]
+    fixture = profile["resources"]["restricted_report"]["fixture"]
+    if not all(SAFE_FIXTURE.fullmatch(a) for a in [*aliases, fixture]):
+        raise GenerationError("Unsafe report fixture alias")
+    tokens = [f"actor_{alias}_token" for alias in aliases]
+    marker = "canary_" + fixture
+    if sum(b["test_id"] == ROLE_TEMPLATE for b in profile["bindings"]) > 1:
+        marker += "_" + rule_id("GET " + path, "restricted_report", "member").removeprefix("rule-")
+    keys = ["base_url", *tokens, marker]
+    pre = [
+        "const required = " + json.dumps(keys) + ";",
+        "const values = required.map(k => pm.environment.get(k));",
+        "if (!values.every(v => typeof v === 'string' && v.trim()) || values[1].trim() === values[2].trim())",
+        "  throw new Error('Missing report input or repeated credentials');",
+    ]
+    common = ["const marker = pm.environment.get(" + json.dumps(marker) + ");"]
+    baseline = common + [
+        'pm.test("Administrator receives the expected report", function () {',
+        "  pm.expect(pm.response.code === 200 && pm.response.json().canary === marker).to.equal(true);",
+        "});",
+    ]
+    denial = common + [
+        "const accepted = " + json.dumps(binding["allowed_statuses"]) + ";",
+        'pm.test("Member receives the reviewed denial status", function () {',
+        "  pm.expect(accepted.includes(pm.response.code)).to.equal(true);",
+        "});",
+        'pm.test("Member response excludes the report marker", function () {',
+        "  const body = pm.response.text();",
+        "  let decoded = '';",
+        "  try { decoded = JSON.stringify(JSON.parse(body)); } catch (_) { /* Plain text denial */ }",
+        "  pm.expect(body.includes(marker) || decoded.includes(JSON.stringify(marker).slice(1, -1))).to.equal(false);",
+        "});",
+    ]
+    return paired_read(definition, keys, "{{base_url}}" + path, pre, tokens,
+                       ("Administrator report", "Member denial"), (baseline, denial))
+
+
+def paired_read(definition, keys, url, pre, tokens, names, scripts):
     requests = []
-    for name, token, tests in zip(("Owner field baseline", "Reader field visibility"), tokens, (baseline, filtered)):
+    for name, token, tests in zip(names, tokens, scripts):
         requests.append({
             "name": name,
             "request": {"method": "GET", "url": url, "auth": {"type": "bearer", "bearer": [
@@ -271,6 +324,8 @@ def field_item(binding, definition, profile, spec):
 
 
 def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None = None) -> tuple[dict, list[dict]]:
+    if definition["id"] == ROLE_TEMPLATE:
+        return role_item(binding, definition, profile, spec)
     if definition["id"] in FIELD_TEMPLATES:
         return field_item(binding, definition, profile, spec)
     if definition["id"] == LIST_TEMPLATE:
@@ -416,6 +471,8 @@ def rule_plans(profile):
             actors = [(binding["actor"], "denial" if binding["test_id"] in READ_DENIAL_TEMPLATES else "manual")]
             if binding["test_id"] == LIST_TEMPLATE and binding["decision"] == "filtered":
                 actors = [(binding["actor"], "list_scope")]
+            if binding["test_id"] == ROLE_TEMPLATE:
+                actors = [("admin", "baseline"), ("member", "denial")]
             if binding["test_id"] in FIELD_TEMPLATES and binding["decision"] == "filtered":
                 actors = [(profile["resources"][resource]["owner_actor"], "baseline"),
                           (binding["actor"], "field_visibility")]
@@ -497,9 +554,10 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 ],
                 "evidence_status": "generated_only",
             })
-            if "shared_reader" in binding or binding["test_id"] in FIELD_TEMPLATES:
+            if "shared_reader" in binding or binding["test_id"] in FIELD_TEMPLATES | {ROLE_TEMPLATE}:
                 resource = binding["resources"][0]
-                actors = (profile["resources"][resource]["owner_actor"], binding["actor"], binding.get("shared_reader"))
+                first = "admin" if binding["test_id"] == ROLE_TEMPLATE else profile["resources"][resource]["owner_actor"]
+                actors = (first, binding["actor"], binding.get("shared_reader"))
                 for request, actor in zip(traceability[-1]["requests"], actors):
                     request["rule_id"] = rule_id("{method} {path}".format(**op), resource, actor)
             if binding["test_id"] == LIST_TEMPLATE and binding["decision"] == "filtered":

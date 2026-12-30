@@ -18,7 +18,7 @@ python scripts/skill_workflow.py readiness --spec "$spec"
 
 Keep the printed directory path. It contains temporary files. Store reviewed work in an approved private location before leaving the session.
 
-Of five operations in the sample, only `GET /orders/{orderId}` qualifies for guided planning. Nineteen of 54 definitions have structural matches. Two template IDs match this one read. The specification cannot tell you whether owner-only access or tenant sharing applies. If the intended operation is missing, stop the guided draft and review scope.
+Of five operations in the sample, only `GET /orders/{orderId}` qualifies for guided planning. Nineteen of 55 definitions have structural matches. Two template IDs match this one read. The specification cannot tell you whether owner-only access or tenant sharing applies. If the intended operation is missing, stop the guided draft and review scope.
 
 ## Check readiness at a glance
 

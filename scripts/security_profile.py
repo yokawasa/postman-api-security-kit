@@ -18,6 +18,7 @@ import yaml
 from plan_applicability import PlanningError, infer, operations, parse_yaml, candidate_match
 
 
+ROLE_TEMPLATE = "AUTHZ-FUNC-008"
 FIELD_TEMPLATES = frozenset({"AUTHZ-PROP-005", "AUTHZ-PROP-006"})
 LIST_TEMPLATE = "AUTHZ-TENANT-003"
 # The owner succeeds and the other actor is denied.
@@ -202,6 +203,20 @@ def _validate_profile(profile, spec, root, definitions=None):
                 errors.append(f"bindings.{ident}: shared_reader requires a distinct peer in the owner's known tenant ({operation})")
             elif any(rules.get((name, resource, operation)) != "allow" for name in (owner, peer)):
                 errors.append(f"bindings.{ident}: shared_reader requires explicit owner and peer allow rules ({operation})")
+        if ident == ROLE_TEMPLATE:
+            report = resources.get("restricted_report", {})
+            tenant = report.get("tenant")
+            if op_key[0] != "GET" or binding["resources"] != ["restricted_report"]:
+                errors.append(f"bindings.{ident}: require one GET report")
+            if binding["review_state"] == "confirmed":
+                if (not tenant or tenant.strip() != tenant or report.get("owner_actor") is not None
+                        or any(actors.get(a, {}).get("role") != a or actors[a]["tenant"] != tenant
+                               for a in ("admin", "member"))):
+                    errors.append(f"bindings.{ident}: require admin and member roles and an ownerless report in one tenant")
+                if rules.get(("admin", "restricted_report", "GET " + op_key[1])) != "allow":
+                    errors.append(f"bindings.{ident}: require an explicit admin allow rule")
+                if not binding.get("allowed_statuses") or set(binding["allowed_statuses"]) - {403, 404}:
+                    errors.append(f"bindings.{ident}: require documented 403 or 404 denial")
         listing = ident == LIST_TEMPLATE and binding["decision"] == "filtered"
         fields = ident in FIELD_TEMPLATES and binding["decision"] == "filtered"
         if "visible_properties" in binding and not fields:
@@ -320,6 +335,8 @@ def refine(spec: dict, profile: dict, root: Path) -> dict:
                     profile["workflows"][b["workflow"]]["review_state"] != "confirmed"
                 ):
                     missing.append("confirmed_workflow")
+                if row["test_id"] == ROLE_TEMPLATE and not b.get("isolation_verified"):
+                    missing.append("role_fixture_isolation")
                 if b["decision"] == "filtered" and not b.get("isolation_verified"):
                     missing.append("field_fixture_isolation" if field_check else "list_fixture_isolation")
                 if definition["safety"]["mutates_state"] and not b.get("isolation_verified", False):

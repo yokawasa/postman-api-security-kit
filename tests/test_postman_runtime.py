@@ -89,6 +89,64 @@ class PostmanRuntimeTests(unittest.TestCase):
                     server.server_close()
                     worker.join(timeout=5)
 
+    def test_role_report_access(self):
+        sys.path.insert(0, str(ROOT / "examples/demo"))
+        from server import create_server
+        from prepare import prepare
+
+        for mode, expected in (("secure", ["passed", "passed"]), ("vulnerable", ["passed", "failed"]),
+                               ("overrestricted", ["failed", "unknown"])):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp, create_server(mode, port=0) as server:
+                worker = threading.Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    package = Path(tmp) / "package"
+                    manifest = prepare(server.server_port, package, role_read=True)
+                    code, run = execute(package, Path(tmp) / "results", demo_local=True)
+                    self.assertEqual(int(mode != "secure"), code)
+                    collection = json.loads((package / "security.collection.json").read_text(encoding="utf-8"))
+                    evidence = build(manifest, collection, run)["rule_evidence"]
+                    self.assertEqual(expected, [r["result"] for r in evidence["rules"]])
+                    self.assertEqual({"secure": 0, "vulnerable": 2, "overrestricted": 1}[mode],
+                                     run["executed_assertions"]["failed"])
+                finally:
+                    server.shutdown()
+                    worker.join(timeout=5)
+
+    def test_role_denial_requires_status_and_marker_absence(self):
+        sys.path.insert(0, str(ROOT / "examples/demo"))
+        from server import DemoHandler, MEMBER_TOKEN, REPORT_MARKER
+        from prepare import prepare
+
+        class MemberHandler(DemoHandler):
+            def do_GET(self):
+                if self.headers.get("Authorization") != f"Bearer {MEMBER_TOKEN}":
+                    return super().do_GET()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), MemberHandler) as server, tempfile.TemporaryDirectory() as tmp:
+            server.demo_mode = "secure"
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                package = Path(tmp) / "package"
+                manifest = prepare(server.server_port, package, role_read=True)
+                collection = json.loads((package / "security.collection.json").read_text(encoding="utf-8"))
+                leak = json.dumps({"detail": REPORT_MARKER}).replace("-", r"\u002d").encode()
+                for status, body, failure in ((403, leak, 2), (401, b"{}", 1)):
+                    with self.subTest(status=status):
+                        code, run = execute(package, Path(tmp) / str(status), demo_local=True)
+                        self.assertEqual(1, code)
+                        self.assertEqual("failed", run["assertion_outcomes"][failure])
+                        rules = build(manifest, collection, run)["rule_evidence"]["rules"]
+                        self.assertEqual(["passed", "failed"], [r["result"] for r in rules])
+            finally:
+                server.shutdown()
+                worker.join(timeout=5)
+
     def test_field_visibility(self):
         sys.path.insert(0, str(ROOT / "examples/demo"))
         from server import create_server

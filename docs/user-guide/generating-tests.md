@@ -27,7 +27,7 @@ for row in p["outcomes"]:
 PY
 ```
 
-The generator supports six GET templates. The other 48 catalog scenarios remain declarative. The generated environment contains no credentials, base URL or fixture IDs.
+The generator supports seven GET templates. The other 48 catalog scenarios remain declarative. The generated environment contains no credentials, base URL or fixture IDs.
 
 To see a **populated, runnable localhost-only example**, follow [Getting Started](getting-started.md) or the [query BOLA and cross-tenant demos](../read-authorization-templates.md). Do not copy its demo-only approval settings into a real-world profile.
 
@@ -81,3 +81,18 @@ Both GETs must return 200 and the same expected records. The owner must see popu
 Compare the [contract](../../examples/openapi/field-visibility.yaml) and unapproved [detail](../../examples/security-profile-field-detail.example.yaml) and [list](../../examples/security-profile-field-list.example.yaml) profiles. Verify two distinct same-tenant accounts and isolated fixtures before setting `isolation_verified`. Supply separate tokens and an independently known `fixture_orders_id` or a nonempty JSON array of unique strings in `list_orders_ids`. Use a bearer GET with one final path ID or a complete array without parameters. A hand-written `AUTHZ-PROP-006` binding also needs `structural_override: true` and a `structural_override_reason` of at least 20 characters, because the catalog entry expects a query identifier. Review the route before adding them, as in the list example. Only top-level scalar fields are checked. Nested filtering, masking and value equality are outside scope. Real targets require [independent approval](running-tests.md).
 
 Use the exact names in the generated `security.environment.json`. Adding a second filtered binding for the same field template gives each fixture variable a rule-specific suffix before `_id` or `_ids`. Update existing runtime inputs accordingly. If you tried the three-assertion field preview, regenerate the package and rerun it with fresh approval before reporting. Its results lack the separate protected-key check.
+
+## Check role restrictions
+
+Start the [local demo](getting-started.md) in secure mode. Run these commands in a second terminal.
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --role-read --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+Both accounts request the same report. The administrator must receive 200 with the expected string in `canary`. The member must receive 403 without the marker. Expect three passing assertions. Restart with `--mode vulnerable` to see the member rule fail, or `--mode overrestricted` to see the administrator fail and member access remain unknown. Repeat in a fresh directory and run the report even after exit code 1.
+
+For a manually reviewed `AUTHZ-FUNC-008` binding, compare the [contract](../../examples/openapi/role-read.yaml) and [unapproved profile](../../examples/security-profile-role.example.yaml). Use a static bearer GET without parameters or a body. Verify the two active accounts, their admin and member roles, and the isolated report in one tenant before setting `isolation_verified`. Supply separate tokens and an independently seeded, unique synthetic `canary_report` in the private environment. Use the generated names for multiple reports. Accept only documented 403 or 404 denials. A marker check cannot detect unrelated data leaks or prove that a credential is active. Real targets require [independent approval](running-tests.md).

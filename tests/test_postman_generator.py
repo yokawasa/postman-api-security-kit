@@ -35,7 +35,7 @@ class PostmanGeneratorTests(unittest.TestCase):
         result = generate(self.spec, self.profile, ROOT)
         self.assertEqual([], result["security.collection.json"]["item"])
         report = result["coverage-manifest.json"]
-        self.assertEqual(54, report["total_catalog_tests"])
+        self.assertEqual(55, report["total_catalog_tests"])
         self.assertEqual(0, report["generated_scenarios"])
         blocked = next(x for x in report["outcomes"]
                        if x["test_id"] == "AUTHZ-OBJ-001")
@@ -47,7 +47,7 @@ class PostmanGeneratorTests(unittest.TestCase):
         manifest = package["coverage-manifest.json"]
         self.assertEqual(1, manifest["generated_scenarios"], manifest["outcomes"])
         self.assertEqual(2, manifest["generated_requests"])
-        self.assertEqual(54, manifest["total_catalog_tests"])
+        self.assertEqual(55, manifest["total_catalog_tests"])
         scenario = package["security.collection.json"]["item"][0]
         self.assertEqual(2, len(scenario["item"]))
         owner, attacker = scenario["item"]
