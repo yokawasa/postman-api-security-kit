@@ -33,7 +33,7 @@ To see a **populated, runnable localhost-only example**, follow [Getting Started
 
 ## Check a shared read
 
-For the [tenant example](../../examples/security-profile-tenant.example.yaml), add `shared_reader: same_tenant_peer` to the `AUTHZ-TENANT-001` binding in a local copy. Review this change with the API owner. Use only when the owner and peer have explicit `allow` rules for the same object and operation, and the peer may see the fixture marker. Verify three separate identities and their tenant assignments. Different tokens alone cannot prove different identities. Leaving out the field preserves the two-request test.
+For the [tenant example](../../examples/security-profile-tenant.example.yaml), add `shared_reader: same_tenant_peer` to the `AUTHZ-TENANT-001` binding in a local copy. Review this change with the API owner. Use only when the owner and peer have explicit `allow` rules for the same object and operation, and the peer may see the fixture marker. Verify three separate identities and their tenant assignments. Different tokens alone cannot prove different identities. The bundled runner refuses to start when tokens repeat. A direct Postman run does not: the script reports an error, but the requests are still sent and assertions can show as passed. Treat any script error as a failed run. Leaving out the field preserves the two-request test.
 
 For the synthetic demo, start the [local server](getting-started.md) in secure mode. Run these commands in another terminal. The demo sets the field for you.
 

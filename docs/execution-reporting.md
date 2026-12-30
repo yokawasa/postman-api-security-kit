@@ -79,7 +79,7 @@ The execution summary reports independently:
 | --- | --- |
 | `catalog_total` | All defined catalog attack tests (currently 54) |
 | `generated_scenarios` | Scenarios compiled into Postman Collections (three standalone GET templates currently supported) |
-| `generated_requests` | Requests in the generated Collection (two for current BOLA) |
+| `generated_requests` | Requests in the generated Collection (two for current BOLA, or three with a `shared_reader`) |
 | `executed_assertions` | JUnit test-case results (total, passed, failed, skipped, errors) |
 | `execution_status` | passed, failed or incomplete; not a security grade |
 | `assertion_outcomes` | Optional pass/fail values in Collection request and assertion order. The runner requires unique, complete JUnit suite and case matches, consistent suite counts and a matching CLI exit code. |
