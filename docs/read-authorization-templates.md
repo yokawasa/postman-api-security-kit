@@ -53,7 +53,7 @@ python scripts/run_security_tests.py --demo-local \
   --package /tmp/tenant-read-package --output /tmp/tenant-read-secure
 ```
 
-With `--mode secure`, the owner baseline returns 200 and the tenant-B user receives 403; the test passes. Restart the demo in `--mode vulnerable` and run against a **new** output directory; the foreign tenant sees the protected canary, so the test fails. Both flows are exercised in CI. The template tests the declared cross-tenant denial policy for one pair of identities and one object, not general tenant semantics. The secure demo allows the same-tenant peer; the generated test checks only owner access and foreign-tenant denial.
+With `--mode secure`, the owner baseline returns 200 and the tenant-B user receives 403; the test passes. Restart the demo in `--mode vulnerable` and run against a **new** output directory; the foreign tenant sees the protected canary, so the test fails. Both flows are exercised in CI. The template tests the declared cross-tenant denial policy for one pair of identities and one object, not general tenant semantics. The secure demo allows the same-tenant peer; the default test checks only owner access and foreign-tenant denial. The [shared read demo](user-guide/generating-tests.md) adds the peer and a case where the server wrongly denies access.
 
 The separate [tenant OpenAPI](../examples/openapi/orders-tenant.yaml) and [tenant Security Profile](../examples/security-profile-tenant.example.yaml) are provided for offline generation. Their target approval and fixture verification flags remain **false/unverified by default**. A developer must explicitly verify tenant relationships; being in a different tenant is not inferred merely from a parameter name.
 

@@ -30,3 +30,18 @@ PY
 Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query), and `AUTHZ-TENANT-001` (cross-tenant path read) currently have executable GET templates. The other 51 catalog scenarios remain descriptions; the manifest reports them as unbound or unsupported. The generated **environment template contains no secrets, base URL, or fixture IDs**.
 
 To see a **populated, runnable localhost-only example**, follow [Getting Started](getting-started.md) or the [query BOLA and cross-tenant demos](../read-authorization-templates.md). Do not copy its demo-only approval settings into a real-world profile.
+
+## Check a shared read
+
+For the [tenant example](../../examples/security-profile-tenant.example.yaml), add `shared_reader: same_tenant_peer` to the `AUTHZ-TENANT-001` binding in a local copy. Review this change with the API owner. Use only when the owner and peer have explicit `allow` rules for the same object and operation, and the peer may see the fixture marker. Verify three separate identities and their tenant assignments. Different tokens alone cannot prove different identities. Leaving out the field preserves the two-request test.
+
+For the synthetic demo, start the [local server](getting-started.md) in secure mode. Run these commands in another terminal. The demo sets the field for you.
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --shared-read --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+Expect four passing assertions for three rules. Restart the server on the same port with `--mode overrestricted` and repeat the commands with a new work directory. The runner exits with status 1. Read the report even after that failure. Only the peer should fail. With `--mode vulnerable`, only foreign access denial should fail. A failed owner baseline leaves both other results unknown.

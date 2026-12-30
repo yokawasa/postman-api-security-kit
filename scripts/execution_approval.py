@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from generate_postman import generate
 from plan_applicability import parse_yaml
 from security_profile import refine, validate_profile
 
@@ -114,11 +115,18 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         generated = [r for r in manifest["outcomes"]
                      if r["test_id"] in supported and r["status"] == "generated"]
+        request_count = 2
+        if any("shared_reader" in b for b in policy["bindings"]) or manifest["generated_requests"] == 3:
+            expected = generate(contract, policy, root)
+            collection = json.loads((package / FILES[0]).read_text(encoding="utf-8"))
+            if manifest != expected[FILES[2]] or collection != expected[FILES[0]]:
+                raise ApprovalError("Shared read package differs from the reviewed profile")
+            request_count = expected[FILES[2]]["generated_requests"]
         if (len(ready) != 1 or len(generated) != 1 or
                 ready[0][0] != generated[0]["test_id"] or
                 ready[0][1]["operation"] != generated[0]["operation"] or
                 manifest["generated_scenarios"] != 1 or
-                manifest["generated_requests"] != 2):
+                manifest["generated_requests"] != request_count):
             raise ApprovalError("No matching ready BOLA profile binding")
         return ready[0][1]["operation"]
     except (OSError, KeyError, TypeError, ValueError) as exc:
@@ -132,8 +140,11 @@ def review_summary(package: Path, operation: dict) -> dict:
     try:
         collection = json.loads((package / FILES[0]).read_text(encoding="utf-8"))
         folders = collection["item"]
-        if len(folders) != 1 or len(folders[0]["item"]) != 2:
-            raise ApprovalError("Only one two-request BOLA scenario is supported")
+        if len(folders) != 1 or len(folders[0]["item"]) not in (2, 3):
+            raise ApprovalError("Only one reviewed BOLA scenario is supported")
+        manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
+        if len(folders[0]["item"]) != manifest["generated_requests"]:
+            raise ApprovalError("Request count differs from manifest")
         requests = []
         assertions = 0
         for item in folders[0]["item"]:
@@ -144,6 +155,8 @@ def review_summary(package: Path, operation: dict) -> dict:
                     "://" in req["url"].replace("{{base_url}}", "")):
                 raise ApprovalError("Out-of-scope request in reviewed Collection")
             requests.append({"method": req["method"], "url": req["url"]})
+            if len(folders[0]["item"]) == 3:
+                requests[-1]["purpose"] = item["name"]
             for event in item.get("event", []):
                 if event.get("listen") == "test":
                     assertions += sum(line.count("pm.test(")

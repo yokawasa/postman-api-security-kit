@@ -50,7 +50,7 @@ Markdown goes to stdout and JSON to `$work/coverage.json`. Expect one blocked bi
 
 Find the same `rule_id` in the authorization matrix and the coverage report. It identifies an operation, resource alias and actor alias within a profile lineage. Renaming any of these changes the ID. Reordering rules or editing a decision preserves it. Keep these identifiers private. Catalog IDs identify test definitions separately.
 
-`rule_evidence.confirmed` counts declared rules with a matching confirmed binding, including blocked checks. A declared owner allow rule can match its baseline. Rules without such a binding remain visible as unconfirmed. In the tenant demo, the same-tenant peer remains unknown.
+`rule_evidence.confirmed` counts declared rules with a matching confirmed binding, including blocked checks. A declared owner allow rule can match its baseline. Rules without such a binding remain visible as unconfirmed. In the default `--tenant-id` demo, the same-tenant peer remains unknown.
 
 `fully_observed` includes both passes and failures. Only rules with results for every planned check count toward this total. A known failure still appears as `failed` when another check is missing. A failed owner baseline leaves the denial unknown. Missing, duplicate, skipped or unrecognized JUnit results prevent attribution for the run. The samples above replay aggregate counts only, so their rule results remain unknown. Inspect `bindings[].requests[].outcomes` in JSON for matched assertion results.
 

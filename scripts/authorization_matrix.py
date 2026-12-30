@@ -33,7 +33,10 @@ def snapshot(spec, profile):
         operation = "{method} {path}".format(**binding["operation"])
         resource = binding["resources"][0]
         owner = profile["resources"][resource]["owner_actor"]
-        for actor, decision in ((owner, "allow"), (binding["actor"], "deny")):
+        legs = [(owner, "allow", "owner baseline"), (binding["actor"], "deny", "denial")]
+        if "shared_reader" in binding:
+            legs.append((binding["shared_reader"], "allow", "shared read"))
+        for actor, decision, leg in legs:
             if actor is None:
                 continue
             key = (operation, resource, actor)
@@ -41,7 +44,7 @@ def snapshot(spec, profile):
                 oracles.setdefault(key, {})[binding["test_id"]] = binding["oracle"]
             checks.setdefault(key, []).append({
                 "test_id": outcome["test_id"],
-                "leg": "owner baseline" if decision == "allow" else "denial",
+                "leg": leg,
                 "expected": decision,
                 "statuses": ["2xx"] if decision == "allow" else sorted(binding.get("allowed_statuses", [])),
                 "review": binding["review_state"],

@@ -34,3 +34,18 @@ PY
 **すぐにリクエスト入りのCollectionを確認したい場合は、[はじめに](getting-started.md)のローカル専用デモ、または[クエリBOLA・テナント間認可デモ（英語）](../../read-authorization-templates.md)を使ってください。** デモ用の承認設定を実際のAPIへコピーしないでください。
 
 [結果の読み方](interpreting-results.md)
+
+## 共有を許可した利用者の読み取りを確認する
+
+[テナントのサンプル](../../../examples/security-profile-tenant.example.yaml)を手元にコピーし、`AUTHZ-TENANT-001` のバインディングに `shared_reader: same_tenant_peer` を追加します。変更は API の管理者とレビューしてください。同じ対象と操作について所有者と別利用者の両方に `allow` が明記され、別利用者に確認用の文字列を見せてよい場合に使います。3人が別の利用者であることと所属テナントを確認します。トークンの違いだけでは別人と判断できません。設定を省略すると従来どおり2件のリクエストを生成します。
+
+デモでは[ローカルサーバー](getting-started.md)を secure モードで起動し、別の端末で以下を実行します。デモが共有設定を追加するので、ファイルの編集は不要です。
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --shared-read --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+3つのルールに対して4件のアサーションが成功します。同じポートで `--mode overrestricted` に切り替えてサーバーを再起動し、新しい作業ディレクトリで同じ手順を繰り返します。実行コマンドが終了コード 1 を返した後もレポートを確認してください。同一テナントの別利用者だけが失敗します。`--mode vulnerable` では別テナントからのアクセス拒否だけが失敗します。所有者の事前確認が失敗した場合は、残りの2つが不明になります。

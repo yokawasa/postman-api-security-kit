@@ -40,14 +40,15 @@ def assert_demo(port: int) -> str:
             payload = json.loads(response.read(4096).decode("utf-8"))
     except (OSError, URLError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError("Local demo server is not available: start server.py first") from exc
-    if not isinstance(payload, dict) or payload.get("service") != "postman-api-security-kit-demo" or payload.get("mode") not in ("secure", "vulnerable"):
+    if not isinstance(payload, dict) or payload.get("service") != "postman-api-security-kit-demo" or payload.get("mode") not in ("secure", "vulnerable", "overrestricted"):
         raise ValueError("The process on this port is not the local demo API")
     return base
 
 
 def prepare(port: int, output: Path, *, query_id: bool = False,
-            tenant_id: bool = False) -> dict:
+            tenant_id: bool = False, shared_read: bool = False) -> dict:
     base = assert_demo(port)
+    tenant_id = tenant_id or shared_read
     if query_id and tenant_id:
         raise ValueError("Select only one demo scenario")
     profile_name = ("security-profile-tenant.example.yaml" if tenant_id else
@@ -56,6 +57,8 @@ def prepare(port: int, output: Path, *, query_id: bool = False,
     spec_name = ("orders-tenant.yaml" if tenant_id else
                  "orders-query.yaml" if query_id else "orders.yaml")
     profile = deepcopy(parse_yaml(ROOT / "examples" / profile_name))
+    if shared_read:
+        profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
     profile["target"].update(
         base_url=base, authorization_confirmed=True, isolated_environment=True,
         notes="Approved exclusively for the operator-started synthetic loopback demonstration."
@@ -71,6 +74,7 @@ def prepare(port: int, output: Path, *, query_id: bool = False,
         "base_url": base,
         "actor_owner_token": OWNER_TOKEN,
         "actor_non_owner_token": PEER_TOKEN,
+        "actor_same_tenant_peer_token": PEER_TOKEN,
         "fixture_owner_resource_id": DEMO_ORDER_ID,
         "canary_owner_resource": DEMO_CANARY,
         "actor_foreign_tenant_user_token": FOREIGN_TENANT_TOKEN,
@@ -92,10 +96,11 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--query-id", action="store_true", help="Use AUTHZ-OBJ-004 query-ID scenario")
     group.add_argument("--tenant-id", action="store_true", help="Use AUTHZ-TENANT-001 cross-tenant scenario")
+    group.add_argument("--shared-read", action="store_true", help="Include a same-tenant reader in the tenant demo")
     args = parser.parse_args()
     try:
         result = prepare(args.port, args.output, query_id=args.query_id,
-                         tenant_id=args.tenant_id)
+                         tenant_id=args.tenant_id, shared_read=args.shared_read)
     except (ValueError, GenerationError, OSError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

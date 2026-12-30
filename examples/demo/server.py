@@ -46,8 +46,9 @@ class DemoHandler(BaseHTTPRequestHandler):
                                  f"Bearer {FOREIGN_TENANT_TOKEN}"):
             self.respond(401, {"error": "unauthenticated"})
             return
-        if self.server.demo_mode == "secure" and (
-            (cross_tenant_endpoint and authorization == f"Bearer {FOREIGN_TENANT_TOKEN}")
+        if self.server.demo_mode != "vulnerable" and (
+            (self.server.demo_mode == "overrestricted" and authorization == f"Bearer {PEER_TOKEN}")
+            or (cross_tenant_endpoint and authorization == f"Bearer {FOREIGN_TENANT_TOKEN}")
             or (not cross_tenant_endpoint and authorization != f"Bearer {OWNER_TOKEN}")
         ):
             self.respond(403, {"error": "forbidden"})
@@ -73,8 +74,8 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 
 def create_server(mode: str, port: int = 8765) -> ThreadingHTTPServer:
-    if mode not in ("secure", "vulnerable"):
-        raise ValueError("Demo mode must be 'secure' or 'vulnerable'")
+    if mode not in ("secure", "vulnerable", "overrestricted"):
+        raise ValueError("Unknown demo mode")
     if not 0 <= port <= 65535:
         raise ValueError("Invalid port")
     # Never accept a user-supplied bind address. The demo stays on loopback.
@@ -85,7 +86,7 @@ def create_server(mode: str, port: int = 8765) -> ThreadingHTTPServer:
 
 def main():
     parser = argparse.ArgumentParser(description="Run a localhost-only BOLA demonstration API")
-    parser.add_argument("--mode", choices=("secure", "vulnerable"), default="secure")
+    parser.add_argument("--mode", choices=("secure", "vulnerable", "overrestricted"), default="secure")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     with create_server(args.mode, args.port) as server:
