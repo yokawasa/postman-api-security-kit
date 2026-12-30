@@ -1,6 +1,6 @@
 # Security Test Catalog
 
-The project now contains **54 published declarative attack cases**. These are *policy-driven test definitions*, **not 54 executable Postman tests**. Only `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004` and `AUTHZ-TENANT-001` currently have supported, non-mutating standalone GET renderers. Catalog publication is not an assertion of vulnerability detection, test execution or compliance certification.
+The catalog includes **55 published scenarios**. Seven have [read-only GET templates](read-authorization-templates.md). Catalog publication alone establishes neither execution nor compliance.
 
 ## Inventory
 
@@ -8,7 +8,7 @@ The project now contains **54 published declarative attack cases**. These are *p
 | --- | ---: | --- |
 | AUTHZ-OBJ | 10 | Object ownership, nested relationships and bulk access |
 | AUTHZ-PROP | 8 | Protected properties, writes and selective reads |
-| AUTHZ-FUNC | 7 | Privileged functions and alternate access routes |
+| AUTHZ-FUNC | 8 | Privileged functions and alternate access routes |
 | AUTHZ-TENANT | 5 | Tenant isolation and cross-tenant references |
 | AUTHN-IDENTITY | 4 | Missing or invalid authentication |
 | AUTHN-TOKEN | 4 | Expiry, revocation, issuer and audience |

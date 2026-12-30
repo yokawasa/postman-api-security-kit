@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info: {title: Synthetic administrative report, version: 1.0.0}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+security:
+  - bearerAuth: []
+paths:
+  /admin/report:
+    get:
+      operationId: readAdminReport
+      responses:
+        "200":
+          description: Tenant report for administrators
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [canary]
+                properties:
+                  canary: {type: string}
+        "403":
+          description: Member access denied

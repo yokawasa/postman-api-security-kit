@@ -1,0 +1,45 @@
+schema_version: "0.1.0"
+id: AUTHZ-FUNC-008
+title: Administrative report read
+summary: Verify that a tenant administrator can read a restricted report and a member cannot.
+family: AUTHZ-FUNC
+tags: [authorization, function-level]
+target:
+  api_style: rest
+  methods: [GET]
+  operation: read_one
+  identifier_location: none
+  resource_hint: administrative report
+requires:
+  actors: [admin, member]
+  resources: [restricted_report]
+  security_profile: true
+  business_flow: false
+  fixtures: [prepared_restricted_report]
+preconditions:
+  - Use an explicitly authorized disposable environment with a synthetic report marker.
+  - Verify both accounts and their distinct roles in the same tenant independently.
+attack:
+  actor: member
+  steps:
+    - action: request
+      description: Read the isolated report as the administrator and then as the member.
+    - action: observe
+      description: Check the report marker and the documented member denial.
+expected:
+  decision: deny
+  oracle: Only the administrator receives the expected report marker.
+  allowed_statuses: [403, 404]
+  forbidden_effects: ["The member reads the restricted report or receives its marker."]
+  verify_side_effects: false
+generation:
+  openapi: unavailable
+  security_profile: required
+  business_flow: not_required
+safety:
+  risk: low
+  mutates_state: false
+  destructive: false
+  production_safe: false
+  explicit_authorization_required: true
+notes: OpenAPI alone cannot establish the role policy. Require explicit allow and deny rules.

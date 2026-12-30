@@ -29,7 +29,7 @@ for row in p["outcomes"]:
 PY
 ```
 
-GET テンプレートは6種類で、残り48件は定義のみです。生成された環境変数ファイルにはトークン、ベース URL、実際のリソース ID は入りません。
+GET テンプレートは7種類で、残り48件は定義のみです。生成された環境変数ファイルにはトークン、ベース URL、実際のリソース ID は入りません。
 
 **すぐにリクエスト入りのCollectionを確認したい場合は、[はじめに](getting-started.md)のローカル専用デモ、または[クエリBOLA・テナント間認可デモ（英語）](../../read-authorization-templates.md)を使ってください。** デモ用の承認設定を実際のAPIへコピーしないでください。
 
@@ -85,3 +85,18 @@ python scripts/coverage_report.py --package "$work/package" --execution "$work/r
 [仕様](../../../examples/openapi/field-visibility.yaml)と未承認の[詳細用](../../../examples/security-profile-field-detail.example.yaml)・[一覧用](../../../examples/security-profile-field-list.example.yaml)プロファイルを参照してください。同一テナントの異なる2アカウントとデータの隔離を確認してから `isolation_verified` を設定します。別々のトークンと、応答とは独立に確認した `fixture_orders_id` または重複のない文字列の空でない JSON 配列 `list_orders_ids` を用意します。Bearer 認証の GET で、末尾に ID が1つある詳細取得か、パラメータのない全件配列に対応します。`AUTHZ-PROP-006` のバインディングを手書きする場合は、`structural_override: true` と20文字以上の `structural_override_reason` も必要です。カタログの定義がクエリの識別子を前提としているためです。一覧用の例と同様に、ルートを確認してから追加してください。対象はトップレベルのスカラー項目です。ネスト、マスキング、値の一致は検証しません。実環境には[独立した承認](running-tests.md)が必要です。
 
 変数名は生成された `security.environment.json` で確認してください。同じフィールド検証テンプレートに2つ目の `filtered` 設定を追加すると、各変数の `_id` または `_ids` の前にルール固有の文字列が付きます。既存の実行用設定も更新してください。アサーション3件のフィールド検証の試作版を使った場合は、保護項目の独立した検証結果がないため、パッケージを再生成し、改めて承認を受けて再実行してからレポートを作成してください。
+
+## ロールによるアクセス制限を確認する
+
+[ローカルデモ](getting-started.md)を secure モードで起動し、別の端末で次のコマンドを実行します。
+
+```bash
+work=$(mktemp -d)
+python examples/demo/prepare.py --role-read --port 8765 --output "$work/package"
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
+```
+
+同じレポートを2つのアカウントで取得します。管理者には 200 と `canary` に想定した文字列が返り、一般メンバーにはその文字列を含まない 403 が返れば、3件のアサーションが成功します。`--mode vulnerable` で再起動すると一般メンバーのルールが失敗します。`--mode overrestricted` では管理者のルールが失敗し、一般メンバーの判定は不明になります。新しいディレクトリで手順を繰り返し、終了コードが 1 でもレポートを確認してください。
+
+`AUTHZ-FUNC-008` は[仕様](../../../examples/openapi/role-read.yaml)と[未承認のプロファイル](../../../examples/security-profile-role.example.yaml)を参考に手動で設定します。Bearer 認証の固定パスの GET で、パラメータとリクエストボディは使いません。同一テナントの有効な2アカウント、管理者と一般メンバーのロール、レポートの隔離を確認してから `isolation_verified` を設定します。非公開の実行環境に別々のトークンと、事前に用意した一意の合成文字列 `canary_report` を設定します。複数のレポートでは生成された変数名を使ってください。拒否は仕様で定めた 403 または 404 に限ります。この文字列の検査だけでは他のデータの漏えいや認証情報の有効性は確認できません。実環境には[独立した承認](running-tests.md)が必要です。

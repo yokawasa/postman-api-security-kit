@@ -36,7 +36,7 @@
 
 [サンプルAPI](../../../examples/demo/server.py)には、認可が正しく動く状態と、意図的にBOLAを含む状態を用意しています。架空のユーザーとデータだけを使い、外部APIは呼び出しません。**本番用のAPIではありません。**
 
-GET の生成対象は単一オブジェクトの取得（`AUTHZ-OBJ-001`、`AUTHZ-OBJ-004`、`AUTHZ-TENANT-001`）、一覧の範囲（`AUTHZ-TENANT-003`）、フィールド単位の表示制御（`AUTHZ-PROP-005`、`AUTHZ-PROP-006`）の6種類です。残り48件は定義のみです。生成時に通信は行いません。[テストの実行](running-tests.md)と[実行・レポートの詳細（英語）](../../execution-reporting.md)を参照してください。
+GET の生成対象は単一オブジェクトの取得（`AUTHZ-OBJ-001`、`AUTHZ-OBJ-004`、`AUTHZ-TENANT-001`）、一覧の範囲（`AUTHZ-TENANT-003`）、フィールド単位の表示制御（`AUTHZ-PROP-005`、`AUTHZ-PROP-006`）、ロール制限（`AUTHZ-FUNC-008`）の7種類です。残り48件は定義のみです。生成時に通信は行いません。[テストの実行](running-tests.md)と[実行・レポートの詳細（英語）](../../execution-reporting.md)を参照してください。
 
 Postman CLIを使わない場合もPythonの単体テストでサンプルAPIの正常・脆弱な動作を確認できます。ただし、生成されたPostmanのJavaScriptを実行するにはPostman CLIが必要です。
 

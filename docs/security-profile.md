@@ -45,6 +45,8 @@ A confirmed binding requires a behavioral oracle, an acceptable status list and 
 
 Every authorization rule must name an operation present in OpenAPI using exact `METHOD path` notation, even when no binding uses it. Agreement between a binding and its authorization rule is a consistency check, not independent evidence that the policy is correct. Review the policy against the application's authorization requirements.
 
+For `AUTHZ-FUNC-008`, declare `admin` and `member` actors with matching role names, one known tenant and an ownerless `restricted_report`. Require an explicit admin allow rule and a member deny rule on the same GET. The confirmed binding uses the member, reviewed 403 or 404 statuses and verified isolation. The role policy requires manual review and has no automatic structural candidates.
+
 ### Explicit structural overrides
 
 OpenAPI inference heuristics still control scaffold proposals. A human may bind an existing OpenAPI operation that the heuristics missed by adding `structural_override: true` and a non-blank `structural_override_reason` of at least 20 characters. For example:

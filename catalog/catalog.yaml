@@ -1,7 +1,7 @@
 # Index of published catalog entries; examples are intentionally excluded.
 schema_version: "0.1.0"
 catalog_version: "0.1.0"
-description: "Declarative attack scenarios; no executable Postman tests yet."
+description: "Published declarative scenarios for API security testing."
 tests:
   -
     id: "AUTHZ-OBJ-001"
@@ -103,6 +103,10 @@ tests:
     id: "AUTHZ-FUNC-007"
     family: "AUTHZ-FUNC"
     path: "catalog/tests/authorization/AUTHZ-FUNC-007.yaml"
+  -
+    id: "AUTHZ-FUNC-008"
+    family: "AUTHZ-FUNC"
+    path: "catalog/tests/authorization/AUTHZ-FUNC-008.yaml"
   -
     id: "AUTHZ-TENANT-001"
     family: "AUTHZ-TENANT"

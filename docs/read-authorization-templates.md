@@ -1,6 +1,6 @@
-# GET authorization templates for object and tenant access
+# GET authorization templates for read access
 
-The Postman generator supports six read-only checks. Choose the template that matches the identifier and the access rule.
+The Postman generator supports seven read-only checks. Choose the template that matches the identifier and the access rule.
 
 - `AUTHZ-OBJ-001`: GET an owner resource via a **path** identifier, e.g. `/orders/{orderId}`.
 - `AUTHZ-OBJ-004`: GET an owner resource via a **query** identifier, e.g. `/orders/by-id?orderId=123`.
@@ -8,8 +8,9 @@ The Postman generator supports six read-only checks. Choose the template that ma
 
 - `AUTHZ-TENANT-003` checks a [complete, unfiltered GET](user-guide/generating-tests.md) against the reviewed tenant and exact visible ID set.
 - `AUTHZ-PROP-005` and `AUTHZ-PROP-006` compare owner and reader fields on one record or every record in a complete list.
+- `AUTHZ-FUNC-008` checks that an administrator can read a tenant report and an ordinary member is denied without receiving its marker.
 
-The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 48 catalog tests are declarative only. This does **not** add PATCH/DELETE, write-side property checks, BFLA, comprehensive tenant-isolation coverage or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
+The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 48 catalog tests are declarative only. This does **not** add PATCH/DELETE, write-side property checks, privileged mutations, comprehensive tenant-isolation coverage or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
 
 ## Safe demonstration
 

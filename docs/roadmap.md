@@ -4,7 +4,7 @@
 
 Our goal is to turn API owners’ access decisions into repeatable tests that another developer can review, change and maintain. We are starting with teams that use OpenAPI, Postman and CI for multi-tenant APIs.
 
-**Available today.** A Security Profile records intended access. The generator supports [three object reads, tenant list scope and two field visibility templates](read-authorization-templates.md) among 54 catalog entries. A tenant check exercises the owner and a foreign user. An optional [shared read](user-guide/generating-tests.md) also checks a named member of the owner’s tenant. The [coverage report](user-guide/interpreting-results.md) links named Postman results to reviewed rules. Aggregate counts alone leave rule outcomes unknown.
+**Available today.** A Security Profile records intended access. The generator supports [three object reads, tenant list scope, two field visibility templates and one role check](read-authorization-templates.md) among 55 catalog entries. A tenant check exercises the owner and a foreign user. An optional [shared read](user-guide/generating-tests.md) also checks a named member of the owner’s tenant. The [coverage report](user-guide/interpreting-results.md) links named Postman results to reviewed rules. Aggregate counts alone leave rule outcomes unknown.
 
 ## Priorities and decision points
 
@@ -15,7 +15,7 @@ The numbers connect this plan to development history. The order is provisional. 
 | 11.5 · [Compare planning workflows](evaluation/comparison.md) | Measure accuracy, review time and handoff effort with and without the kit in each client. The [three-task pilot](evaluation/planning-results.md) found mixed handoff results and longer response times with guidance. Controlled comparisons remain open. |
 | 12 · [Authorization matrix](user-guide/authorization-matrix.md) | Offline profile comparison is available. Evaluate whether showing individual decisions, changes and missing checks improves handoffs. Start interviewing prospective pilot teams. |
 | 13 · Rule evidence | Connect a stable rule ID to planned checks, generated requests and observed results. Keep catalog IDs separate. Count a rule as fully observed only when all required outcomes are available. |
-| 14 · Read coverage | Sharing, tenant list scope and field visibility have synthetic checks. Next, test role restrictions. Verify correct and incorrect synthetic behavior for each addition. |
+| 14 · Read coverage | Sharing, tenant list scope, field visibility and role restrictions have synthetic checks. Measure setup effort in the next milestone. |
 | 15 · Adoption | Measure fixture preparation time and let reviewers map existing Postman checks to rules. Preserve independent execution approval. |
 | 16 · Regression review | Show changed decisions, operations without rules, lost checks and open questions in pull requests. |
 | 17 · External pilots | Record ongoing cost, independently observed outcomes and reasons to adopt or decline. |
@@ -126,14 +126,14 @@ Example interaction for `GET /orders/{orderId}`:
 | Capability | Current implementation | Direction |
 | --- | --- | --- |
 | OpenAPI structural analysis | Offline candidate inference is available | Present findings as developer-friendly questions |
-| Security knowledge | 54 declarative catalog cases | Expand executable attack patterns based on utility and evidence |
+| Security knowledge | 55 declarative catalog cases | Expand executable attack patterns based on utility and evidence |
 | Security Profile | Skeleton generation, schema/semantic checks and operator-asserted flags (no independent human provenance) | Skill-guided drafting, review and an enforceable human-approval boundary |
 | Authorization interpretation | Requires operator-supplied rules and fixtures | Ask for intended behavior; never invent authorization intent |
-| Postman generation | Six GET templates (`AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`, `AUTHZ-TENANT-003`, `AUTHZ-PROP-005`, `AUTHZ-PROP-006`) | Expand BOLA, BOPLA, BFLA and business-logic templates |
+| Postman generation | Seven GET templates (`AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`, `AUTHZ-TENANT-003`, `AUTHZ-PROP-005`, `AUTHZ-PROP-006`, `AUTHZ-FUNC-008`) | Expand BOLA, BOPLA, BFLA and business-logic templates |
 | Execution and reporting | Postman CLI, local CI demos and signed target-bound approval verification in the runner | Independently isolated executor, actionable feedback and per-scenario runtime evidence |
 | Onboarding | English/Japanese guides, synthetic demos and canonical Agent Skill for Claude Code and Codex | Complete live cross-agent evaluation and improve guided workflow |
 
-**The initial Agent Skill is implemented, but live cross-agent acceptance remains unverified.** Its guided proposal workflow stops at an unapproved draft; an independent synthetic demo is available. The catalog's 54 entries do not mean 54 runnable security tests.
+**The initial Agent Skill is implemented, but live cross-agent acceptance remains unverified.** Its guided proposal workflow stops at an unapproved draft; an independent synthetic demo is available. Seven of the 55 entries have runnable templates.
 
 ---
 

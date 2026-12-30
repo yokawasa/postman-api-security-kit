@@ -23,7 +23,7 @@ import yaml
 
 from generate_postman import generate, SUPPORTED_IDS
 from plan_applicability import parse_yaml
-from security_profile import FIELD_TEMPLATES, LIST_TEMPLATE, refine, validate_profile
+from security_profile import ROLE_TEMPLATE, FIELD_TEMPLATES, LIST_TEMPLATE, refine, validate_profile
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
@@ -119,7 +119,7 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
         generated = [r for r in manifest["outcomes"]
                      if r["test_id"] in supported and r["status"] == "generated"]
         request_count = 2
-        if (any("shared_reader" in b or b["decision"] == "filtered" for b in policy["bindings"])
+        if (any(b["test_id"] == ROLE_TEMPLATE or "shared_reader" in b or b["decision"] == "filtered" for b in policy["bindings"])
                 or manifest["generated_requests"] in (1, 3)):
             expected = generate(contract, policy, root)
             collection = json.loads((package / FILES[0]).read_text(encoding="utf-8"))
@@ -149,6 +149,7 @@ def review_summary(package: Path, operation: dict) -> dict:
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         if len(folders[0]["item"]) != manifest["generated_requests"]:
             raise ApprovalError("Request count differs from manifest")
+        role_read = any(t["test_id"] == ROLE_TEMPLATE for t in manifest.get("generation_traceability", []))
         field_ids = [t["test_id"] for t in manifest.get("generation_traceability", [])
                      if t["test_id"] in FIELD_TEMPLATES]
         requests = []
@@ -161,7 +162,7 @@ def review_summary(package: Path, operation: dict) -> dict:
                     "://" in req["url"].replace("{{base_url}}", "")):
                 raise ApprovalError("Out-of-scope request in reviewed Collection")
             requests.append({"method": req["method"], "url": req["url"]})
-            if field_ids or len(folders[0]["item"]) != 2:
+            if role_read or field_ids or len(folders[0]["item"]) != 2:
                 requests[-1]["purpose"] = item["name"]
             for event in item.get("event", []):
                 if event.get("listen") == "test":
@@ -170,6 +171,7 @@ def review_summary(package: Path, operation: dict) -> dict:
         if assertions < 3:
             raise ApprovalError("Expected read assertions missing")
         return {**({"field_template": field_ids[0]} if field_ids else {}),
+                **({"role_template": ROLE_TEMPLATE} if role_read else {}),
                 "target_origin": package_target(package),
                 "profile_operation": operation,
                 "requests": requests,
@@ -185,6 +187,8 @@ def fixture_scope(review):
     requests = review.get("requests")
     if isinstance(requests, list) and len(requests) == 1:
         return "operator-reviewed isolated tenant list fixtures"
+    if review.get("role_template") == ROLE_TEMPLATE:
+        return "operator-reviewed isolated role report fixtures"
     if review.get("field_template") in FIELD_TEMPLATES:
         return "operator-reviewed isolated field visibility fixtures"
     return "operator-reviewed isolated BOLA fixtures"

@@ -4,7 +4,7 @@
 
 The generator creates a **Postman Collection v2.1**, an **empty runtime environment template**, and a **coverage manifest** from an OpenAPI 3.x specification, a Security Profile, and the versioned Security Test Catalog.
 
-The six executable GET templates include **AUTHZ-OBJ-001** (cross-user, one path identifier), **AUTHZ-OBJ-004** (cross-user, one unambiguous query identifier), **AUTHZ-TENANT-001** (cross-tenant read via path identifier), **AUTHZ-TENANT-003** (filtered list), **AUTHZ-PROP-005** and **AUTHZ-PROP-006** (detail and list field visibility). Other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in the Security Profile is *not* automatically a supported Postman template.
+The seven executable GET templates include **AUTHZ-OBJ-001** (cross-user, one path identifier), **AUTHZ-OBJ-004** (cross-user, one unambiguous query identifier), **AUTHZ-TENANT-001** (cross-tenant read via path identifier), **AUTHZ-TENANT-003** (filtered list), **AUTHZ-PROP-005** and **AUTHZ-PROP-006** (detail and list field visibility), plus **AUTHZ-FUNC-008** (role-restricted report). Other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in the Security Profile is *not* automatically a supported Postman template.
 
 The package is produced **offline**: this command never calls the API or reads credentials. Query-ID generation uses only explicitly declared OpenAPI query parameters, rejects ambiguous query identifiers, and never assumes owner-only permissions from the parameter name. Generation and actual execution are separate operations.
 
@@ -62,11 +62,11 @@ The generated environment is intentionally empty and this command will fail unti
 
 ## Coverage manifest
 
-`coverage-manifest.json` records the total catalog count, scenario count, generated **request count** (one for tenant list scope, two for field visibility or a default object read or three with a shared reader), and an outcome for each test and binding, including reasons for not generating it. The `generation_traceability` section links each confirmed binding to its generated Collection requests and assertion names without claiming execution. It does **not** report executed or passed tests and must not be used to claim guideline compliance.
+`coverage-manifest.json` records the total catalog count, scenario count, generated **request count** (one for tenant list scope, two for role checks, field visibility or a default object read or three with a shared reader), and an outcome for each test and binding, including reasons for not generating it. The `generation_traceability` section links each confirmed binding to its generated Collection requests and assertion names without claiming execution. It does **not** report executed or passed tests and must not be used to claim guideline compliance.
 
 ## Security boundaries
 
-All six templates require a reviewed binding and verified fixtures. The output contains no real tokens, no request body mutations, no outbound calls by the generator, and no URL from the profile copied into the generated environment. Runtime pre-request scripts fail when required variables are missing.
+All seven templates require a reviewed binding and verified fixtures. The output contains no real tokens, no request body mutations, no outbound calls by the generator, and no URL from the profile copied into the generated environment. Runtime pre-request scripts fail when required variables are missing.
 
 Security Profile `verified` flags and `authorization_confirmed` are operator assertions. The generator checks their presence but cannot validate the operator's authorization or the truth of fixture ownership. Never run the package against public or production targets without separate authorization and suitable safeguards.
 

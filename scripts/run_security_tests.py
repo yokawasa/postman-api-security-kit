@@ -90,15 +90,15 @@ def inspect_package(package: Path) -> tuple[dict, dict]:
     missing = sorted(k for k in required if not isinstance(values.get(k), str) or not values[k].strip())
     if missing:
         raise ExecutionError("Required runtime environment values missing: " + ", ".join(missing))
-    from security_profile import FIELD_TEMPLATES
+    from security_profile import ROLE_TEMPLATE, FIELD_TEMPLATES
     for folder in collection["item"]:
-        fields = folder.get("name", "").split(" — ")[0] in FIELD_TEMPLATES
-        if fields or len(folder["item"]) == 3:
+        paired = folder.get("name", "").split(" — ")[0] in FIELD_TEMPLATES | {ROLE_TEMPLATE}
+        if paired or len(folder["item"]) == 3:
             keys = required_runtime_keys({"item": [folder]})
             tokens = [values[k].strip() for k in keys if k.startswith("actor_") and k.endswith("_token")]
-            if fields:
+            if paired:
                 if len(tokens) != 2 or len(set(tokens)) != 2:
-                    raise ExecutionError("Field visibility requires two distinct actor tokens")
+                    raise ExecutionError("Paired read requires two distinct actor tokens")
             elif len(tokens) != 3 or len(set(tokens)) != 3:
                 raise ExecutionError("Shared reads require three distinct actor tokens")
     for key in required:
@@ -147,6 +147,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         # Regenerate the trusted fixture Collection and compare the entire
         # executable payload, including pre-request/test JavaScript. A merely
         # loopback URL check would allow malicious pm.sendRequest() scripts.
+        from security_profile import ROLE_TEMPLATE
         from generate_postman import generate
         from plan_applicability import parse_yaml
         root = Path(__file__).resolve().parents[1]
@@ -158,10 +159,11 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         templates.append(("examples/security-profile-list.example.yaml", "examples/openapi/tenant-list.yaml"))
         for kind in ("detail", "list"):
             templates.append((f"examples/security-profile-field-{kind}.example.yaml", "examples/openapi/field-visibility.yaml"))
+        templates.append(("examples/security-profile-role.example.yaml", "examples/openapi/role-read.yaml"))
         trusted = []
         for profile_name, spec_name in templates:
             sample = parse_yaml(root / profile_name)
-            if sample["bindings"][0]["decision"] == "filtered":
+            if sample["bindings"][0]["decision"] == "filtered" or sample["bindings"][0]["test_id"] == ROLE_TEMPLATE:
                 sample["bindings"][0]["isolation_verified"] = True
             sample["target"].update(authorization_confirmed=True, isolated_environment=True)
             for group in ("actors", "resources"):
@@ -176,6 +178,8 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         # Only validate tokens actually used by this trusted Collection;
         # an unrelated environment entry must not select a different check.
         synthetic_tokens = {
+            "actor_admin_token": ("demo-admin-token",),
+            "actor_member_token": ("demo-member-token",),
             "actor_reader_token": ("demo-peer-token",),
             "actor_tenant_user_token": ("demo-owner-token",),
             "actor_owner_token": ("demo-owner-token", "fake-owner"),
@@ -192,7 +196,7 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
         requests = folder["item"]
         if len(requests) not in (1, 2, 3) or any(
             item["request"]["method"] != "GET" or
-            (item["request"]["url"] not in ("{{base_url}}/tenant-orders", "{{base_url}}/order-views",
+            (item["request"]["url"] not in ("{{base_url}}/admin/report", "{{base_url}}/tenant-orders", "{{base_url}}/order-views",
                                                "{{base_url}}/order-views/{{fixture_orders_id}}") and
              not item["request"]["url"].startswith(("{{base_url}}/orders/", "{{base_url}}/tenant-orders/"))) or
             "://" in item["request"]["url"].replace("{{base_url}}", "")
