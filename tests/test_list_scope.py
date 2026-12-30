@@ -56,6 +56,32 @@ class ListScopeTests(unittest.TestCase):
             self.assertEqual(0, m["generated_requests"])
             self.assertIn("unsupported", [r["status"] for r in m["outcomes"]])
 
+    def test_accept_equivalent_contracts(self):
+        def referenced_path(spec):
+            spec["components"]["pathItems"] = {"List": spec["paths"]["/tenant-orders"]}
+            spec["paths"]["/tenant-orders"] = {"$ref": "#/components/pathItems/List"}
+
+        def integer_status(spec):
+            responses = spec["paths"]["/tenant-orders"]["get"]["responses"]
+            responses[200] = responses.pop("200")
+
+        def overridden_parameter(spec):
+            spec["paths"]["/tenant-orders"]["parameters"] = [
+                {"name": "tenantId", "in": "query", "required": True, "schema": {"type": "string"}}]
+
+        for change in (referenced_path, integer_status, overridden_parameter):
+            with self.subTest(change=change.__name__):
+                spec = deepcopy(self.spec)
+                change(spec)
+                manifest = generate(spec, self.profile, ROOT)["coverage-manifest.json"]
+                self.assertEqual(1, manifest["generated_requests"])
+
+    def test_external_response_reference_is_unsupported(self):
+        content = self.spec["paths"]["/tenant-orders"]["get"]["responses"]["200"]["content"]
+        content["application/json"]["schema"] = {"$ref": "./schemas.yaml#/Orders"}
+        manifest = generate(self.spec, self.profile, ROOT)["coverage-manifest.json"]
+        self.assertIn("unsupported", [r["status"] for r in manifest["outcomes"]])
+
     def test_legacy_denial_is_manual(self):
         self.binding.update(decision="deny", allowed_statuses=[403])
         self.profile["authorization"][0]["decision"] = "deny"
