@@ -89,9 +89,12 @@ def list_item(binding, definition, profile, spec):
             or "requestBody" in get
             or any(p.get("required") or p["in"] != "query" or p["name"] != "tenantId" for p in params.values())):
         raise GenerationError("List scope requires bearer auth and only an optional tenantId parameter")
+    responses = get.get("responses")
+    if not isinstance(responses, dict):
+        raise GenerationError("List scope requires a responses mapping")
     try:
         # Unquoted YAML status keys load as integers.
-        response = resolve(get["responses"].get("200", get["responses"].get(200)), spec)
+        response = resolve(responses.get("200", responses.get(200)), spec)
         schema = resolve(response["content"]["application/json"]["schema"], spec)
         row = resolve(schema["items"], spec)
         if (schema["type"] != "array" or row["type"] != "object"

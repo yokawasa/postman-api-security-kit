@@ -95,7 +95,7 @@ class ListScopeTests(unittest.TestCase):
         self.assertEqual(0, report["generated_requests"])
         self.assertEqual("manual", report["rule_evidence"]["rules"][0]["checks"][0]["leg"])
 
-    def test_multiple_lists_use_separate_expectations(self):
+    def add_invoice_list(self):
         route = deepcopy(self.spec["paths"]["/tenant-orders"])
         route["get"]["operationId"] = "listInvoices"
         self.spec["paths"]["/invoices"] = route
@@ -103,6 +103,20 @@ class ListScopeTests(unittest.TestCase):
         other["operation"]["path"] = "/invoices"
         self.profile["bindings"].append(other)
         self.profile["authorization"].append(dict(self.profile["authorization"][0], operation="GET /invoices"))
+
+    def test_invalid_responses_only_block_the_affected_list(self):
+        self.add_invoice_list()
+        for responses in (None, [], "invalid", {}, {"200": {"$ref": "./responses.yaml#/Orders"}}):
+            with self.subTest(responses=responses):
+                self.spec["paths"]["/tenant-orders"]["get"]["responses"] = responses
+                pkg = generate(self.spec, self.profile, ROOT)
+                report = build(pkg["coverage-manifest.json"], pkg["security.collection.json"])
+                self.assertEqual(1, report["generated_requests"])
+                self.assertEqual({"GET /tenant-orders": "unsupported", "GET /invoices": "generated"},
+                                 {b["operation"]: b["status"] for b in report["bindings"]})
+
+    def test_multiple_lists_use_separate_expectations(self):
+        self.add_invoice_list()
         pkg = generate(self.spec, self.profile, ROOT)
         keys = {v["key"] for v in pkg["security.environment.json"]["values"]}
         self.assertEqual(2, sum(k.endswith("_ids") for k in keys))
