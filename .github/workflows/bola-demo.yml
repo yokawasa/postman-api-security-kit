@@ -26,6 +26,8 @@ on:
       - "tests/test_phase10_tenant_bola.py"
       - "tests/test_postman_runtime.py"
       - "examples/security-profile-list.example.yaml"
+      - "examples/security-profile-field-detail.example.yaml"
+      - "examples/security-profile-field-list.example.yaml"
       - ".github/workflows/bola-demo.yml"
   push:
     branches: [main]
