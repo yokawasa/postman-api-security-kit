@@ -1,12 +1,14 @@
 # GET authorization templates for object and tenant access
 
-The Postman generator supports three read-only checks. Choose the template that matches the identifier and the access rule.
+The Postman generator supports four read-only checks. Choose the template that matches the identifier and the access rule.
 
 - `AUTHZ-OBJ-001`: GET an owner resource via a **path** identifier, e.g. `/orders/{orderId}`.
 - `AUTHZ-OBJ-004`: GET an owner resource via a **query** identifier, e.g. `/orders/by-id?orderId=123`.
 - `AUTHZ-TENANT-001`: GET an object from a **different tenant**, using an explicit, reviewed cross-tenant policy and owner/foreign-tenant identities.
 
-The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 51 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, comprehensive tenant-isolation coverage or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
+- `AUTHZ-TENANT-003` checks a [complete, unfiltered GET](user-guide/generating-tests.md) against the reviewed tenant and exact visible ID set.
+
+The generator also records `generation_traceability` with each test ID, confirmed profile binding, Collection request and assertion name. This reports **generated** checks, not which checks ran or passed. The other 50 catalog tests are declarative only. This does **not** add PATCH/DELETE, BOPLA/BFLA, comprehensive tenant-isolation coverage or stateful business-flow testing. None of the generated code contains live credentials, and generation does not make HTTP requests.
 
 ## Safe demonstration
 
@@ -39,7 +41,7 @@ python scripts/run_security_tests.py --demo-local \
   --package /tmp/bola-query-package --output /tmp/bola-query-vulnerable
 ```
 
-The intentionally vulnerable demo returns 200 with owner data to the peer, so the security test must fail. The CI workflow checks both modes for all three GET authorization variants.
+The intentionally vulnerable demo returns 200 with owner data to the peer, so the security test must fail. The CI workflow checks both modes for the three single-object variants. The optional Postman smoke suite also exercises list scope.
 
 ## Cross-tenant GET scenario
 

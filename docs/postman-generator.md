@@ -4,7 +4,7 @@
 
 The generator creates a **Postman Collection v2.1**, an **empty runtime environment template**, and a **coverage manifest** from an OpenAPI 3.x specification, a Security Profile, and the versioned Security Test Catalog.
 
-Three executable GET templates are supported: **AUTHZ-OBJ-001** (cross-user, one path identifier), **AUTHZ-OBJ-004** (cross-user, one unambiguous query identifier), and **AUTHZ-TENANT-001** (cross-tenant read via path identifier). Other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in the Security Profile is *not* automatically a supported Postman template.
+The four executable GET templates include **AUTHZ-OBJ-001** (cross-user, one path identifier), **AUTHZ-OBJ-004** (cross-user, one unambiguous query identifier), **AUTHZ-TENANT-001** (cross-tenant read via path identifier) and **AUTHZ-TENANT-003** (filtered list). Other catalog entries are explicitly listed as unbound, blocked, not applicable, or unsupported. An entry that is `ready` in the Security Profile is *not* automatically a supported Postman template.
 
 The package is produced **offline**: this command never calls the API or reads credentials. Query-ID generation uses only explicitly declared OpenAPI query parameters, rejects ambiguous query identifiers, and never assumes owner-only permissions from the parameter name. Generation and actual execution are separate operations.
 
@@ -28,7 +28,7 @@ Artifacts are serialized in a staging directory, then the destination is created
 
 ## Test behavior
 
-One BOLA scenario is a folder of **two ordered GET requests**:
+For a [tenant list](user-guide/generating-tests.md), a single GET checks the complete set of visible records. For an object read, the default scenario contains two ordered GET requests. A reviewed shared reader adds a third request.
 
 1. The legitimate owner reads the resource. The baseline must return 2xx and the response body must contain a **caller-provided owner canary**.
 2. A different user reads that same resource. Its response must have the operator-reviewed denial status (restricted to 403/404 for this template) and must not contain the owner canary.
@@ -62,11 +62,11 @@ The generated environment is intentionally empty and this command will fail unti
 
 ## Coverage manifest
 
-`coverage-manifest.json` records the total catalog count, scenario count, generated **request count** (two per supported BOLA scenario), and an outcome for each test and binding, including reasons for not generating it. The `generation_traceability` section links each confirmed binding to its generated Collection requests and assertion names without claiming execution. It does **not** report executed or passed tests and must not be used to claim guideline compliance.
+`coverage-manifest.json` records the total catalog count, scenario count, generated **request count** (one for a list, two for a default object read or three with a shared reader), and an outcome for each test and binding, including reasons for not generating it. The `generation_traceability` section links each confirmed binding to its generated Collection requests and assertion names without claiming execution. It does **not** report executed or passed tests and must not be used to claim guideline compliance.
 
 ## Security boundaries
 
-Only three non-mutating GET denial tests with a reviewed profile, explicit ownership, configured fixture aliases and allowed denial status codes are rendered. The output contains no real tokens, no request body mutations, no outbound calls by the generator, and no URL from the profile copied into the generated environment. Runtime pre-request scripts fail when required variables are missing.
+All four templates require a reviewed binding and verified fixtures. The output contains no real tokens, no request body mutations, no outbound calls by the generator, and no URL from the profile copied into the generated environment. Runtime pre-request scripts fail when required variables are missing.
 
 Security Profile `verified` flags and `authorization_confirmed` are operator assertions. The generator checks their presence but cannot validate the operator's authorization or the truth of fixture ownership. Never run the package against public or production targets without separate authorization and suitable safeguards.
 

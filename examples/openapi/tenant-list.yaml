@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info: {title: Synthetic tenant order list, version: 1.0.0}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+security:
+  - bearerAuth: []
+paths:
+  /tenant-orders:
+    get:
+      operationId: listTenantOrders
+      parameters:
+        - name: tenantId
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        "200":
+          description: Complete visible orders for the caller
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, tenantId]
+                  properties:
+                    id: {type: string}
+                    tenantId: {type: string}

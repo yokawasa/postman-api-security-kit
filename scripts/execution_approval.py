@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from generate_postman import generate
+from generate_postman import generate, SUPPORTED_IDS
 from plan_applicability import parse_yaml
 from security_profile import refine, validate_profile
 
@@ -109,18 +109,19 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
         if problems:
             raise ApprovalError("Invalid reviewed profile: " + "; ".join(problems))
         report = refine(contract, policy, root)
-        supported = {"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"}
+        supported = SUPPORTED_IDS
         ready = [(row["test_id"], a) for row in report["results"] if row["test_id"] in supported
                  for a in row["profile_assessments"] if a["status"] == "ready"]
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         generated = [r for r in manifest["outcomes"]
                      if r["test_id"] in supported and r["status"] == "generated"]
         request_count = 2
-        if any("shared_reader" in b for b in policy["bindings"]) or manifest["generated_requests"] == 3:
+        if (any("shared_reader" in b or b["decision"] == "filtered" for b in policy["bindings"])
+                or manifest["generated_requests"] in (1, 3)):
             expected = generate(contract, policy, root)
             collection = json.loads((package / FILES[0]).read_text(encoding="utf-8"))
             if manifest != expected[FILES[2]] or collection != expected[FILES[0]]:
-                raise ApprovalError("Shared read package differs from the reviewed profile")
+                raise ApprovalError("Generated read package differs from the reviewed profile")
             request_count = expected[FILES[2]]["generated_requests"]
         if (len(ready) != 1 or len(generated) != 1 or
                 ready[0][0] != generated[0]["test_id"] or
@@ -140,8 +141,8 @@ def review_summary(package: Path, operation: dict) -> dict:
     try:
         collection = json.loads((package / FILES[0]).read_text(encoding="utf-8"))
         folders = collection["item"]
-        if len(folders) != 1 or len(folders[0]["item"]) not in (2, 3):
-            raise ApprovalError("Only one reviewed BOLA scenario is supported")
+        if len(folders) != 1 or len(folders[0]["item"]) not in (1, 2, 3):
+            raise ApprovalError("Only one reviewed read scenario is supported")
         manifest = json.loads((package / FILES[2]).read_text(encoding="utf-8"))
         if len(folders[0]["item"]) != manifest["generated_requests"]:
             raise ApprovalError("Request count differs from manifest")
@@ -155,14 +156,14 @@ def review_summary(package: Path, operation: dict) -> dict:
                     "://" in req["url"].replace("{{base_url}}", "")):
                 raise ApprovalError("Out-of-scope request in reviewed Collection")
             requests.append({"method": req["method"], "url": req["url"]})
-            if len(folders[0]["item"]) == 3:
+            if len(folders[0]["item"]) != 2:
                 requests[-1]["purpose"] = item["name"]
             for event in item.get("event", []):
                 if event.get("listen") == "test":
                     assertions += sum(line.count("pm.test(")
                                       for line in event["script"]["exec"])
         if assertions < 3:
-            raise ApprovalError("Expected BOLA assertions missing")
+            raise ApprovalError("Expected read assertions missing")
         return {"target_origin": package_target(package),
                 "profile_operation": operation,
                 "requests": requests,
@@ -172,6 +173,13 @@ def review_summary(package: Path, operation: dict) -> dict:
         if isinstance(exc, ApprovalError):
             raise
         raise ApprovalError("Could not summarize Collection") from exc
+
+
+def fixture_scope(review):
+    requests = review.get("requests")
+    if isinstance(requests, list) and len(requests) == 1:
+        return "operator-reviewed isolated tenant list fixtures"
+    return "operator-reviewed isolated BOLA fixtures"
 
 
 def build_request(package: Path, profile: Path, spec: Path, *, expires_minutes: int = 10) -> dict:
@@ -189,7 +197,7 @@ def build_request(package: Path, profile: Path, spec: Path, *, expires_minutes: 
         "review_summary": reviewed,
         "target_origin": package_target(package),
         "allowed_methods": ["GET"],
-        "authorized_fixture_scope": "operator-reviewed isolated BOLA fixtures",
+        "authorized_fixture_scope": fixture_scope(reviewed),
         "issued_at": now.isoformat(),
         "expires_at": (now + timedelta(minutes=expires_minutes)).isoformat(),
         "nonce": secrets.token_hex(16),
@@ -235,8 +243,8 @@ def validate_request(request: dict) -> None:
     if canonical_origin(request["target_origin"]) != request["target_origin"]:
         raise ApprovalError("Non-canonical target origin")
     if request["allowed_methods"] != ["GET"]:
-        raise ApprovalError("Only the reviewed GET BOLA scenario is supported")
-    if request["authorized_fixture_scope"] != "operator-reviewed isolated BOLA fixtures":
+        raise ApprovalError("Only the reviewed GET scenario is supported")
+    if request["authorized_fixture_scope"] != fixture_scope(request["review_summary"]):
         raise ApprovalError("Unreviewed fixture scope")
     if not isinstance(request["nonce"], str) or len(request["nonce"]) != 32 or not all(
         c in "0123456789abcdef" for c in request["nonce"]

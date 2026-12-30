@@ -89,6 +89,30 @@ class PostmanRuntimeTests(unittest.TestCase):
                     server.server_close()
                     worker.join(timeout=5)
 
+    def test_unfiltered_list_scope(self):
+        sys.path.insert(0, str(ROOT / "examples/demo"))
+        from server import create_server
+        from prepare import prepare
+
+        for mode, failed in (("secure", 0), ("vulnerable", 2), ("overrestricted", 1)):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                server = create_server(mode, port=0)
+                worker = threading.Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    package = Path(tmp) / "package"
+                    manifest = prepare(server.server_port, package, list_scope=True)
+                    code, run = execute(package, Path(tmp) / "results", demo_local=True)
+                    self.assertEqual(int(bool(failed)), code)
+                    self.assertEqual(failed, run["executed_assertions"]["failed"])
+                    collection = json.loads((package / "security.collection.json").read_text(encoding="utf-8"))
+                    evidence = build(manifest, collection, run)["rule_evidence"]
+                    self.assertEqual("failed" if failed else "passed", evidence["rules"][0]["result"])
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    worker.join(timeout=5)
+
     def test_baseline_denial_and_runtime_guard(self):
         profile = parse_yaml(ROOT / "examples/security-profile.example.yaml")
         profile["target"].update(authorization_confirmed=True, isolated_environment=True)

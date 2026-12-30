@@ -18,6 +18,7 @@ from plan_applicability import PlanningError, infer, operations, parse_yaml, can
 
 
 # Both legs of these templates are fixed: owner success, then actor denial.
+LIST_TEMPLATE = "AUTHZ-TENANT-003"
 READ_DENIAL_TEMPLATES = frozenset({"AUTHZ-OBJ-001", "AUTHZ-OBJ-004", "AUTHZ-TENANT-001"})
 
 
@@ -199,12 +200,21 @@ def _validate_profile(profile, spec, root, definitions=None):
                 errors.append(f"bindings.{ident}: shared_reader requires a distinct peer in the owner's known tenant ({operation})")
             elif any(rules.get((name, resource, operation)) != "allow" for name in (owner, peer)):
                 errors.append(f"bindings.{ident}: shared_reader requires explicit owner and peer allow rules ({operation})")
+        listing = ident == LIST_TEMPLATE and binding["decision"] == "filtered"
+        if listing and (op_key[0] != "GET" or len(binding["resources"]) != 1):
+            errors.append(f"bindings.{ident}: filtered lists require one GET resource")
         if binding["review_state"] == "confirmed":
+            if listing:
+                scope = resources.get(binding["resources"][0], {})
+                tenant = actors.get(binding["actor"], {}).get("tenant")
+                if (not tenant or tenant.strip() != tenant or tenant != scope.get("tenant")
+                        or scope.get("owner_actor") is not None or binding.get("allowed_statuses") != [200]):
+                    errors.append(f"bindings.{ident}: expected tenant-scoped list without owner and status 200")
             if binding["decision"] == "deny" and any(
                 status < 400 or status >= 500 for status in binding.get("allowed_statuses", [])
             ):
                 errors.append(f"bindings.{ident}: denial must use documented 4xx responses")
-            if definition["family"] in ("AUTHZ-OBJ", "AUTHZ-TENANT"):
+            if not listing and definition["family"] in ("AUTHZ-OBJ", "AUTHZ-TENANT"):
                 for resource_name in binding["resources"]:
                     if resource_name not in resources:
                         continue
@@ -223,13 +233,13 @@ def _validate_profile(profile, spec, root, definitions=None):
                             actors[owner]["tenant"] != resource["tenant"]
                         ):
                             errors.append(f"bindings.{ident}: declared resource tenant conflicts with owner tenant")
-        if binding["decision"] != definition["expected"]["decision"]:
+        if not listing and binding["decision"] != definition["expected"]["decision"]:
             errors.append(f"bindings.{ident}: decision conflicts with catalog scenario")
         if definition["requires"]["business_flow"] and binding["review_state"] == "confirmed":
             flow_name = binding.get("workflow")
             if flow_name not in profile["workflows"]:
                 errors.append(f"bindings.{ident}: confirmed workflow is missing")
-        if binding["review_state"] == "confirmed" and binding["decision"] in ("allow", "deny"):
+        if binding["review_state"] == "confirmed" and binding["decision"] in ("allow", "deny", "filtered"):
             expected = f"{op_key[0]} {op_key[1]}"
             for resource in binding["resources"]:
                 if ident in READ_DENIAL_TEMPLATES and resource in resources:
@@ -281,6 +291,8 @@ def refine(spec: dict, profile: dict, root: Path) -> dict:
                     profile["workflows"][b["workflow"]]["review_state"] != "confirmed"
                 ):
                     missing.append("confirmed_workflow")
+                if b["decision"] == "filtered" and not b.get("isolation_verified"):
+                    missing.append("list_fixture_isolation")
                 if definition["safety"]["mutates_state"] and not b.get("isolation_verified", False):
                     missing.append("mutation_isolation_review")
                 if not missing:

@@ -286,6 +286,7 @@
             "enum": [
               "deny",
               "allow",
+              "filtered",
               "invariant"
             ]
           },

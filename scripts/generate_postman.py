@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate an offline Postman Collection from explicitly reviewed BOLA bindings.
+"""Generate an offline Postman Collection from explicitly reviewed read bindings.
 
-Supports reviewed GET cross-user BOLA and cross-tenant reads.
+Supports reviewed GET cross-user BOLA and tenant object and list reads.
 No HTTP requests are sent; unsupported and blocked tests are reported separately.
 """
 from __future__ import annotations
@@ -16,10 +16,10 @@ import shutil
 import sys
 import tempfile
 
-from plan_applicability import PlanningError, parse_yaml, operations
-from security_profile import ProfileError, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
+from plan_applicability import PlanningError, parse_yaml, operations, resolve
+from security_profile import ProfileError, LIST_TEMPLATE, READ_DENIAL_TEMPLATES, catalog, refine, valid_base_url
 
-SUPPORTED_IDS = READ_DENIAL_TEMPLATES
+SUPPORTED_IDS = READ_DENIAL_TEMPLATES | {LIST_TEMPLATE}
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 SAFE_FIXTURE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -33,7 +33,7 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     """Return (attacker token, owner token, object ID, canary variable names)."""
     ident = definition["id"]
     method, path = binding["operation"]["method"], binding["operation"]["path"]
-    if ident not in SUPPORTED_IDS:
+    if ident not in READ_DENIAL_TEMPLATES:
         raise GenerationError(f"{ident}: template not implemented")
     if method != "GET" or definition["target"]["operation"] != "read_one":
         raise GenerationError(f"{ident}: only GET read_one operations are supported")
@@ -69,7 +69,80 @@ def require_supported_binding(binding: dict, definition: dict, profile: dict) ->
     return token_var, owner_var, object_var, canary_var
 
 
+def list_item(binding, definition, profile, spec):
+    """Check a complete, unpaginated list without a client-side tenant filter."""
+    path = binding["operation"]["path"]
+    if (binding["decision"] != "filtered" or not re.fullmatch(r"(/[A-Za-z0-9_~-]+)+", path)
+            or spec is None):
+        raise GenerationError("List scope requires a reviewed filtered GET on a static path")
+    operation = next(o for o in operations(spec) if o["method"] == "GET" and o["path"] == path)
+    route = spec["paths"][path]
+    get = route["get"]
+    params = [resolve(p, spec) for p in route.get("parameters", []) + get.get("parameters", [])]
+    if (not operation["security_declared"] or not operation["bearer_declared"] or "requestBody" in get
+            or any(p.get("required") or p["in"] != "query" or p["name"] != "tenantId" for p in params)):
+        raise GenerationError("List scope requires bearer auth and only an optional tenantId parameter")
+    try:
+        response = resolve(get["responses"]["200"], spec)
+        schema = resolve(response["content"]["application/json"]["schema"], spec)
+        row = resolve(schema["items"], spec)
+        if (schema["type"] != "array" or row["type"] != "object"
+                or any(resolve(row["properties"][k], spec)["type"] != "string" for k in ("id", "tenantId"))):
+            raise GenerationError("List scope requires an array of objects with string id and tenantId")
+    except (KeyError, TypeError) as exc:
+        raise GenerationError("Unsupported list response schema") from exc
+
+    actor = profile["actors"][binding["actor"]]["fixture"]
+    resource = profile["resources"][binding["resources"][0]]["fixture"]
+    if not all(SAFE_FIXTURE.fullmatch(a) for a in (actor, resource)):
+        raise GenerationError("Unsafe list fixture alias")
+    token = f"actor_{actor}_token"
+    tenant = f"list_{resource}_tenant"
+    ids = f"list_{resource}_ids"
+    keys = ["base_url", token, tenant, ids]
+    pre = [
+        "const required = " + json.dumps(keys) + ";",
+        "for (const key of required) {",
+        "  const v = pm.environment.get(key);",
+        "  if (typeof v !== 'string' || !v.trim()) throw new Error('Missing list input');",
+        "}",
+    ]
+    tests = [
+        "const tenant = pm.environment.get(" + json.dumps(tenant) + ");",
+        "const expected = JSON.parse(pm.environment.get(" + json.dumps(ids) + "));",
+        'pm.test("Complete list returned as a JSON array", function () {',
+        "  pm.expect(pm.response.code).to.equal(200);",
+        "  pm.expect(Array.isArray(pm.response.json())).to.equal(true);",
+        "});",
+        'pm.test("Every record belongs to the expected tenant", function () {',
+        "  const rows = pm.response.json();",
+        "  pm.expect(rows.every(r => r && r.tenantId === tenant)).to.equal(true);",
+        "});",
+        'pm.test("Exactly the expected record IDs are visible", function () {',
+        "  const actual = pm.response.json().map(r => r.id);",
+        "  pm.expect(Array.isArray(expected) && expected.length > 0 &&",
+        "    expected.every(id => typeof id === 'string' && !!id.trim()) &&",
+        "    new Set(expected).size === expected.length).to.equal(true);",
+        "  const visible = new Set(actual);",
+        "  pm.expect(actual.length === expected.length && expected.every(id => visible.has(id))).to.equal(true);",
+        "});",
+    ]
+    request = {
+        "name": "Tenant list without a filter",
+        "request": {"method": "GET", "url": "{{base_url}}" + path,
+                    "auth": {"type": "bearer", "bearer": [
+                        {"key": "token", "value": "{{" + token + "}}", "type": "string"}]}},
+        "event": [{"listen": stage, "script": {"type": "text/javascript", "exec": lines}}
+                  for stage, lines in (("prerequest", pre), ("test", tests))],
+    }
+    return ({"name": definition["id"] + " — " + definition["title"], "item": [request]},
+            [{"key": k, "value": "", "type": "default" if k == "base_url" else "secret",
+              "enabled": True} for k in keys])
+
+
 def make_item(binding: dict, definition: dict, profile: dict, spec: dict | None = None) -> tuple[dict, list[dict]]:
+    if definition["id"] == LIST_TEMPLATE:
+        return list_item(binding, definition, profile, spec)
     token_var, owner_token_var, object_var, canary_var = require_supported_binding(binding, definition, profile)
     path = binding["operation"]["path"]
     if definition["id"] == "AUTHZ-OBJ-004":
@@ -208,8 +281,10 @@ def rule_plans(profile):
             continue
         operation = "{method} {path}".format(**binding["operation"])
         for resource in binding["resources"]:
-            actors = [(binding["actor"], "denial" if binding["test_id"] in SUPPORTED_IDS else "manual")]
-            if binding["test_id"] in SUPPORTED_IDS and len(binding["resources"]) == 1:
+            actors = [(binding["actor"], "denial" if binding["test_id"] in READ_DENIAL_TEMPLATES else "manual")]
+            if binding["decision"] == "filtered":
+                actors = [(binding["actor"], "list_scope")]
+            if binding["test_id"] in READ_DENIAL_TEMPLATES and len(binding["resources"]) == 1:
                 actors.append((profile["resources"][resource]["owner_actor"], "baseline"))
             if "shared_reader" in binding:
                 actors.append((binding["shared_reader"], "shared_read"))
@@ -292,10 +367,13 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
                 actors = (profile["resources"][resource]["owner_actor"], binding["actor"], binding["shared_reader"])
                 for request, actor in zip(traceability[-1]["requests"], actors):
                     request["rule_id"] = rule_id("{method} {path}".format(**op), resource, actor)
+            if binding["decision"] == "filtered":
+                traceability[-1]["requests"][0]["rule_id"] = rule_id(
+                    "{method} {path}".format(**op), binding["resources"][0], binding["actor"])
             for entry in required_variables:
                 variables.setdefault(entry["key"], entry)
             outcomes.append({**label, "status": "generated",
-                             "reason": "Reviewed GET denial template rendered; runtime values remain unset"})
+                             "reason": "Reviewed GET template rendered; runtime values remain unset"})
     # JUnit suite names come from folder names, so one template on two operations needs a suffix.
     names = Counter(item["name"] for item in emitted)
     for item, trace, binding_index in zip(emitted, traceability, emitted_bindings):
@@ -324,7 +402,7 @@ def generate(spec: dict, profile: dict, root: Path) -> dict[str, dict]:
         "outcomes": outcomes,
         "notice": ("Generated does not mean executed, passed or safe for production. "
                    "All environment values are deliberately blank. "
-                   "Postman assertions verify owner baseline, denial status and absence of an explicit canary."),
+                   "Review generated assertions against the intended access policy."),
     }
     return {"security.collection.json": collection,
             "security.environment.json": environment,

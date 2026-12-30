@@ -10,7 +10,7 @@ import sys
 
 from generate_postman import SUPPORTED_IDS, generate, rule_id
 from plan_applicability import operations, parse_yaml
-from security_profile import validate_profile, ProfileError
+from security_profile import LIST_TEMPLATE, validate_profile, ProfileError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,13 +34,17 @@ def snapshot(spec, profile):
         resource = binding["resources"][0]
         owner = profile["resources"][resource]["owner_actor"]
         legs = [(owner, "allow", "owner baseline"), (binding["actor"], "deny", "denial")]
+        if binding["test_id"] == LIST_TEMPLATE:
+            if binding["decision"] != "filtered":
+                continue
+            legs = [(binding["actor"], "filtered", "list scope")]
         if "shared_reader" in binding:
             legs.append((binding["shared_reader"], "allow", "shared read"))
         for actor, decision, leg in legs:
             if actor is None:
                 continue
             key = (operation, resource, actor)
-            if decision == "deny" and "oracle" in binding:
+            if decision != "allow" and "oracle" in binding:
                 oracles.setdefault(key, {})[binding["test_id"]] = binding["oracle"]
             checks.setdefault(key, []).append({
                 "test_id": outcome["test_id"],
@@ -63,7 +67,7 @@ def snapshot(spec, profile):
         planned = sorted(checks.get(key, []), key=lambda c: (c["test_id"], c["leg"]))
         if decision in ("unknown", "undeclared"):
             gap = "policy needed"
-        elif decision in ("conditional", "filtered"):
+        elif decision == "conditional" or (decision == "filtered" and not planned):
             gap = "manual check required"
         elif not planned:
             gap = "no matching template binding"

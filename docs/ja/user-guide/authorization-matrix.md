@@ -22,7 +22,7 @@ python scripts/authorization_matrix.py --spec examples/openapi/orders-tenant.yam
 
 ## 未確定の判断と制約を記録する
 
-[Security Profile](security-profile.md) に利用者とリソースを定義し、操作・リソース・利用者の組み合わせごとに `authorization` を1件追加します。未確定なら `unknown`、条件付きの許可なら `conditional`、閲覧できるレコードや項目の制限なら `filtered` を使います。後者2つでは `notes` に制約を記述します。いずれもレビュー専用です。同一テナントの別ユーザーのルールを次のように置き換えられます。
+[Security Profile](security-profile.md) に利用者とリソースを定義し、操作・リソース・利用者の組み合わせごとに `authorization` を1件追加します。未確定なら `unknown`、条件付きの許可なら `conditional`、閲覧できるレコードや項目の制限なら `filtered` を使います。後者2つでは `notes` に制約を記述します。手動レビューが必要です。[一覧の設定](generating-tests.md)では特定のレコード範囲を検証できます。同一テナントの別ユーザーのルールを次のように置き換えられます。
 
 ```yaml
 - actor: same_tenant_peer

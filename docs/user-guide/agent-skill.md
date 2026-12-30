@@ -33,8 +33,7 @@ denied, review the [cross-tenant GET scenario](../read-authorization-templates.m
 and [example Security Profile](../../examples/security-profile-tenant.example.yaml).
 The `AUTHZ-TENANT-001` template requires manual profile review and supports
 only a single-object GET with exactly one path identifier. It checks owner
-access and denial for a user from another tenant. It does not test access
-by a same-tenant peer. No cross-tenant template supports query identifiers.
+access and denial for a user from another tenant. The draft omits the optional shared reader. List scope requires a manually reviewed profile.
 
 The proposer copies the explicitly supplied `denial_statuses` into the
 proposed binding's `allowed_statuses`. If the developer specifies only
@@ -161,7 +160,7 @@ Run the Skill in a sandboxed or restricted workspace. Where the agent supports c
 
 ## Current limits
 
-Only `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read) have generated standalone GET Postman templates; the other 51 catalog cases are declarative definitions. All three support proposed drafts. Cross-tenant profiles require manual review. Custom authorization policies are unsupported. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe the independent approval architecture.
+The Skill drafts `AUTHZ-OBJ-001` (cross-user path), `AUTHZ-OBJ-004` (cross-user query) and `AUTHZ-TENANT-001` (cross-tenant path read). The fourth template, `AUTHZ-TENANT-003`, requires a manual binding. Cross-tenant profiles require manual review. Custom authorization policies are unsupported. Skill instructions do not constitute human-approval enforcement. [Agent Skill design and trust boundaries](../agent-skills-design.md) describe the independent approval architecture.
 
 ## Troubleshooting and manual configuration
 

@@ -46,17 +46,21 @@ def assert_demo(port: int) -> str:
 
 
 def prepare(port: int, output: Path, *, query_id: bool = False,
-            tenant_id: bool = False, shared_read: bool = False) -> dict:
+            tenant_id: bool = False, shared_read: bool = False, list_scope: bool = False) -> dict:
     base = assert_demo(port)
     tenant_id = tenant_id or shared_read
-    if query_id and tenant_id:
+    if sum((query_id, tenant_id, list_scope)) > 1:
         raise ValueError("Select only one demo scenario")
-    profile_name = ("security-profile-tenant.example.yaml" if tenant_id else
+    profile_name = ("security-profile-list.example.yaml" if list_scope else
+                    "security-profile-tenant.example.yaml" if tenant_id else
                     "security-profile-query.example.yaml" if query_id else
                     "security-profile.example.yaml")
-    spec_name = ("orders-tenant.yaml" if tenant_id else
+    spec_name = ("tenant-list.yaml" if list_scope else
+                 "orders-tenant.yaml" if tenant_id else
                  "orders-query.yaml" if query_id else "orders.yaml")
     profile = deepcopy(parse_yaml(ROOT / "examples" / profile_name))
+    if list_scope:
+        profile["bindings"][0]["isolation_verified"] = True
     if shared_read:
         profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
     profile["target"].update(
@@ -72,6 +76,9 @@ def prepare(port: int, output: Path, *, query_id: bool = False,
     environment = deepcopy(package["security.environment.json"])
     values = {
         "base_url": base,
+        "actor_tenant_user_token": OWNER_TOKEN,
+        "list_orders_tenant": "tenant_a",
+        "list_orders_ids": json.dumps([DEMO_ORDER_ID, "order-1002"]),
         "actor_owner_token": OWNER_TOKEN,
         "actor_non_owner_token": PEER_TOKEN,
         "actor_same_tenant_peer_token": PEER_TOKEN,
@@ -97,10 +104,11 @@ def main() -> int:
     group.add_argument("--query-id", action="store_true", help="Use AUTHZ-OBJ-004 query-ID scenario")
     group.add_argument("--tenant-id", action="store_true", help="Use AUTHZ-TENANT-001 cross-tenant scenario")
     group.add_argument("--shared-read", action="store_true", help="Include a same-tenant reader in the tenant demo")
+    group.add_argument("--list-scope", action="store_true", help="Check the complete tenant order list")
     args = parser.parse_args()
     try:
         result = prepare(args.port, args.output, query_id=args.query_id,
-                         tenant_id=args.tenant_id, shared_read=args.shared_read)
+                         tenant_id=args.tenant_id, shared_read=args.shared_read, list_scope=args.list_scope)
     except (ValueError, GenerationError, OSError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

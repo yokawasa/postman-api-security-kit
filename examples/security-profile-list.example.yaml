@@ -1,0 +1,35 @@
+schema_version: "0.1.0"
+target:
+  base_url: "https://example.invalid"
+  authorization_confirmed: false
+  isolated_environment: false
+  notes: "Only use an approved isolated fixture set with records from both tenants."
+actors:
+  tenant_user:
+    role: user
+    tenant: tenant_a
+    fixture: tenant_user
+    fixture_status: configured
+resources:
+  multi_tenant_records:
+    owner_actor: null
+    tenant: tenant_a
+    fixture: orders
+    fixture_status: configured
+authorization:
+  - actor: tenant_user
+    resource: multi_tenant_records
+    operation: GET /tenant-orders
+    decision: filtered
+    notes: "Return the complete set of orders in tenant_a only, in one response."
+workflows: {}
+bindings:
+  - test_id: AUTHZ-TENANT-003
+    operation: {method: GET, path: /tenant-orders}
+    actor: tenant_user
+    resources: [multi_tenant_records]
+    decision: filtered
+    review_state: confirmed
+    oracle: "Without a filter, every row belongs to the caller's tenant and the IDs match exactly."
+    allowed_statuses: [200]
+    isolation_verified: false

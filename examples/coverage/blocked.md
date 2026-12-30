@@ -4,7 +4,7 @@
 | --- | ---: |
 | Catalog definitions | 54 |
 | Definitions with structural candidates | 19 |
-| Template IDs | 3 |
+| Template IDs | 4 |
 | Unbound definitions | 53 |
 | Bindings - generated | 0 |
 | Bindings - blocked | 1 |
@@ -42,5 +42,5 @@ Matched answer policy unverified.
 Structural matches do not establish authorization policy.
 Review unbound candidates with the API owner. No framework compliance is implied.
 
-- Supported templates - AUTHZ-OBJ-001, AUTHZ-OBJ-004, AUTHZ-TENANT-001
+- Supported templates - AUTHZ-OBJ-001, AUTHZ-OBJ-004, AUTHZ-TENANT-001, AUTHZ-TENANT-003
 - Unbound structural candidates - AUTHN-IDENTITY-001, AUTHN-IDENTITY-002, AUTHN-TOKEN-001, AUTHN-TOKEN-002, AUTHN-TOKEN-003, AUTHN-TOKEN-004, AUTHZ-FUNC-001, AUTHZ-OBJ-002, AUTHZ-OBJ-006, AUTHZ-OBJ-008, AUTHZ-OBJ-009, AUTHZ-PROP-001, AUTHZ-PROP-002, AUTHZ-PROP-004, AUTHZ-PROP-005, AUTHZ-PROP-008, AUTHZ-TENANT-001, AUTHZ-TENANT-002
