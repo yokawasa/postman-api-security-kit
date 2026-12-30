@@ -80,6 +80,6 @@ python scripts/run_security_tests.py --demo-local --package "$work/package" --ou
 python scripts/coverage_report.py --package "$work/package" --execution "$work/results/security-execution.json"
 ```
 
-両方の GET が 200 を返し、同じ想定レコードを取得できることが前提です。所有者には公開項目と保護項目の両方に値が入り、閲覧者には全件で `id` と `description` だけが返れば、3件のアサーションが成功します。`--mode vulnerable`（保護項目が null で残る）または `--mode overrestricted`（説明が欠落）で再起動すると、閲覧者のルールが失敗し、終了コードは 1 になります。失敗時もレポートを確認してください。所有者の基準を満たさない場合や対象レコードが一致しない場合、閲覧者の表示制御は判定不能です。
+両方の GET が 200 を返し、同じ想定レコードを取得できることが前提です。所有者には公開項目と保護項目の両方に値が入り、閲覧者には全件で `id` と `description` だけが返れば、4件のアサーションが成功します。`--mode vulnerable`（保護項目が null で残る）または `--mode overrestricted`（説明が欠落）で再起動すると、閲覧者のルールが失敗し、終了コードは 1 になります。失敗時もレポートを確認してください。所有者の基準を満たさない場合は判定不能です。基準を満たした場合、閲覧者の 200 応答のいずれかのレコードに保護項目があれば、ID が一致しなくても失敗します。それ以外のレコード不一致は判定不能です。
 
 [仕様](../../../examples/openapi/field-visibility.yaml)と未承認の[詳細用](../../../examples/security-profile-field-detail.example.yaml)・[一覧用](../../../examples/security-profile-field-list.example.yaml)プロファイルを参照してください。同一テナントの異なる2アカウントとデータの隔離を確認してから `isolation_verified` を設定します。別々のトークンと、応答とは独立に確認した `fixture_orders_id` または重複のない文字列の空でない JSON 配列 `list_orders_ids` を用意します。Bearer 認証の GET で、末尾に ID が1つある詳細取得か、パラメータのない全件配列に対応します。対象はトップレベルのスカラー項目です。ネスト、マスキング、値の一致は検証しません。実環境には[独立した承認](running-tests.md)が必要です。

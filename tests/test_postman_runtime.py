@@ -115,6 +115,43 @@ class PostmanRuntimeTests(unittest.TestCase):
                     server.server_close()
                     worker.join(timeout=5)
 
+    def test_field_list_protection_with_mismatched_records(self):
+        sys.path.insert(0, str(ROOT / "examples/demo"))
+        from server import DemoHandler, PEER_TOKEN, DEMO_ORDER_ID
+        from prepare import prepare
+
+        class ReaderHandler(DemoHandler):
+            def do_GET(self):
+                if self.headers.get("Authorization") == f"Bearer {PEER_TOKEN}":
+                    self.respond(status, rows)
+                else:
+                    super().do_GET()
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), ReaderHandler) as server, tempfile.TemporaryDirectory() as tmp:
+            server.demo_mode = "secure"
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                package = Path(tmp) / "package"
+                manifest = prepare(server.server_port, package, fields="list")
+                collection = json.loads((package / "security.collection.json").read_text(encoding="utf-8"))
+                row = {"id": DEMO_ORDER_ID, "description": "Synthetic order"}
+                extra = dict(row, id="extra", unitCost=0)
+                for name, status, rows, expected in (
+                    ("extra", 200, [row, dict(row, id="order-1002"), extra], "failed"),
+                    ("duplicate", 200, [row, row], "unknown"),
+                    ("empty", 200, [], "unknown"),
+                    ("unauthorized", 401, [extra], "unknown"),
+                ):
+                    with self.subTest(case=name):
+                        code, run = execute(package, Path(tmp) / name, demo_local=True)
+                        self.assertEqual(1, code)
+                        report = build(manifest, collection, run)
+                        self.assertEqual(expected, report["rule_evidence"]["rules"][1]["result"])
+            finally:
+                server.shutdown()
+                worker.join(timeout=5)
+
     def test_unfiltered_list_scope(self):
         sys.path.insert(0, str(ROOT / "examples/demo"))
         from server import create_server

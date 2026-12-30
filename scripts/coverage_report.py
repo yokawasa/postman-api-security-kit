@@ -123,8 +123,12 @@ def rule_evidence(plans, bindings, run):
                     if shape == "passed":
                         result = "failed" if "failed" in (tenant, ids) else "passed"
                 elif outcomes and leg == "field_visibility":
-                    if owner["outcomes"] == ["passed"] and request["outcomes"][0] == "passed":
-                        result = request["outcomes"][1]
+                    records, protection, visible = request["outcomes"]
+                    if owner["outcomes"] == ["passed"]:
+                        if protection == "failed":
+                            result = "failed"
+                        elif records == "passed":
+                            result = visible
                 elif outcomes and (leg == "baseline" or owner["outcomes"] == ["passed"]):
                     result = "failed" if "failed" in request["outcomes"] else "passed"
             checks.append({"binding_index": index, "leg": leg, "result": result})
@@ -215,7 +219,7 @@ def build(manifest, collection, run=None, policy=None):
                 require(isinstance(titles, list) and titles and all(isinstance(t, str) for t in titles))
                 entry["requests"].append({"folder_index": n, "request_index": i,
                                           "name": request["name"], "assertions": titles})
-                require(len(titles) == (3 if listing else (1, 2, 1)[i]))
+                require(len(titles) == (3 if listing else (1, 3 if fields else 2, 1)[i]))
                 if fields or size != 2:
                     entry["requests"][-1]["rule_id"] = request.get("rule_id")
             n += 1

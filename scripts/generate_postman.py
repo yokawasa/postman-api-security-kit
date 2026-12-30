@@ -203,6 +203,9 @@ def field_item(binding, definition, profile, spec):
     if owner == viewer or not all(SAFE_FIXTURE.fullmatch(a) for a in (owner, viewer, fixture)):
         raise GenerationError("Field visibility requires safe aliases and distinct actors")
     tokens = [f"actor_{a}_token" for a in (owner, viewer)]
+    if sum(b["test_id"] == definition["id"] and b["decision"] == "filtered" for b in profile["bindings"]) > 1:
+        scope = rule_id("GET " + path, binding["resources"][0], binding["actor"])
+        fixture += "_" + scope.removeprefix("rule-")
     ids = f"list_{fixture}_ids" if listing else f"fixture_{fixture}_id"
     keys = ["base_url", *tokens, ids]
     url = "{{base_url}}" + (path if listing else path.rsplit("/", 1)[0] + "/{{" + ids + "}}")
@@ -237,11 +240,20 @@ def field_item(binding, definition, profile, spec):
         "});",
     ]
     filtered = common + [
+        "const protectedKeys = " + json.dumps(protected) + ";",
+        "let data;",
+        "try { data = rows(); } catch (_) { data = null; }",
         'pm.test("Reader receives the same fixtures", function () {',
-        "  pm.expect(pm.response.code === 200 && matches(rows())).to.equal(true);",
+        "  pm.expect(pm.response.code === 200 && matches(data)).to.equal(true);",
         "});",
-        'pm.test("Every reader record contains exactly the permitted fields", function () {',
-        "  pm.expect(rows().every(r => populated(r, visible) && Object.keys(r).length === visible.length)).to.equal(true);",
+        'pm.test("No protected keys observed in returned reader records", function () {',
+        "  const exposed = pm.response.code === 200 && Array.isArray(data) && data.some(r =>",
+        "    r && typeof r === 'object' && protectedKeys.some(k => Object.prototype.hasOwnProperty.call(r, k)));",
+        "  pm.expect(exposed).to.equal(false);",
+        "});",
+        'pm.test("Reader records have populated permitted fields and no unclassified keys", function () {',
+        "  pm.expect(Array.isArray(data) && data.every(r => r && populated(r, visible) &&",
+        "    Object.keys(r).every(k => visible.includes(k) || protectedKeys.includes(k)))).to.equal(true);",
         "});",
     ]
     requests = []
