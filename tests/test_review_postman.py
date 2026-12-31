@@ -143,7 +143,7 @@ class ReviewTests(unittest.TestCase):
                 self.first["request"] = request
                 self.assertEqual(1, len(self.draft()["rules"][0]["candidates"]))
         for url in ("foo/tenant-orders/1", "/tenant-orders/1/", "v2.1/tenant-orders/1", "report.json/tenant-orders/1",
-                    "api.example.invalid//tenant-orders/1", "localhost//tenant-orders/1", "{{host}}//tenant-orders/1"):
+                    "api.example.invalid//x/tenant-orders/1", "localhost//tenant-orders/1", "{{host}}//tenant-orders/1"):
             self.first["request"] = url
             self.assertEqual("no unique operation", self.draft()["unmatched"][0]["reason"])
         spec = yaml.safe_load(self.spec)
@@ -156,7 +156,7 @@ class ReviewTests(unittest.TestCase):
 
     def test_cli_preserves_completed_measurements_on_interrupt(self):
         args = ["--spec", str(SPEC), "--profile", str(PROFILE), "--time"]
-        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()) as errors:
             with self.assertRaises(SystemExit):
                 main(args)
             with patch("builtins.input") as prompt:
@@ -168,6 +168,7 @@ class ReviewTests(unittest.TestCase):
                 with patch("builtins.input", side_effect=["", "", error]), patch(
                         "review_postman.time.monotonic", side_effect=[10, 24]):
                     self.assertEqual(1, main(args + ["--save", str(path)]))
+                self.assertIn(error.__name__, errors.getvalue())
                 saved = json.loads(path.read_bytes())
                 fresh = worksheet(self.spec, self.profile)
                 apply_review(fresh, saved)
@@ -181,3 +182,14 @@ class ReviewTests(unittest.TestCase):
                     self.assertEqual(0, main(args + ["--review", str(path), "--save", str(resumed)]))
                     self.assertEqual(3, prompt.call_count)
                 self.assertEqual(saved, json.loads(resumed.read_bytes()))
+
+    def test_workspace_round_trip_with_escaped_labels(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            profile = yaml.safe_load(self.profile)
+            for index, label in enumerate(("\u65e5\u672c\u8a9e", "\ud800")):
+                profile["actors"][label] = dict(profile["actors"]["owner"], fixture=f"extra{index}")
+            policy, saved = Path(tmp) / "profile.json", Path(tmp) / "review.json"
+            policy.write_text(json.dumps(profile))
+            args = ["--spec", str(SPEC), "--profile", str(policy)]
+            self.assertEqual(0, main(args + ["--save", str(saved)]))
+            self.assertEqual(0, main(args + ["--review", str(saved)]))

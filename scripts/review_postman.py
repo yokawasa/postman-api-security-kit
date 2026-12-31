@@ -257,19 +257,19 @@ def main(argv=None):
         if args.review:
             apply_review(sheet, read_json(args.review.read_bytes()))
         if args.save:
-            interrupted = False
+            interrupted = None
             fd = os.open(args.save, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as out:
                 try:
                     if args.time:
                         measure(sheet)
-                except (KeyboardInterrupt, EOFError, OSError, UnicodeError):
-                    interrupted = True
+                except (KeyboardInterrupt, EOFError, OSError, UnicodeError) as exc:
+                    interrupted = type(exc).__name__
                 finally:
-                    json.dump(sheet, out, ensure_ascii=False, indent=2)
+                    json.dump(sheet, out, indent=2)
                     out.write("\n")
             if interrupted:
-                print("Timing interrupted. Resume with --review and a new --save path.", file=sys.stderr)
+                print(f"Timing interrupted ({interrupted}). Resume with --review and a new --save path.", file=sys.stderr)
                 return 1
         data = report(sheet)
         print(markdown(data) if args.format == "markdown" else json.dumps(data, indent=2))
