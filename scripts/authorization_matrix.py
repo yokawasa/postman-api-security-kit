@@ -106,6 +106,12 @@ def snapshot(spec, profile):
     return rows, context
 
 
+def differences(old, new, prior, context):
+    # The decision already captures a rule appearing or disappearing at this key.
+    fields = [field for field in new if field != "rule_id" and new[field] != old[field]]
+    return fields + [field for field in context if context[field] != prior[field]]
+
+
 def matrix(spec, profile, previous=None):
     current, context = snapshot(spec, profile)
     before, prior = snapshot(spec, previous) if previous is not None else ({}, {})
@@ -120,9 +126,7 @@ def matrix(spec, profile, previous=None):
             elif new is None:
                 change = "removed"
             else:
-                # rule_id follows from the row key and the presence of a rule; decision shows that change.
-                changed_fields = [field for field in new if field != "rule_id" and new[field] != old[field]]
-                changed_fields.extend(field for field in context[key] if context[key][field] != prior[key][field])
+                changed_fields = differences(old, new, prior[key], context[key])
                 change = "changed" if changed_fields else "unchanged"
         rows.append({"operation": key[0], "resource": key[1], "actor": key[2],
                      "previous": old, "current": new, "change": change, "changed_fields": changed_fields})
@@ -146,7 +150,7 @@ def describe(row):
     parts = [row["decision"]]
     if row["rule_id"]:
         parts.append(row["rule_id"])
-    if row["notes"]:
+    if row.get("notes"):
         parts.append(row["notes"])
     for check in row["checks"]:
         if "visible" in check:

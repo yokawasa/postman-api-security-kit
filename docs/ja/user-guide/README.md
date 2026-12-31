@@ -22,6 +22,7 @@
 1. [Security Profile の設定](security-profile.md) — 認可ルールとテストデータを定義・確認する。
 2. [認可マトリクス](authorization-matrix.md) — 認可ルールの変更と検証漏れを確認する。
    - [既存の Postman テストの活用](postman-reuse.md) — 対応候補を確認し、テストデータの準備時間を記録する。
+   - [認可の変更をレビューする](authorization-regression.md) — プルリクエストで失われる検証と未解決の課題を確認する。
 3. [テストの生成](generating-tests.md) — Postman Collection、環境ファイル、カバレッジ情報を生成する。
 4. [テストの実行](running-tests.md) — 明示的な実行許可と確認済みの前提条件がある場合のみ実行する。
 5. [結果の読み方](interpreting-results.md) — [レポートのサンプル](interpreting-results.md#レポートのサンプル)で未実行・成功・失敗を比較する。
