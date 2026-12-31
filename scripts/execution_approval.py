@@ -131,7 +131,7 @@ def approved_readiness(package: Path, profile: Path, spec: Path) -> dict:
                 ready[0][1]["operation"] != generated[0]["operation"] or
                 manifest["generated_scenarios"] != 1 or
                 manifest["generated_requests"] != request_count):
-            raise ApprovalError("No matching ready BOLA or filtered read profile binding")
+            raise ApprovalError("No matching ready read profile binding")
         return ready[0][1]["operation"]
     except (OSError, KeyError, TypeError, ValueError) as exc:
         if isinstance(exc, ApprovalError):

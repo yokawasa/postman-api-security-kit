@@ -107,7 +107,7 @@ class SignedApprovalTests(unittest.TestCase):
         blocked = parse_yaml(self.profile)
         blocked["target"]["authorization_confirmed"] = False
         self.profile.write_text(__import__("yaml").safe_dump(blocked))
-        with self.assertRaisesRegex(ApprovalError, "ready BOLA"):
+        with self.assertRaisesRegex(ApprovalError, "ready read profile"):
             build_request(self.package, self.profile, self.spec)
         with self.assertRaises(ApprovalError):
             verify(self.package, self.profile, self.spec, self.approval, self.public_pem)
