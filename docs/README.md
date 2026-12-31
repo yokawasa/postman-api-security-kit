@@ -16,7 +16,7 @@ Other languages: [Japanese documentation](ja/README.md).
 - [OpenAPI Applicability and Inference](openapi-applicability.md)
 - [Security Profile format and validation](security-profile.md)
 - [Postman Collection Generator](postman-generator.md)
-- [Query-identifier BOLA and cross-tenant authorization templates](read-authorization-templates.md)
+- [GET authorization templates for objects, lists, fields and roles](read-authorization-templates.md)
 - [Postman CLI Execution, signed approvals and reporting](execution-reporting.md)
 
 ## Machine-readable reference
@@ -31,7 +31,8 @@ Other languages: [Japanese documentation](ja/README.md).
 
 - [Product roadmap](roadmap.md) and implementation history
 - [Compare planning with and without the kit](evaluation/comparison.md)
-- [Agent evaluation](evaluation/README.md) — protocols, pilot findings and isolated environments
+- [Evaluation](evaluation/README.md) — agent studies, acceptance criteria and isolated environments
+- [External team pilot](evaluation/external-pilot.md) — independent scoring, recurring effort and adoption decisions
 - [Find a renamed document](evaluation/document-moves.md)
 
 **Current implementation limit:** `AUTHZ-OBJ-001`, `AUTHZ-OBJ-004`, `AUTHZ-TENANT-001`, `AUTHZ-TENANT-003`, `AUTHZ-PROP-005`, `AUTHZ-PROP-006` and `AUTHZ-FUNC-008` have standalone GET Postman execution templates. The other 48 catalog scenarios are definitions and do not represent executed test coverage.

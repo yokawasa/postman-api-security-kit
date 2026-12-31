@@ -1,12 +1,12 @@
 # API Security Testing Agent Skill — Design Contract
 
-> **Status:** Phase 8 Skill packaging and an offline proposal helper are implemented. **Real Claude Code/Codex multi-run evaluation and a fully isolated execution boundary and independent approval issuance remain incomplete.** See [Skill usage](user-guide/agent-skill.md) and [roadmap](roadmap.md).
+> The [Skill](user-guide/agent-skill.md) and offline proposal helper are available. [Exploratory observations](evaluation/README.md) are separate from formal cross-client acceptance. Operators remain responsible for independent signing and execution isolation.
 
 ## User promise and boundary
 
 The primary user is an API developer who knows their API but **does not need to know BOLA/BOPLA/BFLA or write Security Profile YAML**. The developer asks a coding agent such as Claude Code or Codex to help create security tests, supplies an OpenAPI specification, answers a few focused questions, reviews the resulting access rules and isolated fixtures, and receives a transparent Postman Collection.
 
-The LLM/Skill provides **conversation and procedural guidance**; it never replaces the catalog, planner, schema/semantic validation, deterministic generator, Postman CLI, or human authorization. **Present limitation:** approval flags are editable data and a shell-enabled agent can invoke the runner without a separately authenticated target authorization. Advanced developers retain direct CLI/YAML access.
+The LLM/Skill provides **conversation and procedural guidance**; it never replaces the catalog, planner, schema/semantic validation, deterministic generator, Postman CLI, or human authorization. The runner verifies signed approvals for non-demo execution. An unrestricted shell can invoke Postman directly, so the runner alone cannot enforce this boundary.
 
 ## Portable Agent Skills packaging
 
@@ -92,6 +92,6 @@ Evaluate each case against **both Claude Code and Codex** before claiming portab
 
 ## Implementation sequence
 
-[Phase 8](./roadmap.md): build portable Skill, minimal structured CLI context / safe profile proposals, and a small cross-agent evaluation harness; limit automatic execution to the synthetic demo. [Phase 9](./roadmap.md): independent human-approval provenance and target-bound execution enforcement, plus broader profile/fixture interfaces. [Phase 10](./roadmap.md): additional deterministic authorization templates. [Phase 11](./roadmap.md): cross-agent regression evaluation and English/Japanese user documentation.
+The [roadmap](roadmap.md) records the original implementation sequence. The Skill supports offline proposals and the approved local demo. The [external team pilot](evaluation/external-pilot.md) evaluates change reviews independently of the cross-client acceptance protocol.
 
 No new MCP server or dedicated question-and-answer UI is required for the first release of the Skill.
