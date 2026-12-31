@@ -29,6 +29,7 @@
 
 ## 4. 補足情報
 
+- [チームで変更レビューを試す](external-pilot.md) — ブラウザーでサンプルを読み、手元でレビューの負担を計測する。
 - [Agent Skill の詳細](agent-skill.md) — 認識方法、対応する認可ルール、権限、手動での下書き作成。
 - [Claude Code と Codex を比較する](manual-evaluation.md) — サンプル仕様書を使った任意の手動評価。
 - [追加の認可テスト例（英語）](../../read-authorization-templates.md) — クエリの識別子を使う BOLA とテナント間の読み取り。

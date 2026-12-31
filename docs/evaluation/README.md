@@ -4,6 +4,7 @@
 
 | Question | Start here |
 | --- | --- |
+| Would an external team keep using the kit? | [External team pilot](external-pilot.md) with a browser exercise and private follow-up. |
 | Does the kit help during planning, changes and handoff? | [Compare workflows](comparison.md) using text only. No VM or API access required. |
 | How do I check one response? | [Quick review](quick-review.md) |
 | What counts toward formal acceptance? | [Cross-client protocol](acceptance-protocol.md), [staged review](staged-review.md) and [model identification](model-identification.md) |
