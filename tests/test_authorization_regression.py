@@ -34,7 +34,7 @@ class RegressionTests(unittest.TestCase):
         self.spec["paths"]["/summary"] = {"get": {"responses": {"200": {"description": "OK"}}}}
         self.profile["bindings"].clear()
         sample = (ROOT / "evaluation/tenant-review.md").read_text(encoding="utf-8")
-        self.assertEqual(markdown(self.diff()) + "\n", sample)
+        self.assertEqual("# Synthetic exercise for pilot reviewers\n\n" + markdown(self.diff()) + "\n", sample)
 
     def test_existing_debt_is_separate(self):
         self.profile["authorization"].reverse()

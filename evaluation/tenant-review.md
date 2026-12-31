@@ -1,3 +1,5 @@
+# Synthetic exercise for pilot reviewers
+
 ## Authorization review
 
 Offline comparison. No tests ran.

@@ -19,7 +19,9 @@ Record anything you misread or had to look up. You can stop here. This exercise 
 
 ## 2. Try one real change privately
 
-Choose a small, approved change with an API owner and two reviewers. Have the owner privately list expected changes, unchanged rules, gaps and unknowns before anyone sees the report. One reviewer uses the usual process. The other gets the same inputs plus the kit. Save both comments independently before discussing them.
+Choose a small, approved change that neither reviewer has reviewed. Before collecting notes, agree on scope, who can read them, how long to keep them and what counts as a material miss. Give both reviewers the same source material, tool permissions and time limit.
+
+Before the trial, the API owner writes a separate answer key covering changed and unchanged decisions, gaps and unresolved questions. Keep it from both reviewers and anyone preparing profiles. One reviewer uses the usual process. The other prepares the profiles and uses the kit. Save both first comments independently before discussing them.
 
 Use [installation](installation.md) once. Keep sanitized inputs in a private directory outside Git. Prepare [reviewed profiles](your-openapi.md) for both revisions. Include that work in your timing. If either profile is impractical, record the obstacle and stop. Never include credentials, personal data or live identifiers. No model, Postman, VM or running server is required.
 
@@ -43,7 +45,6 @@ Use one card per change. Count active person-minutes across contributors once. U
 Exercise / external change / follow-up
 Kit revision and private change reference
 Review method, roles and time limit
-Expected items and unresolved questions (owner only)
 Usual process | Kit
   One-time setup minutes
   Profile or equivalent preparation minutes
