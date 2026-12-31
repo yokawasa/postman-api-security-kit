@@ -22,8 +22,8 @@ Record the reason for intentional changes and name the reviewer for unresolved g
 
 | Operation · resource · actor | Fields | Before | After | Revisit previous Postman checks |
 | --- | --- | --- | --- | --- |
-| GET /tenant-orders/{orderId} · tenant_resource · foreign_tenant_user | checks, gap, oracle | deny · rule-da8c8749a03d7a770d571093 · AUTHZ-TENANT-001 denial 403/404 (confirmed, blocked) · blockers actor_fixture&#58;foreign_tenant_user, isolated_environment, resource_fixture&#58;tenant_resource, target_authorization | deny · rule-da8c8749a03d7a770d571093 · blockers none | — |
-| GET /tenant-orders/{orderId} · tenant_resource · owner | checks, gap | allow · rule-bbb1974b507028c72a0b78b4 · AUTHZ-TENANT-001 owner baseline 2xx (confirmed, blocked) · blockers actor_fixture&#58;foreign_tenant_user, isolated_environment, resource_fixture&#58;tenant_resource, target_authorization | allow · rule-bbb1974b507028c72a0b78b4 · blockers none | — |
+| GET /tenant-orders/{orderId} · tenant_resource · foreign_tenant_user | checks, gap, oracle | deny · rule-da8c8749a03d7a770d571093 · AUTHZ-TENANT-001 denial 403/404 (confirmed, blocked) · blockers actor_fixture&#58;foreign_tenant_user, isolated_environment, resource_fixture&#58;tenant_resource, target_authorization | deny · rule-da8c8749a03d7a770d571093 · no checks | — |
+| GET /tenant-orders/{orderId} · tenant_resource · owner | checks, gap | allow · rule-bbb1974b507028c72a0b78b4 · AUTHZ-TENANT-001 owner baseline 2xx (confirmed, blocked) · blockers actor_fixture&#58;foreign_tenant_user, isolated_environment, resource_fixture&#58;tenant_resource, target_authorization | allow · rule-bbb1974b507028c72a0b78b4 · no checks | — |
 
 ### Open questions (3)
 
