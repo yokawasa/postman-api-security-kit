@@ -21,11 +21,11 @@ Expect one new operation without rules and two lost planned checks (owner baseli
 
 ## Read your own diff
 
-Supply the base files as the previous pair and the proposed files as the current pair. Both must pass validation with the same installed generator. Use `--format json` for automation. Findings exit successfully. Invalid inputs stop the comparison.
+Supply the base files as the previous pair and the proposed files as the current pair. Both must pass validation with the same installed generator. Use `--format json` for automation. Findings exit successfully. Invalid inputs stop the comparison and the message names the failing input. Exit code 3 means that the current pair passed and only the previous pair failed. The validation job then reports a skipped comparison.
 
 - Match operations by method and path, then rows by resource and actor. Renames appear as removal and addition. One declared rule, even an unknown decision, takes an operation off the missing-rule list. Review individual gaps too.
 - Check changes to inherited or explicit OpenAPI security requirements, including scope names. Review scheme definitions, response contracts and implementation changes separately. This is a planning diff of [matrix rows](authorization-matrix.md). It cannot establish runtime behavior.
 - A lost check is a supported template leg removed from a row or a generated leg that becomes blocked or unsupported. Changed expectations appear side by side. An existing question means the same row had the same gap category. Check the source diff for notes, fixture references and oracle text.
 - Optionally add `--previous-collection` and `--previous-review` with the original export and [reviewed worksheet](postman-reuse.md). Only prior reuse selections on changed rows appear. Recheck those positions in the original Collection. Review the new export independently. The tool does not compare scripts or transfer approvals.
 
-This repository's validation job compares the base and proposed merge for the tenant example. To adapt it, change the two paths in the workflow. Publish only reviewed public inputs to the job summary. Reports contain operation paths, actor and resource labels and field names. Keep private comparisons local.
+This repository's validation job compares the base and proposed merge for the tenant example. To adapt it, change the two paths in the workflow. Publish only reviewed public inputs to the job summary. Reports contain operation paths, actor and resource labels, roles, tenant labels and field names. Keep private comparisons local.

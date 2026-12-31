@@ -60,9 +60,16 @@ jobs:
           done
           git show "$base:$spec" > "$RUNNER_TEMP/base-spec.yaml"
           git show "$base:$profile" > "$RUNNER_TEMP/base-profile.yaml"
+          status=0
           python scripts/authorization_regression.py \
             --previous-spec "$RUNNER_TEMP/base-spec.yaml" --previous-profile "$RUNNER_TEMP/base-profile.yaml" \
-            --spec "$spec" --profile "$profile" >> "$GITHUB_STEP_SUMMARY"
+            --spec "$spec" --profile "$profile" >> "$GITHUB_STEP_SUMMARY" || status=$?
+          # Exit 3: only the baseline fails, for example after this change tightens validation.
+          if [ "$status" -eq 3 ]; then
+            echo "Authorization comparison skipped. The baseline pair does not pass validation with this version." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
       - name: Validate taxonomy and references
         run: python scripts/validate_knowledge.py
       - name: Validate catalog entries
