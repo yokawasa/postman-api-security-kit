@@ -134,3 +134,42 @@ class ReviewTests(unittest.TestCase):
             path.write_text("private-broken-file")
             self.assertEqual(1, main(args + ["--review", str(path)]))
             self.assertNotIn("private-broken-file", err.getvalue())
+
+    def test_host_forms_and_ambiguous_paths(self):
+        for host in ("api.example.invalid", "localhost:3000", "{{host}}:{{port}}", "https://example.invalid"):
+            url = host + "/tenant-orders/1"
+            for request in (url, {"method": "GET", "url": {"raw": url}},
+                            {"method": "GET", "url": {"raw": url, "path": ["tenant-orders", "1"]}}):
+                self.first["request"] = request
+                self.assertEqual(1, len(self.draft()["rules"][0]["candidates"]))
+        for url in ("foo/tenant-orders/1", "/tenant-orders/1/"):
+            self.first["request"] = url
+            self.assertEqual("no unique operation", self.draft()["unmatched"][0]["reason"])
+        spec = yaml.safe_load(self.spec)
+        spec["paths"]["/{group}/1"] = {"get": {}}
+        self.spec = yaml.safe_dump(spec).encode()
+        self.first["request"] = "/tenant-orders/1"
+        self.assertEqual("no unique operation", self.draft()["unmatched"][0]["reason"])
+        self.first["request"] = "/other/1"
+        self.assertEqual("no reviewable rule", self.draft()["unmatched"][0]["reason"])
+
+    def test_cli_preserves_completed_measurements_on_interrupt(self):
+        args = ["--spec", str(SPEC), "--profile", str(PROFILE), "--time"]
+        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                main(args)
+            with patch("builtins.input") as prompt:
+                for path in (Path(tmp) / "missing" / "file", PROFILE):
+                    self.assertEqual(1, main(args + ["--save", str(path)]))
+                prompt.assert_not_called()
+            for error in (EOFError, KeyboardInterrupt):
+                path = Path(tmp) / error.__name__
+                with patch("builtins.input", side_effect=["", "", error]), patch(
+                        "review_postman.time.monotonic", side_effect=[10, 24]):
+                    self.assertEqual(1, main(args + ["--save", str(path)]))
+                saved = json.loads(path.read_bytes())
+                fresh = worksheet(self.spec, self.profile)
+                apply_review(fresh, saved)
+                self.assertEqual(14, report(fresh)["recorded_seconds"])
+                self.assertEqual(3, report(fresh)["untimed_fixtures"])
+                self.assertIn("Fixture preparation only", markdown(report(fresh)))

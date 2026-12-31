@@ -21,6 +21,10 @@ from security_profile import validate_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAM = re.compile(r"\{[^{} /]+\}")
+# Require a recognizable host to avoid treating arbitrary relative paths as URLs.
+HOST = re.compile(
+    r"(?:localhost|(?:[a-z0-9-]+\.)+[a-z0-9-]+|\{\{[^{} /]+\}\})"
+    r"(?::(?:[0-9]+|\{\{[^{} /]+\}\}))?", re.IGNORECASE)
 ACTIONS = {"missing": "prepare", "configured": "verify", "verified": "recheck before reuse"}
 
 
@@ -85,8 +89,9 @@ def path_segments(url):
         return segments
     if not isinstance(url, str):
         return None
-    # Accept a single base variable without expanding it or reading an environment.
-    url = re.sub(r"^\{\{[^{} /]+\}\}(?=/)", "", url)
+    host, slash, rest = url.partition("/")
+    if slash and HOST.fullmatch(host):
+        url = "/" + rest
     try:
         parsed = urlsplit(url)
     except ValueError:
@@ -147,9 +152,12 @@ def worksheet(spec_data, profile_data, collection_data=None):
             routes.setdefault(key, []).append((op["method"] + " " + op["path"], pattern))
         pairs = 0
         for location, request, events in checks(collection):
-            targets = by_operation.get(match(request, routes), [])
+            operation = match(request, routes)
+            targets = by_operation.get(operation, [])
             if not events or not targets:
-                unmatched.append({"request": location, "reason": "no test script" if not events else "no unique rule operation"})
+                reason = "no reviewable rule" if operation else "no unique operation"
+                unmatched.append({"request": location, "reason": reason if events else "no test script"})
+                continue
             pairs += len(events) * len(targets)
             require(pairs <= 50000)
             for row in targets:
@@ -231,20 +239,27 @@ def main(argv=None):
     parser.add_argument("--time", action="store_true", help="Interactively time untimed fixtures")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     args = parser.parse_args(argv)
+    if args.time and not args.save:
+        parser.error("--time requires --save to retain completed measurements")
     try:
         sheet = worksheet(args.spec.read_bytes(), args.profile.read_bytes(),
                           args.collection.read_bytes() if args.collection else None)
         if args.review:
             apply_review(sheet, read_json(args.review.read_bytes()))
-        if args.save and os.path.lexists(args.save):
-            raise FileExistsError
-        if args.time:
-            measure(sheet)
         if args.save:
+            interrupted = False
             fd = os.open(args.save, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as out:
-                json.dump(sheet, out, ensure_ascii=False, indent=2)
+                if args.time:
+                    try:
+                        measure(sheet)
+                    except (KeyboardInterrupt, EOFError):
+                        interrupted = True
+                json.dump(sheet, out, indent=2)
                 out.write("\n")
+            if interrupted:
+                print("Timing interrupted. Resume with --review and a new --save path.", file=sys.stderr)
+                return 1
         data = report(sheet)
         print(markdown(data) if args.format == "markdown" else json.dumps(data, indent=2))
     except FileExistsError:

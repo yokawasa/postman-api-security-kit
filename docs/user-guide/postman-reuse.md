@@ -19,7 +19,7 @@ echo "$work/review.json"
 
 One owner check appears against all three rules for the same operation. None is selected. The second request has no test script. Positions are one-based. `root.1.1#1` means the first event on the first item inside the first folder. An inherited event uses its own folder or Collection position. Inspect the original export at those positions.
 
-The tool compares method and path against OpenAPI, preferring literal routes over whole-segment parameters. It ignores host and query, accepts a leading base variable and skips ambiguous matches. Use matching path prefixes. A nonempty enabled test script is only a hint. It might contain comments, setup or irrelevant assertions. The tool cannot infer the acting account, live URL, result or assertion semantics.
+The tool compares method and path against OpenAPI, preferring literal routes over whole-segment parameters. It ignores host and query, accepts a leading base variable, DNS host or localhost with an optional port and skips ambiguous matches. Use matching path prefixes. A nonempty enabled test script is only a hint. It might contain comments, setup or irrelevant assertions. The tool cannot infer the acting account, live URL, result or assertion semantics.
 
 ## Record a decision
 
@@ -40,6 +40,6 @@ review_tenant_checks --review "$work/review.json" --time --save "$work/timed.jso
 review_tenant_checks --review "$work/timed.json" --format json
 ```
 
-Only untimed tasks are prompted. Zero is recorded time and `null` means unmeasured. Compare totals for the same fixtures with the same timing boundaries and no missing measurements. Keep approval waits and execution time separate. Omit `--collection` from the initial command for a fixture-only checklist.
+Timing requires a new `--save` path. If interrupted at a prompt, completed times are saved. Resume with `--review` pointing to that file and another new `--save` path. Only untimed tasks are prompted. Zero is recorded time and `null` means unmeasured. Compare totals for the same fixtures with the same timing boundaries and no missing measurements. Keep approval waits and execution time separate. Omit `--collection` from the initial command for a fixture-only checklist.
 
 For your project, substitute your OpenAPI file, reviewed profile and private Collection v2.1 JSON export. Split large inputs above 50,000 candidate pairs. Keep the files private. Reports include profile labels and operation paths, positions and input fingerprints. Collection names, bodies, URLs, scripts and headers are omitted. Neither timing nor selection changes fixture status, test generation or coverage. [Independent execution approval](running-tests.md) still applies.
