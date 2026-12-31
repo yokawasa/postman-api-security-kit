@@ -71,6 +71,36 @@ class RegressionTests(unittest.TestCase):
         self.spec["security"] = [{}]
         self.assertEqual([OP], self.diff()["security_changed"])
 
+    def test_manual_placeholder_is_not_a_lost_check(self):
+        spec = yaml.safe_load((ROOT / "examples/openapi/field-visibility.yaml").read_bytes())
+        new = yaml.safe_load((ROOT / "examples/security-profile-field-detail.example.yaml").read_bytes())
+        old = deepcopy(new)
+        old["bindings"][0].update(decision="deny", allowed_statuses=[403])
+        del old["bindings"][0]["visible_properties"]
+        old["authorization"][1]["decision"] = "deny"
+        self.assertEqual([], compare(spec, old, spec, new)["lost_checks"])
+
+    def test_changed_subject_values_are_visible(self):
+        self.profile["actors"]["same_tenant_peer"].update(tenant="tenant_b", role="admin")
+        report = self.diff()
+        row = report["changes"][0]
+        self.assertEqual(("tenant_a", "tenant_b"), (row["previous"]["tenant"], row["current"]["tenant"]))
+        text = markdown(report)
+        self.assertIn("tenant tenant_b", text)
+        self.assertIn("role admin", text)
+
+    def test_failures_name_the_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = Path(tmp) / "broken.yaml"
+            broken.write_text("private-value: 1\n")
+            valid = {"--previous-spec": SPEC, "--previous-profile": PROFILE, "--spec": SPEC, "--profile": PROFILE}
+            for flag, code, stage in (("--previous-profile", 3, "previous OpenAPI"), ("--profile", 1, "current OpenAPI")):
+                args = [str(v) for pair in {**valid, flag: broken}.items() for v in pair]
+                with redirect_stderr(io.StringIO()) as errors:
+                    self.assertEqual(code, main(args))
+                self.assertIn(stage, errors.getvalue())
+                self.assertNotIn("private-value", errors.getvalue())
+
     def test_added_rows_render(self):
         self.old[1].update(authorization=[], bindings=[])
         self.assertIn("added | — | allow", markdown(self.diff()))

@@ -26,12 +26,15 @@ def requirements(spec):
     return result
 
 
+SUBJECT = ("role", "tenant", "owner", "resource_tenant")
+
+
 def public_row(row):
     if not row:
         return None
-    fields = ("test_id", "leg", "expected", "statuses", "review", "preview", "visible", "protected")
+    fields = ("test_id", "leg", "expected", "statuses", "review", "preview", "blockers", "visible", "protected")
     checks = [{k: check[k] for k in fields if k in check} for check in row["checks"]]
-    return {"decision": row["decision"], "rule_id": row["rule_id"],
+    return {**{k: row[k] for k in SUBJECT}, "decision": row["decision"], "rule_id": row["rule_id"],
             "checks": checks, "gap": row["gap"]}
 
 
@@ -64,6 +67,8 @@ def compare(old_spec, old_profile, spec, profile, selected=None):
                             revisit=(selected or {}).get(old["rule_id"], []) if old else []))
         remaining = {(c["test_id"], c["leg"]): c for c in new["checks"]} if new else {}
         for check in old["checks"] if old else []:
+            if check["leg"] == "manual":
+                continue  # A placeholder for review work, not a check that can be lost.
             ident = check["test_id"], check["leg"]
             current = remaining.get(ident)
             if not current or (check["preview"] == "generated" and current["preview"] != "generated"):
@@ -72,6 +77,18 @@ def compare(old_spec, old_profile, spec, profile, selected=None):
     return dict(execution="not_run", added_operations=sorted(head.keys() - base.keys()),
                 removed_operations=sorted(base.keys() - head.keys()), security_changed=sorted(security),
                 operations_without_rules=missing, changes=changes, lost_checks=lost, questions=questions)
+
+
+def side(row, which):
+    """Describe one side of a changed row, including the values named in its changed fields."""
+    values = row[which]
+    parts = [describe(values)]
+    if values:
+        parts.extend(cell(f"{k} {values[k] or 'none'}") for k in SUBJECT if k in row["fields"])
+        if "checks" in row["fields"]:
+            blockers = sorted({b for check in values["checks"] for b in check["blockers"]})
+            parts.append(cell("blockers " + (", ".join(blockers) or "none")))
+    return " · ".join(parts)
 
 
 def markdown(report):
@@ -100,12 +117,22 @@ def markdown(report):
                       "| --- | --- | --- | --- | --- |"])
     for row in report["changes"]:
         links = ", ".join(cell(c["request"] + " / " + c["event"]) for c in row["revisit"])
-        cells = [label(row), cell(", ".join(row["fields"])), describe(row["previous"]),
-                 describe(row["current"]), links or "—"]
+        cells = [label(row), cell(", ".join(row["fields"])), side(row, "previous"),
+                 side(row, "current"), links or "—"]
         lines.append("| " + " | ".join(cells) + " |")
     section("Open questions", [f"{label(r)} — {r['gap']} ({'existing' if r['existing'] else 'new or changed'})"
                                for r in report["questions"]])
     return "\n".join(lines)
+
+
+def load(data):
+    """Parse one spec and profile pair and check that it can be compared."""
+    spec, profile = (yaml.safe_load(value) for value in data)
+    if not isinstance(spec, dict) or not isinstance(profile, dict):
+        raise ValueError
+    requirements(spec)
+    snapshot(spec, profile)
+    return spec, profile
 
 
 def main(argv=None):
@@ -118,8 +145,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if bool(args.previous_collection) != bool(args.previous_review):
         parser.error("Supply --previous-collection and --previous-review together")
+    stage = "input files"
     try:
         base = args.previous_spec.read_bytes(), args.previous_profile.read_bytes()
+        head = args.spec.read_bytes(), args.profile.read_bytes()
+        stage = "current OpenAPI and profile pair"
+        new = load(head)
+        stage = "previous OpenAPI and profile pair"
+        old = load(base)
+        stage = "previous Collection and review"
         selected = {}
         if args.previous_review:
             sheet = worksheet(*base, args.previous_collection.read_bytes())
@@ -129,14 +163,13 @@ def main(argv=None):
                     {"request": c["request"], "event": c["event"]}
                     for c in rule["candidates"] if c["review"] == "reuse"
                 ]
-        inputs = [yaml.safe_load(data) for data in (*base, args.spec.read_bytes(), args.profile.read_bytes())]
-        if not all(isinstance(value, dict) for value in inputs):
-            raise ValueError
-        report = compare(*inputs, selected=selected)
+        stage = "comparison"
+        report = compare(*old, *new, selected=selected)
         print(markdown(report) if args.format == "markdown" else json.dumps(report, indent=2))
-    except (ValueError, OSError, KeyError, TypeError, AttributeError, RecursionError, OverflowError, yaml.YAMLError):
-        print("Check both OpenAPI and profile pairs and any previous Collection and review.", file=sys.stderr)
-        return 1
+    except (ValueError, OSError, KeyError, TypeError, AttributeError, RecursionError, OverflowError, yaml.YAMLError) as exc:
+        # Name the input and error type only. Messages could repeat private values.
+        print(f"Check the {stage} ({type(exc).__name__}).", file=sys.stderr)
+        return 3 if stage == "previous OpenAPI and profile pair" else 1
     return 0
 
 
