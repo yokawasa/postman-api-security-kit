@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from ipaddress import IPv4Address
 import json
 import os
 from pathlib import Path
@@ -21,10 +22,9 @@ from security_profile import validate_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAM = re.compile(r"\{[^{} /]+\}")
-# Require a recognizable host to avoid treating arbitrary relative paths as URLs.
 HOST = re.compile(
-    r"(?:localhost|(?:[a-z0-9-]+\.)+[a-z0-9-]+|\{\{[^{} /]+\}\})"
-    r"(?::(?:[0-9]+|\{\{[^{} /]+\}\}))?", re.IGNORECASE)
+    r"(localhost|(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*|\{\{[^{} /]+\}\}|[0-9.]+)"
+    r"(?::([0-9]+|\{\{[^{} /]+\}\}))?", re.IGNORECASE)
 ACTIONS = {"missing": "prepare", "configured": "verify", "verified": "recheck before reuse"}
 
 
@@ -90,7 +90,17 @@ def path_segments(url):
     if not isinstance(url, str):
         return None
     host, slash, rest = url.partition("/")
-    if slash and HOST.fullmatch(host):
+    authority = HOST.fullmatch(host)
+    if slash and authority:
+        name, port = authority.groups()
+        if re.fullmatch(r"[0-9.]+", name):
+            try:
+                IPv4Address(name)
+            except ValueError:
+                return None
+        elif name.count(".") == 1 and not port and not name.startswith("{{"):
+            # A bare two-label host is indistinguishable from a file such as report.json.
+            return None
         url = "/" + rest
     try:
         parsed = urlsplit(url)
@@ -250,13 +260,14 @@ def main(argv=None):
             interrupted = False
             fd = os.open(args.save, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as out:
-                if args.time:
-                    try:
+                try:
+                    if args.time:
                         measure(sheet)
-                    except (KeyboardInterrupt, EOFError):
-                        interrupted = True
-                json.dump(sheet, out, indent=2)
-                out.write("\n")
+                except (KeyboardInterrupt, EOFError, OSError, UnicodeError):
+                    interrupted = True
+                finally:
+                    json.dump(sheet, out, ensure_ascii=False, indent=2)
+                    out.write("\n")
             if interrupted:
                 print("Timing interrupted. Resume with --review and a new --save path.", file=sys.stderr)
                 return 1

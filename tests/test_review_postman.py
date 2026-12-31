@@ -136,13 +136,14 @@ class ReviewTests(unittest.TestCase):
             self.assertNotIn("private-broken-file", err.getvalue())
 
     def test_host_forms_and_ambiguous_paths(self):
-        for host in ("api.example.invalid", "localhost:3000", "{{host}}:{{port}}", "https://example.invalid"):
+        for host in ("api.example.invalid", "127.0.0.1", "127.0.0.1:8765", "localhost:3000", "{{host}}:{{port}}", "https://example.invalid"):
             url = host + "/tenant-orders/1"
             for request in (url, {"method": "GET", "url": {"raw": url}},
                             {"method": "GET", "url": {"raw": url, "path": ["tenant-orders", "1"]}}):
                 self.first["request"] = request
                 self.assertEqual(1, len(self.draft()["rules"][0]["candidates"]))
-        for url in ("foo/tenant-orders/1", "/tenant-orders/1/"):
+        for url in ("foo/tenant-orders/1", "/tenant-orders/1/", "v2.1/tenant-orders/1", "report.json/tenant-orders/1",
+                    "api.example.invalid//tenant-orders/1", "localhost//tenant-orders/1", "{{host}}//tenant-orders/1"):
             self.first["request"] = url
             self.assertEqual("no unique operation", self.draft()["unmatched"][0]["reason"])
         spec = yaml.safe_load(self.spec)
@@ -162,7 +163,7 @@ class ReviewTests(unittest.TestCase):
                 for path in (Path(tmp) / "missing" / "file", PROFILE):
                     self.assertEqual(1, main(args + ["--save", str(path)]))
                 prompt.assert_not_called()
-            for error in (EOFError, KeyboardInterrupt):
+            for error in (EOFError, KeyboardInterrupt, OSError, UnicodeError):
                 path = Path(tmp) / error.__name__
                 with patch("builtins.input", side_effect=["", "", error]), patch(
                         "review_postman.time.monotonic", side_effect=[10, 24]):
@@ -173,3 +174,10 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(14, report(fresh)["recorded_seconds"])
                 self.assertEqual(3, report(fresh)["untimed_fixtures"])
                 self.assertIn("Fixture preparation only", markdown(report(fresh)))
+                if sys.platform != "win32":
+                    self.assertEqual(0, path.stat().st_mode & 0o077)
+                resumed = path.with_suffix(".resumed")
+                with patch("builtins.input", side_effect=["s", "s", "s"]) as prompt, redirect_stdout(io.StringIO()):
+                    self.assertEqual(0, main(args + ["--review", str(path), "--save", str(resumed)]))
+                    self.assertEqual(3, prompt.call_count)
+                self.assertEqual(saved, json.loads(resumed.read_bytes()))
