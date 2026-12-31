@@ -30,6 +30,12 @@ class RegressionTests(unittest.TestCase):
     def diff(self):
         return compare(*self.old, self.spec, self.profile)
 
+    def test_published_pilot_report_matches_the_guide_example(self):
+        self.spec["paths"]["/summary"] = {"get": {"responses": {"200": {"description": "OK"}}}}
+        self.profile["bindings"].clear()
+        sample = (ROOT / "evaluation/tenant-review.md").read_text(encoding="utf-8")
+        self.assertEqual(markdown(self.diff()) + "\n", sample)
+
     def test_existing_debt_is_separate(self):
         self.profile["authorization"].reverse()
         report = self.diff()

@@ -29,6 +29,7 @@ Start with [Installation and requirements](installation.md). The offline workflo
 
 ## 4. Further guidance
 
+- [Try a change review with your team](external-pilot.md) — read a sample in the browser and measure review effort privately.
 - [Agent Skill reference](agent-skill.md) — discovery, supported policies, permissions and manual draft workflow.
 - [Compare Claude Code and Codex](manual-evaluation.md) — optional, manual evaluation using the sample specification.
 - [Additional authorization demos](../read-authorization-templates.md) — query-identifier BOLA and cross-tenant reads.
