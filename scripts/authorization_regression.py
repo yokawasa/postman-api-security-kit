@@ -87,7 +87,8 @@ def side(row, which):
         parts.extend(cell(f"{k} {values[k] or 'none'}") for k in SUBJECT if k in row["fields"])
         if "checks" in row["fields"]:
             blockers = sorted({b for check in values["checks"] for b in check["blockers"]})
-            parts.append(cell("blockers " + (", ".join(blockers) or "none")))
+            text = "blockers " + (", ".join(blockers) or "none")
+            parts.append(cell(text if values["checks"] else "no checks"))
     return " · ".join(parts)
 
 
