@@ -17,7 +17,7 @@ The numbers connect this plan to development history. The order is provisional. 
 | 13 · Rule evidence | Connect a stable rule ID to planned checks, generated requests and observed results. Keep catalog IDs separate. Count a rule as fully observed only when all required outcomes are available. |
 | 14 · Read coverage | Sharing, tenant list scope, field visibility and role restrictions have synthetic checks. Measure setup effort in the next milestone. |
 | 15 · Adoption | [Offline reuse review](user-guide/postman-reuse.md) records fixture time and links existing checks to rules. Compare setup effort on repeated tasks before claiming savings. Execution approval remains separate. |
-| 16 · Regression review | Show changed decisions, operations without rules, lost checks and open questions in pull requests. |
+| 16 · Regression review | [Compare revisions](user-guide/authorization-regression.md) in pull requests. Check whether reviewers can explain lost checks and resolve open questions. |
 | 17 · External pilots | Record ongoing cost, independently observed outcomes and reasons to adopt or decline. |
 | 18 · OSS maintenance | Publish compatibility, release and contribution procedures informed by pilots. |
 

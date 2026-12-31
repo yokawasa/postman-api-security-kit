@@ -37,11 +37,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install validation requirements
         run: python -m pip install -r requirements-dev.txt
+      - name: Review tenant authorization changes
+        if: github.event_name == 'pull_request'
+        run: |
+          spec=examples/openapi/orders-tenant.yaml
+          profile=examples/security-profile-tenant.example.yaml
+          base=$(git rev-parse --verify HEAD^1)
+          for path in "$spec" "$profile"; do
+            entry=$(git ls-tree --name-only "$base" -- "$path")
+            if [ -z "$entry" ]; then
+              echo "Authorization comparison skipped. No baseline pair on the target branch." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          git show "$base:$spec" > "$RUNNER_TEMP/base-spec.yaml"
+          git show "$base:$profile" > "$RUNNER_TEMP/base-profile.yaml"
+          python scripts/authorization_regression.py \
+            --previous-spec "$RUNNER_TEMP/base-spec.yaml" --previous-profile "$RUNNER_TEMP/base-profile.yaml" \
+            --spec "$spec" --profile "$profile" >> "$GITHUB_STEP_SUMMARY"
       - name: Validate taxonomy and references
         run: python scripts/validate_knowledge.py
       - name: Validate catalog entries
