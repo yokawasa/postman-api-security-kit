@@ -1,0 +1,39 @@
+{
+  "info": {
+    "name": "Synthetic tenant checks",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Order reads",
+      "item": [
+        {
+          "name": "Owner reads an order",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tenant-orders/{{orderId}}",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{ownerToken}}", "type": "string"}]}
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner sees the order', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().id).to.equal(pm.variables.get('orderId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read without assertions",
+          "request": {"method": "GET", "url": "{{base_url}}/tenant-orders/:id"}
+        }
+      ]
+    }
+  ]
+}

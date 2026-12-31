@@ -5,6 +5,8 @@ on:
       - "catalog/**"
       - "generation/**"
       - "examples/openapi/**"
+      - "examples/postman/**"
+      - "examples/security-profile-tenant.example.yaml"
       - "examples/coverage/**"
       - "examples/demo/**"
       - "docs/user-guide/**"

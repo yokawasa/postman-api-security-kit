@@ -16,7 +16,7 @@ The numbers connect this plan to development history. The order is provisional. 
 | 12 · [Authorization matrix](user-guide/authorization-matrix.md) | Offline profile comparison is available. Evaluate whether showing individual decisions, changes and missing checks improves handoffs. Start interviewing prospective pilot teams. |
 | 13 · Rule evidence | Connect a stable rule ID to planned checks, generated requests and observed results. Keep catalog IDs separate. Count a rule as fully observed only when all required outcomes are available. |
 | 14 · Read coverage | Sharing, tenant list scope, field visibility and role restrictions have synthetic checks. Measure setup effort in the next milestone. |
-| 15 · Adoption | Measure fixture preparation time and let reviewers map existing Postman checks to rules. Preserve independent execution approval. |
+| 15 · Adoption | [Offline reuse review](user-guide/postman-reuse.md) records fixture time and links existing checks to rules. Compare setup effort on repeated tasks before claiming savings. Execution approval remains separate. |
 | 16 · Regression review | Show changed decisions, operations without rules, lost checks and open questions in pull requests. |
 | 17 · External pilots | Record ongoing cost, independently observed outcomes and reasons to adopt or decline. |
 | 18 · OSS maintenance | Publish compatibility, release and contribution procedures informed by pilots. |
