@@ -61,6 +61,20 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(3, len(report["changes"]))
         self.assertTrue(all("security" in row["fields"] for row in report["changes"]))
 
+    def test_inherited_requirements(self):
+        self.old[0]["security"] = []
+        self.spec["security"] = [{}]
+        self.assertEqual([], self.diff()["changes"])
+        self.old[0]["security"] = [{}, {"bearerAuth": []}]
+        self.spec["security"] = [{"bearerAuth": []}, {}]
+        self.assertEqual([], self.diff()["changes"])
+        self.spec["security"] = [{}]
+        self.assertEqual([OP], self.diff()["security_changed"])
+
+    def test_added_rows_render(self):
+        self.old[1].update(authorization=[], bindings=[])
+        self.assertIn("added | — | allow", markdown(self.diff()))
+
     def test_policy_and_planned_status_changes(self):
         self.profile["authorization"][1].update(decision="unknown", notes="private explanation")
         self.profile["bindings"][0].update(oracle="private criterion for cross-tenant denial", allowed_statuses=[404])
@@ -101,7 +115,8 @@ class RegressionTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(0, main(args))
             report = json.loads(out.getvalue())
-            self.assertEqual(["root.1.1#1"], [c["event"] for r in report["changes"] for c in r["revisit"]])
+            self.assertEqual([{"request": "root.1.1", "event": "root.1.1#1"}],
+                             [c for r in report["changes"] for c in r["revisit"]])
             args[3] = str(current)
             with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
                 self.assertEqual(1, main(args))

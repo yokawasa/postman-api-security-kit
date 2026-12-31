@@ -22,14 +22,15 @@ def requirements(spec):
         # Alternatives and scopes are unordered. Keep names and scopes local.
         result["{method} {path}".format(**op)] = frozenset(
             frozenset((name, frozenset(scopes)) for name, scopes in alternative.items())
-            for alternative in security)
+            for alternative in (security or [{}]))
     return result
 
 
 def public_row(row):
     if not row:
         return None
-    checks = [{k: v for k, v in check.items() if k != "blockers"} for check in row["checks"]]
+    fields = ("test_id", "leg", "expected", "statuses", "review", "preview", "visible", "protected")
+    checks = [{k: check[k] for k in fields if k in check} for check in row["checks"]]
     return {"decision": row["decision"], "rule_id": row["rule_id"],
             "checks": checks, "gap": row["gap"]}
 
@@ -123,8 +124,11 @@ def main(argv=None):
         if args.previous_review:
             sheet = worksheet(*base, args.previous_collection.read_bytes())
             apply_review(sheet, read_json(args.previous_review.read_bytes()))
-            selected = {r["rule_id"]: [c for c in r["candidates"] if c["review"] == "reuse"]
-                        for r in sheet["rules"]}
+            for rule in sheet["rules"]:
+                selected[rule["rule_id"]] = [
+                    {"request": c["request"], "event": c["event"]}
+                    for c in rule["candidates"] if c["review"] == "reuse"
+                ]
         inputs = [yaml.safe_load(data) for data in (*base, args.spec.read_bytes(), args.profile.read_bytes())]
         if not all(isinstance(value, dict) for value in inputs):
             raise ValueError
