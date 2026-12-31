@@ -11,7 +11,7 @@ flowchart TB
   VALID["Deterministic validation<br/>schema + declared profile flags"]
   GEN["Postman generator<br/>Catalog-driven assertions"]
   OUT["Collection + blank environment<br/>generation manifest"]
-  EXEC["Execution approval (planned independent gate)<br/>Postman CLI / CI"]
+  EXEC["Runner approval check or local demo<br/>Postman CLI / CI"]
   REPORT["Observed execution + coverage report"]
   REG["Versioned security frameworks<br/>OWASP / ASVS / WSTG / CWE"]
   MAP["Framework ↔ test mappings"]
@@ -24,12 +24,13 @@ flowchart TB
   Q --> PROFILE --> REVIEW --> VALID
   SKILL --> VALID
   PLAN --> VALID
+  VALID --> DIFF["Offline matrix, reuse and change review"]
   VALID --> GEN
   CAT --> GEN
   GEN --> OUT --> EXEC --> REPORT
   REG --> MAP
   CAT --> MAP --> REPORT
-  REPORT --> AGENT
+  REPORT --> REVIEWER["Operator reviews evidence before sharing"]
   classDef highlighted fill:#fff3ec,stroke:#f26b38,color:#262626,stroke-width:2px
   classDef trusted fill:#eef5ff,stroke:#4767a4,color:#202a40
   classDef human fill:#f1fff1,stroke:#3b8a55,color:#152d1b

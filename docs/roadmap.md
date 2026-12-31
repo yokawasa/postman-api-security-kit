@@ -18,7 +18,7 @@ The numbers connect this plan to development history. The order is provisional. 
 | 14 · Read coverage | Sharing, tenant list scope, field visibility and role restrictions have synthetic checks. Measure setup effort in the next milestone. |
 | 15 · Adoption | [Offline reuse review](user-guide/postman-reuse.md) records fixture time and links existing checks to rules. Compare setup effort on repeated tasks before claiming savings. Execution approval remains separate. |
 | 16 · Regression review | [Compare revisions](user-guide/authorization-regression.md) in pull requests. Check whether reviewers can explain lost checks and resolve open questions. |
-| 17 · [External pilots](evaluation/external-pilot.md) | Record ongoing cost, independently observed outcomes and reasons to adopt or decline. |
+| 17 · [External pilots](evaluation/external-pilot.md) | The [browser exercise and record card](user-guide/external-pilot.md) are available. Independent field results, repeat costs and adoption decisions are still open. |
 | 18 · OSS maintenance | Publish compatibility, release and contribution procedures informed by pilots. |
 
 If the comparison shows inflated coverage claims, correct those first and repeat it. If accuracy and total effort show no benefit, narrow the scope before expanding. Keep formal isolation testing separate. Defer catalog growth targets, new protocols, execution engines, custom UI and MCP support until a concrete use case warrants them.

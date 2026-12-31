@@ -1,4 +1,4 @@
-# Evaluating the Agent Skill
+# Evaluating the toolkit and Agent Skill
 
 [Documentation](../README.md) · [Product roadmap](../roadmap.md)
 

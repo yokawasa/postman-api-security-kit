@@ -21,6 +21,7 @@ on:
       - "scripts/**"
       - "docs/postman-generator.md"
       - "docs/**"
+      - "site/**"
       - ".agents/skills/**"
       - ".claude/skills/**"
       - "README.md"
