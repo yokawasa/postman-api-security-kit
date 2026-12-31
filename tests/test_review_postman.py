@@ -183,6 +183,24 @@ class ReviewTests(unittest.TestCase):
                     self.assertEqual(3, prompt.call_count)
                 self.assertEqual(saved, json.loads(resumed.read_bytes()))
 
+    def test_unmatched_reason_names_the_operation_problem_first(self):
+        self.second["request"] = {"method": "GET", "url": "{{base_url}}/wrong"}
+        reasons = {item["request"]: item["reason"] for item in self.draft()["unmatched"]}
+        self.assertEqual("no unique operation", reasons["root.1.2"])
+
+    def test_prompts_save_errors_and_resume_hint(self):
+        sheet = {"fixtures": [{"kind": "actors", "name": "tenant-a.owner\x1b", "action": "verify", "seconds": None}]}
+        with patch("builtins.input", return_value="s"), redirect_stderr(io.StringIO()) as errors:
+            measure(sheet)
+        self.assertIn("tenant-a.owner?", errors.getvalue())
+        args = ["--spec", str(SPEC), "--profile", str(PROFILE)]
+        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(1, main(args + ["--save", str(Path(tmp) / "missing" / "file")]))
+            self.assertIn("Could not create the worksheet", errors.getvalue())
+            with patch("builtins.input", side_effect=EOFError):
+                self.assertEqual(1, main(args + ["--time", "--save", str(Path(tmp) / "timed")]))
+            self.assertIn("--review, --time", errors.getvalue())
+
     def test_workspace_round_trip_with_escaped_labels(self):
         with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
             profile = yaml.safe_load(self.profile)

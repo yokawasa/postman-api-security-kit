@@ -165,8 +165,11 @@ def worksheet(spec_data, profile_data, collection_data=None):
             operation = match(request, routes)
             targets = by_operation.get(operation, [])
             if not events or not targets:
-                reason = "no reviewable rule" if operation else "no unique operation"
-                unmatched.append({"request": location, "reason": reason if events else "no test script"})
+                if not operation:
+                    reason = "no unique operation"
+                else:
+                    reason = "no reviewable rule" if events else "no test script"
+                unmatched.append({"request": location, "reason": reason})
                 continue
             pairs += len(events) * len(targets)
             require(pairs <= 50000)
@@ -195,7 +198,9 @@ def measure(sheet):
     for item in sheet["fixtures"]:
         if item["seconds"] is not None:
             continue
-        label = f'{item["kind"]} / {cell(item["name"])} / {item["action"]}'
+        # A terminal prompt needs control characters removed, not Markdown escapes.
+        name = "".join(c if c.isprintable() else "?" for c in item["name"])
+        label = f'{item["kind"]} / {name} / {item["action"]}'
         print(f"{label} — Enter to start, s to skip", file=sys.stderr)
         if input().strip():
             continue
@@ -258,7 +263,14 @@ def main(argv=None):
             apply_review(sheet, read_json(args.review.read_bytes()))
         if args.save:
             interrupted = None
-            fd = os.open(args.save, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            try:
+                fd = os.open(args.save, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                raise
+            except OSError:
+                print("Could not create the worksheet. Check that its directory exists and is writable.",
+                      file=sys.stderr)
+                return 1
             with os.fdopen(fd, "w", encoding="utf-8") as out:
                 try:
                     if args.time:
@@ -269,7 +281,7 @@ def main(argv=None):
                     json.dump(sheet, out, indent=2)
                     out.write("\n")
             if interrupted:
-                print(f"Timing interrupted ({interrupted}). Resume with --review and a new --save path.", file=sys.stderr)
+                print(f"Timing interrupted ({interrupted}). Resume with --review, --time and a new --save path.", file=sys.stderr)
                 return 1
         data = report(sheet)
         print(markdown(data) if args.format == "markdown" else json.dumps(data, indent=2))
