@@ -22,11 +22,17 @@ class Brief(HTMLParser):
         fields = dict(attrs)
         if "id" in fields:
             self.ids.add(fields["id"])
-        if tag == "a":
+        if tag == "a" and fields.get("href"):
             self.links.append(fields["href"])
 
 
 class ProjectSiteTests(unittest.TestCase):
+    def test_anchor_without_link(self):
+        brief = Brief()
+        brief.feed('<a id="target"></a><a href="#target">Jump</a>')
+        self.assertIn("target", brief.ids)
+        self.assertEqual(["#target"], brief.links)
+
     def test_navigation(self):
         brief = Brief()
         brief.feed((ROOT / "site/index.html").read_text(encoding="utf-8"))
@@ -44,6 +50,8 @@ class ProjectSiteTests(unittest.TestCase):
         site = (ROOT / "site/index.html").read_text(encoding="utf-8")
         catalog = yaml.safe_load((ROOT / "catalog/catalog.yaml").read_bytes())
         total, supported = len(catalog["tests"]), len(SUPPORTED_IDS)
+        self.assertLessEqual(set(SUPPORTED_IDS), {entry["id"] for entry in catalog["tests"]})
+        self.assertIn(f">GET {supported}種</span>", site)
         stats = re.findall(r'<div class="stat(?: orange)?"><strong>(\d+)</strong>', site)
         self.assertEqual([total, supported, total - supported], list(map(int, stats)))
         self.assertIn(f">{total}件を定義</text>", site)

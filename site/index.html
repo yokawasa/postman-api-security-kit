@@ -73,7 +73,7 @@ main,.section,.phase .detail{min-width:0}
   <div class="statusrow"><span><a href="https://github.com/yokawasa/postman-api-security-kit/blob/main/docs/ja/user-guide/interpreting-results.md">ルール別の結果</a></span><span class="desc">名前で照合できたテスト結果をルールに対応付け、証拠の不足を区別</span><span class="tag done">実装済み</span></div>
   <div class="statusrow"><span><a href="https://github.com/yokawasa/postman-api-security-kit/blob/main/docs/ja/user-guide/external-pilot.md">外部パイロット</a></span><span class="desc">ブラウザーで試せる架空の例と、実案件で初回・継続コストを比較する記録票</span><span class="tag done">手順公開</span></div>
  </div>
- <div class="notice" style="margin-top:20px">7件は生成に対応したテンプレートの数です。生成や再利用の選択だけでは、実行結果は分かりません。合否の総数だけでも、個々のルールが検証されたかは判断できません。</div>
+ <div class="notice" style="margin-top:20px">生成対応の件数はテンプレート数を示します。生成や再利用の選択だけでは、実行結果は分かりません。合否の総数だけでも、個々のルールが検証されたかは判断できません。</div>
 </section>
 
 <section id="flow" class="section break-before">
@@ -105,7 +105,7 @@ main,.section,.phase .detail{min-width:0}
  <text x="34" y="529" font-size="12" font-weight="800" fill="#466384">LLMは会話と提案に集中</text><text x="34" y="547" font-size="10" fill="#8196ab">許可の判断をAI任せにしない</text>
  </svg>
  <div class="diagram-leg"><span><i class="dot" style="background:#75a6d7"></i>対話・案の作成</span><span><i class="dot" style="background:#f36b39"></i>規則に基づく検証・出力</span><span><i class="dot" style="background:#7b8ea5"></i>情報と確認の流れ</span></div>
- <p class="diagram-note">構成図の出典：リポジトリの <code>docs/architecture.mmd</code> と <code>docs/architecture.md</code> を基に関係者向けに再構成。Skill 経由で実行できるのは、別途許可を得た合成データのローカルデモに限ります。</p>
+ <p class="diagram-note">構成図の出典：リポジトリの <code>docs/architecture.mmd</code> と <code>docs/architecture.md</code> を基に関係者向けに再構成。Skill の指示では、別途許可を得た合成データのローカルデモに実行対象を限定します。この制限を強制するには、AI から独立した実行環境が必要です。</p>
  </div>
  <div class="two" style="margin-top:15px"><div class="feature"><div class="icon">LLMの得意分野</div><h3>意味の理解、質問、結果の説明</h3><p>専門用語を使わずに「誰がどのデータを読めるか」を確認する。未知のルールは、未知のまま残す。</p></div><div class="feature primary"><div class="icon">プログラムに任せる領域</div><h3>条件の検証、テストの生成、実行判定</h3><p>Security ProfileとTest Catalogに基づき、毎回同じ条件なら同じテストを生成する設計。LLMに自由な検証コードを書かせない。</p></div></div>
 </section>
@@ -151,7 +151,7 @@ main,.section,.phase .detail{min-width:0}
 <span class="comment"># 問題を含むサンプルAPIでは…</span>
 <span class="bad">GET /orders/order-1001  →  200（本来の拒否がない）</span>
 → セキュリティテストが<strong>失敗</strong>し、問題を検出する</div>
- <div class="two"><div class="feature"><div class="icon">正しく観測する工夫</div><h3>拒否ステータスだけを見ない</h3><p>所有者が正しく取得できることも確認し、別ユーザーに秘密のデータが出ていないことも調べます。認証失敗の401を、BOLA検証の成功とはみなしません。</p></div><div class="feature primary"><div class="icon">身近な開発に戻す</div><h3>Collectionとして残せる</h3><p>この例は、7種のうちパスで注文を指定するテストです。ローカルの安全なデモでは、正常系の成功と脆弱系の失敗を確認できます。</p></div></div>
+ <div class="two"><div class="feature"><div class="icon">正しく観測する工夫</div><h3>拒否ステータスだけを見ない</h3><p>所有者が正しく取得できることも確認し、別ユーザーに秘密のデータが出ていないことも調べます。認証失敗の401を、BOLA検証の成功とはみなしません。</p></div><div class="feature primary"><div class="icon">身近な開発に戻す</div><h3>Collectionとして残せる</h3><p>この例では URL のパスで注文を指定します。ローカルの安全なデモでは、正常系の成功と脆弱系の失敗を確認できます。</p></div></div>
 </section>
 
 <section id="advantage" class="section">
@@ -186,7 +186,7 @@ main,.section,.phase .detail{min-width:0}
 <section id="boundaries" class="section">
  <div class="secnum">09 / RESPONSIBLE COMMUNICATION</div><h2>関係者に共有するときの注意点</h2>
  <p class="intro">期待値を揃えるために、現在の成果と未達成の部分は明確に分けて説明します。</p>
- <div class="two"><div class="feature"><div class="icon">言えること</div><h3>特定の認可問題を再現可能な形で検証</h3><p>サンプルBOLAテストの生成とPostman CLIでの実行は可能。安全に確認できない前提は、不足情報として扱う設計です。</p></div><div class="feature primary"><div class="icon">まだ言えないこと</div><h3>OpenAPIだけで全自動・網羅的に診断できる</h3><p>認可ルールとテストデータは追加確認が必要。生成対象は GET の7種に限られ、全面的な脆弱性検出やOWASP準拠を保証しません。</p></div></div>
+ <div class="two"><div class="feature"><div class="icon">言えること</div><h3>特定の認可問題を再現可能な形で検証</h3><p>サンプルBOLAテストの生成とPostman CLIでの実行は可能。安全に確認できない前提は、不足情報として扱う設計です。</p></div><div class="feature primary"><div class="icon">まだ言えないこと</div><h3>OpenAPIだけで全自動・網羅的に診断できる</h3><p>認可ルールとテストデータは追加確認が必要。生成対象は対応する GET 操作に限られ、全面的な脆弱性検出やOWASP準拠を保証しません。</p></div></div>
  <div class="notice" style="margin-top:18px"><strong>実行許可について：</strong>AIが生成した承認フラグや、AI自身が保有する署名鍵だけでは、人間の承認を独立して証明できません。実APIでの強制力を得るには、権限を分離した承認者・実行環境と通信先の制御が必要です。</div>
  <div class="printbar"><button type="button" onclick="window.print()">印刷 / PDFとして保存</button><button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})">先頭に戻る</button></div>
 </section>
