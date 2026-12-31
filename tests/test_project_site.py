@@ -22,8 +22,8 @@ class Brief(HTMLParser):
         fields = dict(attrs)
         if "id" in fields:
             self.ids.add(fields["id"])
-        if tag == "a" and fields.get("href"):
-            self.links.append(fields["href"])
+        if tag == "a" and "href" in fields:
+            self.links.append((fields["href"] or "").strip())
 
 
 class ProjectSiteTests(unittest.TestCase):
@@ -32,6 +32,8 @@ class ProjectSiteTests(unittest.TestCase):
         brief.feed('<a id="target"></a><a href="#target">Jump</a>')
         self.assertIn("target", brief.ids)
         self.assertEqual(["#target"], brief.links)
+        brief.feed('<a href=""></a><a href></a><a href=" "></a>')
+        self.assertEqual(["#target", "", "", ""], brief.links)
 
     def test_navigation(self):
         brief = Brief()
@@ -40,6 +42,7 @@ class ProjectSiteTests(unittest.TestCase):
         self.assertIn(repo + "blob/main/docs/ja/user-guide/external-pilot.md", brief.links)
         for link in brief.links:
             with self.subTest(link=link):
+                self.assertTrue(link, "Empty href in project site")
                 if link.startswith("#"):
                     self.assertIn(link[1:], brief.ids)
                 for prefix in ("blob/main/", "tree/main/"):
