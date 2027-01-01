@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import draft_review
+import skill_workflow
 
 
 class DraftTests(unittest.TestCase):
@@ -84,6 +85,24 @@ class DraftTests(unittest.TestCase):
         self.run_cli(*self.command[5:], "404", success=False)
         self.run_cli("--path", "/private", *self.command[7:], success=False)
         self.assertFalse(self.workspace.exists())
+
+    def test_shell_syntax_in_a_spec_path_is_not_a_candidate(self):
+        spec = yaml.safe_load(Path(self.command[4]).read_bytes())
+        operation = spec["paths"]["/orders/{orderId}"]
+        for prefix in ("/a'$(id)'", "/a`id`", '/a";id', "/a b", "/a|b"):
+            spec["paths"] = {prefix + "/{orderId}": operation}
+            self.assertEqual([], skill_workflow.inspect(spec, ROOT)["operations"])
+        spec["paths"] = {"/v1/\u6ce8\u6587:read/{orderId}": operation}
+        self.assertEqual(1, len(skill_workflow.inspect(spec, ROOT)["operations"]))
+
+    def test_report_names_operations_without_a_binding(self):
+        spec = yaml.safe_load(Path(self.command[4]).read_bytes())
+        spec["paths"]["/invoices/{orderId}"] = spec["paths"]["/orders/{orderId}"]
+        answers = {"operation": {"method": "GET", "path": "/orders/{orderId}"}, "policy": "owner_only",
+                   "owner": {"role": "user", "tenant": "tenant_a"}, "peer": {"role": "user", "tenant": "tenant_a"},
+                   "denial_statuses": [404]}
+        folder = Path(draft_review.save_review(spec, answers, self.workspace)["folder"])
+        self.assertIn("`GET /invoices/{orderId}`", (folder / "readiness-report.md").read_text(encoding="utf-8"))
 
     def test_cleanup_after_partial_save(self):
         first = self.run_cli(*self.command[5:])

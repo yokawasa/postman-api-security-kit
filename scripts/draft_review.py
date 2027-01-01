@@ -43,6 +43,10 @@ def save_review(spec, answers, workspace):
         lines.extend(f"- {key} = {value}" for key, value in details["counts"].items())
         lines.extend(["", "## Missing prerequisites", ""])
         lines.extend(f"- `{item}`" for item in details["missing"])
+        unbound = [report["candidates"][i]["operation"] for i in details["unbound_candidate_indices"]]
+        if unbound:
+            lines.extend(["", "## Operations without a matching binding", ""])
+            lines.extend(f"- `{op['method']} {op['path']}`" for op in unbound)
         lines.extend(["", "## Next steps", ""])
         lines.extend("- " + step for step in report["next_steps"])
         save("readiness-report.md", "\n".join(lines) + "\n")

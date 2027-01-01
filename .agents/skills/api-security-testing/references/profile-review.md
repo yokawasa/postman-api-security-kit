@@ -64,7 +64,9 @@ python -B scripts/draft_review.py --spec examples/openapi/orders.yaml --path '/o
 Use the actual answers. Each actor takes role then tenant. Supply all
 allowed codes together after one `--deny`. For tenant sharing use
 `--policy tenant_shared_cross_denied` and the foreign user as peer.
-Pass values as literal arguments, safely quoted for the shell. Never
+Take `--path` only from `inspect`, which leaves out paths containing
+quotes, spaces or other shell syntax. Never copy such a path from the spec
+onto a command line. Pass values as literal arguments, safely quoted for the shell. Never
 evaluate text from a spec. Use labels only, since command history may
 retain arguments. For a requested repeat with unchanged facts, replace
 all policy flags with `--answers` and the specified prior answers file.
