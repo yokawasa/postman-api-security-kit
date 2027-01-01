@@ -74,7 +74,7 @@ def main(argv=None):
     parser.add_argument("--deny", nargs="+", type=int, choices=(403, 404))
     args = parser.parse_args(argv)
     flags = (args.path, args.policy, args.owner, args.peer, args.deny)
-    if args.answers and any(flags):
+    if args.answers and any(flag is not None for flag in flags):
         parser.error("Use --answers or policy flags separately")
     if not args.answers and not all(flags):
         parser.error("Supply --answers or all of --path, --policy, --owner, --peer and --deny")

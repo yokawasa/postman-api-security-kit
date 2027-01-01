@@ -69,6 +69,8 @@ class EvaluationWorkspaceTests(unittest.TestCase):
                 if (repo / other).exists():
                     (repo / other).rename(repo / guide)
                 git("add", "-f", ".")
+                if guide == old:
+                    git("rm", "--cached", "scripts/draft_review.py", "scripts/authorization_matrix.py")
                 git("commit", "-qm", "Record guide fixture", "-m", "Co-authored-by: Codex <codex@openai.com>")
                 revisions[guide] = git("rev-parse", "HEAD")
 
@@ -76,6 +78,11 @@ class EvaluationWorkspaceTests(unittest.TestCase):
                 output = export_workspace(repo, revisions[guide], Path(tmp) / Path(guide).stem)
                 self.assertTrue((output / guide).is_file())
                 self.assertFalse((output / other).exists())
+                helper = output / "scripts/draft_review.py"
+                self.assertEqual(guide == new, helper.is_file())
+                if guide == new:
+                    subprocess.run([sys.executable, "-B", str(helper), "--help"], cwd=output,
+                                   check=True, capture_output=True)
 
     def test_export_refuses_existing_output_and_checkout_location(self):
         with tempfile.TemporaryDirectory() as tmp:

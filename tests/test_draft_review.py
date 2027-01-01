@@ -6,10 +6,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import draft_review
 
 
 class DraftTests(unittest.TestCase):
@@ -20,6 +25,9 @@ class DraftTests(unittest.TestCase):
         self.workspace = self.work / ".postman-security"
         guide = (ROOT / "docs/ja/user-guide/using-ai-agents.md").read_text(encoding="utf-8")
         line = next(line for line in guide.splitlines() if line.startswith("python -B scripts/draft_review.py "))
+        for source in ("docs/user-guide/using-ai-agents.md",
+                       ".agents/skills/api-security-testing/references/profile-review.md"):
+            self.assertIn(line, (ROOT / source).read_text(encoding="utf-8").splitlines())
         self.command = shlex.split(line)
         self.command[0] = sys.executable
         for i in (2, 4):
@@ -30,6 +38,7 @@ class DraftTests(unittest.TestCase):
         if not success:
             self.assertNotEqual(0, result.returncode)
             self.assertEqual("", result.stdout)
+            self.assertNotIn("private", result.stderr)
             return
         self.assertEqual(0, result.returncode, result.stderr)
         report = json.loads(result.stdout)
@@ -66,6 +75,26 @@ class DraftTests(unittest.TestCase):
                      [*flags, "--answers", "missing"], [*flags[:-3], "tenant_b", "--deny", "404"]):
             self.run_cli(*args, success=False)
         self.assertFalse(self.workspace.exists())
+
+    def test_invalid_values_are_rejected_without_echo(self):
+        for value in ("", "private" * 10, "private\nrole", "unknown"):
+            flags = self.command[5:]
+            flags[flags.index("--owner") + 1] = value
+            self.run_cli(*flags, success=False)
+        self.run_cli(*self.command[5:], "404", success=False)
+        self.run_cli("--path", "/private", *self.command[7:], success=False)
+        self.assertFalse(self.workspace.exists())
+
+    def test_cleanup_after_partial_save(self):
+        first = self.run_cli(*self.command[5:])
+        spec = yaml.safe_load(Path(self.command[4]).read_bytes())
+        answers = json.loads((first / "answers.json").read_bytes())
+        original = {p.name: p.read_bytes() for p in first.iterdir()}
+        with patch.object(draft_review, "matrix", side_effect=OSError("failed report")):
+            with self.assertRaises(OSError):
+                draft_review.save_review(spec, answers, self.workspace)
+        self.assertEqual([first], list(self.workspace.iterdir()))
+        self.assertEqual(original, {p.name: p.read_bytes() for p in first.iterdir()})
 
     def test_workspace_symlink_is_refused(self):
         other = self.work / "other"
