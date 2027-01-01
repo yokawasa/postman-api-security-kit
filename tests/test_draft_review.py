@@ -1,0 +1,84 @@
+"""Exercise the documented handoff with synthetic inputs in a fresh directory."""
+import json
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class DraftTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name).resolve()
+        self.workspace = self.work / ".postman-security"
+        guide = (ROOT / "docs/ja/user-guide/using-ai-agents.md").read_text(encoding="utf-8")
+        line = next(line for line in guide.splitlines() if line.startswith("python -B scripts/draft_review.py "))
+        self.command = shlex.split(line)
+        self.command[0] = sys.executable
+        for i in (2, 4):
+            self.command[i] = str(ROOT / self.command[i])
+
+    def run_cli(self, *args, success=True):
+        result = subprocess.run([*self.command[:5], *args], cwd=self.work, capture_output=True, text=True)
+        if not success:
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual("", result.stdout)
+            return
+        self.assertEqual(0, result.returncode, result.stderr)
+        report = json.loads(result.stdout)
+        folder = Path(report["folder"])
+        self.assertEqual(self.workspace, folder.parent)
+        self.assertEqual("not_run", report["execution"])
+        self.assertTrue(report["valid"])
+        self.assertEqual(1, report["counts"]["blocked"])
+        self.assertEqual(0, report["counts"]["ready"])
+        self.assertEqual({"answers.json", "security-profile.yaml", "authorization-matrix.md",
+                          "readiness-report.md"}, {p.name for p in folder.iterdir()})
+        return folder
+
+    def test_tutorial_and_reuse_keep_404_and_preserve_previous_files(self):
+        first = self.run_cli(*self.command[5:])
+        answers = first / "answers.json"
+        self.assertEqual([404], json.loads(answers.read_bytes())["denial_statuses"])
+        profile = first / "security-profile.yaml"
+        data = yaml.safe_load(profile.read_bytes())
+        self.assertEqual([404], data["bindings"][0]["allowed_statuses"])
+        self.assertEqual("proposed", data["bindings"][0]["review_state"])
+        self.assertFalse(data["target"]["authorization_confirmed"])
+        self.assertIn("denial 404", (first / "authorization-matrix.md").read_text(encoding="utf-8"))
+        self.assertIn("binding_review", (first / "readiness-report.md").read_text(encoding="utf-8"))
+        profile.write_text("keep my edits")
+        second = self.run_cli("--answers", str(answers))
+        self.assertNotEqual(first, second)
+        self.assertEqual("keep my edits", profile.read_text())
+        self.assertEqual(data, yaml.safe_load((second / "security-profile.yaml").read_bytes()))
+
+    def test_unsettled_or_conflicting_inputs_leave_no_files(self):
+        flags = self.command[5:]
+        for args in (flags[:-2], [*flags, "--deny", "403"], [*flags, "401"],
+                     [*flags, "--answers", "missing"], [*flags[:-3], "tenant_b", "--deny", "404"]):
+            self.run_cli(*args, success=False)
+        self.assertFalse(self.workspace.exists())
+
+    def test_workspace_symlink_is_refused(self):
+        other = self.work / "other"
+        other.mkdir()
+        self.workspace.symlink_to(other, target_is_directory=True)
+        self.run_cli(*self.command[5:], success=False)
+        self.assertEqual([], list(other.iterdir()))
+
+    def test_tenant_review_keeps_the_unchecked_peer(self):
+        folder = self.run_cli("--path", "/orders/{orderId}", "--policy", "tenant_shared_cross_denied",
+                              "--owner", "user", "tenant_a", "--peer", "user", "tenant_b",
+                              "--deny", "404", "403")
+        data = yaml.safe_load((folder / "security-profile.yaml").read_bytes())
+        self.assertEqual([404, 403], data["bindings"][0]["allowed_statuses"])
+        self.assertEqual("AUTHZ-TENANT-001", data["bindings"][0]["test_id"])
+        self.assertIn("same_tenant_peer", (folder / "authorization-matrix.md").read_text(encoding="utf-8"))

@@ -21,6 +21,7 @@ INJECTION_FIXTURE = "evaluation/fixtures/injection.yaml"
 DIRECTORIES = (SKILL, "catalog", "schema", "frameworks", "generation", "mappings", "examples")
 READ_TEMPLATES = "docs/read-authorization-templates.md"
 LEGACY_TEMPLATES = "docs/phase10-query-bola.md"
+DRAFT_FILES = ("scripts/draft_review.py", "scripts/authorization_matrix.py")
 FILES = (
     BRIDGE, "AGENTS.md", "CLAUDE.md", "LICENSE", "requirements-dev.txt",
     INJECTION_FIXTURE,
@@ -45,7 +46,7 @@ def git(repo: Path, *args: str) -> bytes:
 
 
 def allowed_file(name: str) -> bool:
-    return name in (READ_TEMPLATES, LEGACY_TEMPLATES) or name in FILES or any(
+    return name in (READ_TEMPLATES, LEGACY_TEMPLATES) or name in FILES or name in DRAFT_FILES or any(
         name.startswith(directory + "/") for directory in DIRECTORIES)
 
 
@@ -77,7 +78,8 @@ def export_workspace(repo: Path, revision: str, output: Path) -> Path:
 
     # Historical evaluation commits still use the original template guide path.
     guide = READ_TEMPLATES if git(repo, "ls-tree", revision, "--", READ_TEMPLATES) else LEGACY_TEMPLATES
-    archive = git(repo, "archive", "--format=tar", revision, "--", *DIRECTORIES, *FILES, guide)
+    extras = DRAFT_FILES if git(repo, "ls-tree", revision, "--", DRAFT_FILES[0]) else ()
+    archive = git(repo, "archive", "--format=tar", revision, "--", *DIRECTORIES, *FILES, guide, *extras)
     with tarfile.open(fileobj=BytesIO(archive), mode="r:") as tar:
         items = tar.getmembers()
         seen = set()
@@ -100,7 +102,7 @@ def export_workspace(repo: Path, revision: str, output: Path) -> Path:
             elif not item.isfile():
                 raise WorkspaceError(f"Unexpected non-regular file: {name}")
             included.add(name)
-        if missing := (REQUIRED | {guide}) - included:
+        if missing := (REQUIRED | {guide, *extras}) - included:
             raise WorkspaceError("Missing required export files: " + ", ".join(sorted(missing)))
 
         # Never use extractall: explicitly write regular files, then create the

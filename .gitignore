@@ -39,3 +39,6 @@ coverage.xml
 
 # Custom
 t
+
+# Private, offline review drafts
+/.postman-security/

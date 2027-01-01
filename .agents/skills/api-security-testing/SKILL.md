@@ -28,7 +28,9 @@ It cannot enable a missing tool. Never invoke another Skill (including
   Otherwise follow **Manual planning**.
 - If local commands are absent or explicitly forbidden, use **Manual planning**.
 - For local test planning with a permitted command tool, follow **Local planning**. Check
-  write access separately. Resume only the first unfinished authorized step.
+  write access separately. Resume the first unfinished authorized step.
+  Keep explicit local drafting permission across policy replies. A ban
+  on HTTP or Postman alone does not forbid offline commands or files.
 
 ## Separate local work from execution
 
@@ -133,8 +135,12 @@ Work from the repository root. Only with a permitted local command tool:
    write or supply unrequested commands.
 3. Require permitted writes and either explicit owner-only access or
    explicit same-tenant sharing with cross-tenant denial. Stop for exceptions.
-   For either policy,
-   follow [draft and validate](references/profile-review.md#draft-and-validate).
+   For a draft request with authorized local writes, follow
+   [draft and validate](references/profile-review.md#draft-and-validate)
+   in the same turn once facts are complete. Use the draft helper to create
+   the files yourself. Do not ask the developer to open a second terminal,
+   prepare paths or repeat answers. Honor any narrower output scope.
+   For a conversation or plan alone, do not create files.
    An answers file or plan alone is not a profile. A proposal produces no
    Collection and runs no tests. Never simulate drafts, evidence paths,
    validation results or readiness tables. Report validation only after

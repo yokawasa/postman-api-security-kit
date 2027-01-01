@@ -52,6 +52,8 @@ python -B scripts/check_skill.py --claude-model claude-sonnet-4-6
 
 ## 対応するテスト候補をオフラインで解析する
 
+通常の[対話による下書き作成](using-ai-agents.md)では、方針が決まりローカルコマンドと書き込みが許可されていれば、エージェントが `scripts/draft_review.py` を実行します。現在のディレクトリの `.postman-security/` に毎回新しく保存するため、Git の除外設定が効くリポジトリ直下で使ってください。引数がシェル履歴に残ることがあるので、機密性のないラベルだけを使います。回答を再利用する場合は、方針の引数一式を `--answers` と保存済み JSON のパスに置き換えます。以下の個別コマンドは、各処理を確認したい場合や保存先を指定したい場合に使います。
+
 ```bash
 python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 ```

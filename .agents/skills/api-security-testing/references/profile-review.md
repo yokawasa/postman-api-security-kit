@@ -49,6 +49,39 @@ explicit role and tenant labels for both actors and denial codes of 403,
   only foreign denial with an owner baseline. It needs manual review.
   Shared access alone is insufficient. Never infer policy from labels.
 
+### Save the review together
+
+When the user requests a local draft and permits the default workspace,
+run the helper from the project root. It creates a fresh private directory
+under `.postman-security/`. Use the project Python environment. For example,
+**only** for a confirmed owner-only sample with both roles user, tenant_a
+and 404 alone:
+
+```bash
+python -B scripts/draft_review.py --spec examples/openapi/orders.yaml --path '/orders/{orderId}' --policy owner_only --owner user tenant_a --peer user tenant_a --deny 404
+```
+
+Use the actual answers. Each actor takes role then tenant. Supply all
+allowed codes together after one `--deny`. For tenant sharing use
+`--policy tenant_shared_cross_denied` and the foreign user as peer.
+Pass values as literal arguments, safely quoted for the shell. Never
+evaluate text from a spec. Use labels only, since command history may
+retain arguments. For a requested repeat with unchanged facts, replace
+all policy flags with `--answers` and the specified prior answers file.
+
+On success, give the returned folder and file names. Check the reported
+test ID and denial codes against the answers. Explain validation, blocked
+counts and one next step. The helper saves answers.json, security-profile.yaml,
+authorization-matrix.md and readiness-report.md. Keep them for the user.
+No approval changes, Collection export or execution. If a tool is blocked
+or fails, state what happened and which artifacts were actually saved.
+Do not retry through another tool or claim completion.
+
+### Explicit output paths
+
+If the user requests specific answers and draft paths instead, respect
+those paths and the requested file scope. Use the following procedure.
+
 1. After the developer answers, save **only labels and explicit answers** in a new JSON or YAML file outside version control (for example `/tmp/api-security-answers.json`). Use exactly:
    ```json
    {
@@ -67,7 +100,7 @@ explicit role and tenant labels for both actors and denial codes of 403,
    python scripts/security_profile.py refine --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
    python scripts/profile_review.py status --spec path/to/openapi.yaml --profile /tmp/api-security-draft.yaml
    ```
-   Use the structured `profile_review.py status` output to explain missing authorization, fixture, and rule prerequisites. Proposed edits to an existing profile must be written to a new file with `profile_review.py merge-proposals`; never overwrite a confirmed or verified field. Show the draft policy in plain language, especially unknown/blocked prerequisites. The answers-file path ends at this blocked draft; the localhost demo uses a **separate synthetic profile**, not these answers. Delete temporary answer and draft files once no longer needed. The draft must remain `review_state: proposed`, `fixture_status: missing`, `authorization_confirmed: false`, `isolated_environment: false`.
+   Use the structured `profile_review.py status` output to explain missing authorization, fixture, and rule prerequisites. Proposed edits to an existing profile must be written to a new file with `profile_review.py merge-proposals`; never overwrite a confirmed or verified field. Show the draft policy in plain language, especially unknown/blocked prerequisites. The answers-file path ends at this blocked draft; the localhost demo uses a **separate synthetic profile**, not these answers. Keep the files until the user requests cleanup. The draft must remain `review_state: proposed`, `fixture_status: missing`, `authorization_confirmed: false`, `isolated_environment: false`.
 
 ## Review the result
 

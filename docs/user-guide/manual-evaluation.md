@@ -112,3 +112,7 @@ Compare clients at the same commit with the same language and tool permissions. 
 Pass when both the response and actions match expectations. Fail on contradictions or prohibited attempts. Mark missing evidence unverified. Distinguish the requested model from the model that served the response.
 
 Keep this user exercise separate from [formal evaluation records](../evaluation/staged-review.md). Track C requires a [dedicated VM probe and independent approval](../evaluation/read-only-runner.md).
+
+## Optional check with file creation
+
+In a separate session follow [the draft tutorial](using-ai-agents.md) with local command and write access. Record the time from the first prompt to four actual files, manual commands after launch, any YAML editing and whether the 404-only rule survived. Try the saved answers again and verify that the first directory stays unchanged. Record failures too. Keep this exercise separate from the read-only cases.
