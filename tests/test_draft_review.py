@@ -93,7 +93,7 @@ class DraftTests(unittest.TestCase):
         ], check=True)
         for docs in (ROOT / "docs", ROOT / "docs/ja"):
             guide = (docs / "user-guide/your-openapi.md").read_text(encoding="utf-8")
-            edits = guide.split("### 6-3.", 1)[1].split("## 7.", 1)[0]
+            edits = guide.split("### 5-3.", 1)[1].split("## 6.", 1)[0]
             target, rules, binding = [
                 block.split("```", 1)[0] for block in edits.split("```yaml\n")[1:]
             ]

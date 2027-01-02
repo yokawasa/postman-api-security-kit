@@ -99,7 +99,7 @@ The [local demo](getting-started.md) compares correct access controls with fault
 
 Use the draft you checked in step 3 to request the same order as the owner and as another user. You can skip A. [Set up Postman CLI](installation.md) and proceed only if you have permission to contact the local sample API and run Postman CLI.
 
-Exit the agent session and follow [steps 6–9 of the shared orders walkthrough](your-openapi.md#order-demo). In step 6-2 choose the AI agent starting point. Use a copy of your draft to generate the Collection, run it and check the results.
+Exit the agent session and follow [steps 5–8 of the shared orders walkthrough](your-openapi.md#order-demo). In step 5-2 choose the AI agent starting point. Use a copy of your draft to generate the Collection, run it and check the results.
 
 ### C. Test your project's API
 

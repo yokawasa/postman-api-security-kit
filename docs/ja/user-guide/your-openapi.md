@@ -1,14 +1,27 @@
-# OpenAPI 仕様書から認可テストの候補と不足情報を確認する
+# OpenAPI 仕様書から認可テストを作成し、ローカルで実行する
 
 [ユーザーガイド](README.md) · [English](../../user-guide/your-openapi.md)
 
-注文番号から注文を取得する API があるとします。仕様書には取得方法が書かれていても、「注文した本人以外にも見せてよいか」までは分からないことがあります。
+注文番号を指定したとき、注文した本人だけが内容を読めるでしょうか。このガイドでは、OpenAPI 仕様書からテストの候補を探し、閲覧ルールを設定して、本人と別の利用者で結果を比較します。
 
-この手順では、仕様書から**どの操作をテストできそうか**を探し、**テストを作る前に何を確認すべきか**を調べます。たとえば、別の利用者が同じ注文を読めないことを検証するには、誰の注文か、誰に閲覧を許すか、拒否時に何を返すかを決める必要があります。
+## 作業の全体像
 
-手順1〜5はオフラインで進めます。AI、Postman、起動中の API は不要です。注文サンプルでは、最初の Collection は空になります。**[手順6〜9](#order-demo)では、注文の閲覧ルールを1件確認し、テストを再生成して手元のサンプル API で実行します。**
+**付属の注文サンプル**では手順1〜8を通して試せます。**自分の API 仕様書**を使う場合は手順1〜4で不足情報を確認します。ここまでは AI、Postman、起動中の API は不要です。[AI エージェントのガイド](using-ai-agents.md)で注文のドラフトを確認した方は、[手順5](#order-demo)から始めてください。
 
-## 1. 読み込む仕様書と保存先を決める
+| 手順 | 内容 |
+| --- | --- |
+| 1 | [OpenAPI 仕様書を指定する](#step-1) |
+| 2 | [テスト候補を確認する](#step-2) |
+| 3 | [Security Profile のドラフトを作成する](#step-3) |
+| 4 | [Security Profile を検証し、不足情報を確認する](#step-4) |
+| 5 | [Security Profile に認可ルールとテストデータを設定する](#order-demo) |
+| 6 | [Postman Collection を生成する](#step-6) |
+| 7 | [Postman CLI でテストを実行する](#step-7) |
+| 8 | [テスト結果を確認する](#step-8) |
+
+<a id="step-1"></a>
+
+## 1. OpenAPI 仕様書を指定する
 
 [初期設定](installation.md)を済ませ、リポジトリ直下でターミナルを開きます。最後まで同じターミナルを使います。
 
@@ -24,7 +37,9 @@ echo "$work"
 
 `$spec` は入力ファイル、`$work` は新しい一時フォルダです。表示されたパスを控えてください。別の仕様書に切り替えるときは手順1からやり直し、出力を分けます。
 
-## 2. テストしたい操作を探す
+<a id="step-2"></a>
+
+## 2. テスト候補を確認する
 
 まず仕様書だけを読みます。結果はターミナルに表示されます。
 
@@ -57,7 +72,9 @@ Profile: not supplied. Review and fixture counts unknown.
 
 **自分の操作が表示されない場合**も、手順3でより広い候補一覧を確認できます。表示されなかった操作に、似た操作のルールを当てはめないでください。
 
-## 3. 候補を設定ファイルに書き出す
+<a id="step-3"></a>
+
+## 3. Security Profile のドラフトを作成する
 
 閲覧ルールやテスト用データを記録する設定ファイルを Security Profile と呼びます。`init` で仕様書からドラフトを作ります。
 
@@ -75,7 +92,9 @@ echo "$profile"
 
 **初回は編集せずに次へ進みます。** 自分の仕様書ではメソッドとパスの両方で探してください。ここにも該当する操作がなければ、自動で候補を提案できていません。仕様書の `paths` と[対応するテスト](generating-tests.md)を確認し、対象が分かるまでルールの確定は保留します。
 
-## 4. 設定の正しさと準備状況を別々に確認する
+<a id="step-4"></a>
+
+## 4. Security Profile を検証し、不足情報を確認する
 
 まず、設定の書き方と仕様書との対応を検証します。
 
@@ -99,58 +118,33 @@ Distinct unverified fixtures: 20
 
 19件の対応付けがすべて確認待ちで、準備済みは0件です。`fixtures` はテスト用の利用者や注文などのデータです。同じデータを複数のテストで使っても1回だけ数えます。**設定の形式が正しくても、閲覧ルールやデータが確認済みとは限りません。**
 
-## 5. テストの生成を試し、結果を確認する
-
-今の設定から Postman 用のテスト一式（Collection）をどこまで作れるか確認します。API にリクエストは送りません。**再生成するときは、先頭行を `package="$work/package-2"` など、まだ存在しないフォルダ名に変更してください。**
-
-```bash
-package="$work/package"
-python scripts/generate_postman.py --spec "$spec" --profile "$profile" --output "$package"
-echo "$package"
-```
-
-注文サンプルで `Generated scenarios: 0 (0 requests)` と表示されたら、生成処理は完了しています。同じ出力の `blocked=19` は確認待ちの19件、`unbound=36` は設定に対応付けがない36件です。
-
-表示されたフォルダの **`coverage-manifest.json`** をエディタで開きます。
-
-1. `"outcomes"` を検索し、その中で `"test_id": "AUTHZ-OBJ-001"` を探します。冒頭の対応テスト一覧にも同じ番号があるので注意してください。
-2. `operation` が `GET /orders/{orderId}` であることを確認します。
-3. `"status": "blocked"` の下にある `unmet_requirements` を読みます。ここに生成を止めた理由が並びます。
+出力の `Missing` 行は、設定全体で不足している情報の一覧です。各項目について、次の点を確認します。
 
 | 不足項目 | API 担当者やテスト環境の管理者に確認すること |
 | --- | --- |
 | `binding_review` | 注文した本人だけが閲覧できるのか。同じ会社の利用者にも共有するのか。拒否時は 403、404、または両方のどれを許すか。 |
-| `actor_fixture:owner`、`actor_fixture:non_owner` | 本人と別の利用者を表すテスト用アカウントがあり、ロールと所属先を確認できるか。 |
-| `resource_fixture:owner_resource` | 本人が所有するテスト用の注文を用意できるか。 |
+| `actor_fixture` | 本人と別の利用者を表すテスト用アカウントがあり、ロールと所属先を確認できるか。 |
+| `resource_fixture` | 本人が所有するテスト用の注文を用意できるか。 |
 | `isolated_environment`、`target_authorization` | 環境が隔離されているか。誰がどの範囲のテストを許可したか。 |
+| `mutation_isolation_review` | 更新や削除を試す場合にデータを隔離できるか。今回の注文の読み取りには不要です。 |
 
-自分の API では、手順3の `test_id`、メソッド、パスがすべて一致する項目を確認します。同じテストが複数の操作に対応する場合があります。
+**注文サンプルでは、ここで `ready=0` でも正常です。** 次の手順では、19件の候補のうち注文を1件取得する操作だけに絞り、閲覧ルールとテストデータを設定します。
 
-注文サンプルでは同じフォルダの `security.collection.json` は `"item": []` になります。`security.environment.json` は実行時の値を入れるファイルで、初期値は空です。最初の生成結果はそのまま残します。後で値を入れたコピーは Git の管理外で非公開にしてください。
+**自分の API を使っている場合はここで終了です。手順5〜8は注文サンプル専用です。** 件数は仕様書により変わります。対象の操作と不足項目を控え、上の表を使って確認します。回答を得たら[設定項目の説明](security-profile.md)と[記入例](../../../examples/security-profile.example.yaml)を参照して `profile.yaml` を編集し、手順4から再開します。トークンや実際の ID は書かず、不明な項目は未確定のままにします。テストを生成するためだけに承認フラグを変更しないでください。
 
-### オフライン解析の確認ポイント
-
-**注文サンプル**では、次の3つを確認して手順6に進みます。
-
-- [ ] 注文を1件取得する操作と、本人以外の閲覧を拒否する候補を見つけた。
-- [ ] `profile.yaml` は `valid` でも、ルールは `proposed` のままだと確認できた。
-- [ ] Collection が空の理由を `unmet_requirements` から1つ説明できる。
-
-**自分の API を使っている場合はここで終了です。手順6〜9は注文サンプル専用です。** 件数は仕様書により変わります。対象の操作と不足項目を控え、上の表を使って確認します。回答を得たら[設定項目の説明](security-profile.md)と[記入例](../../../examples/security-profile.example.yaml)を参照して `profile.yaml` を編集し、手順4から再開します。トークンや実際の ID は書かず、不明な項目は未確定のままにします。テストを生成するためだけに承認フラグを変更しないでください。
-
-**後日再開する場合**は、リポジトリ直下で `source .venv/bin/activate` を実行します。`spec` に仕様書のパス、`work` に作業フォルダのパス、`profile` に保存した設定ファイルのパスを再設定します。`init` は繰り返さず、手順4で検証した後、手順5で新しい出力先を指定します。
+**後日再開する場合**は、リポジトリ直下で `source .venv/bin/activate` を実行します。`spec` に仕様書のパス、`work` に作業フォルダのパス、`profile` に保存した設定ファイルのパスを再設定します。`init` は繰り返さず、手順4で再検証します。確認が済んだら[自分の API 用のテスト生成](generating-tests.md)に進みます。
 
 作業フォルダは一時保存です。設定とレポートには操作パスなどが含まれます。必要なファイルは許可された非公開の場所に保管してください。
 
 <a id="order-demo"></a>
 
-## 6. 注文サンプルの閲覧ルールとテストデータを設定する
+## 5. Security Profile に認可ルールとテストデータを設定する
 
 **ここからは、付属の `examples/openapi/orders.yaml` と自分で起動するサンプル API だけを使います。** 注文 `order-1001` は本人だけが閲覧でき、別の利用者には 404 を返すルールをテストします。[Postman CLI の準備](installation.md)を済ませ、ローカルでの実行が許可されている場合だけ進めてください。
 
 以降、今使っているターミナルを **B** と呼びます。**A** をもう1つ開き、どちらもリポジトリ直下で操作します。
 
-### 6-1. ターミナル A でサンプル API を起動する
+### 5-1. ターミナル A でサンプル API を起動する
 
 ```bash
 source .venv/bin/activate
@@ -159,23 +153,23 @@ python examples/demo/server.py --mode secure-404 --port 8765
 
 `Local demo: http://127.0.0.1:8765 (mode=secure-404)` と表示されたら、起動したままにします。`secure-404` は別の利用者に 404 を返すモードです。起動できなかった場合は先に進まず、ポート 8765 が空いているか確認してください。
 
-### 6-2. ターミナル B でドラフトをコピーする
+### 5-2. ターミナル B でドラフトをコピーする
 
 自分の開始地点に合う **どちらか一方** を実行します。
 
-**このページの手順5から来た場合**は、先ほどの `profile.yaml` を使います。
+**このページの手順4から来た場合**は、先ほどの `profile.yaml` を使います。
 
 ```bash
 draft="$profile"
 ```
 
-**[AI エージェントのガイド](using-ai-agents.md)から来た場合**は、手順1〜5を省略します。`draft-xxxxxxxx` を確認済みのフォルダ名に置き換えます。
+**[AI エージェントのガイド](using-ai-agents.md)から来た場合**は、手順1〜4を省略します。`draft-xxxxxxxx` を確認済みのフォルダ名に置き換えます。
 
 ```bash
 draft=".postman-security/draft-xxxxxxxx/security-profile.yaml"
 ```
 
-ここからは共通です。新しい一時フォルダにコピーし、表示されたファイルだけを編集します。元のドラフトと最初の生成結果は残ります。
+ここからは共通です。新しい一時フォルダにコピーし、表示されたファイルだけを編集します。元のドラフトは残ります。
 
 ```bash
 source .venv/bin/activate
@@ -185,7 +179,7 @@ cp "$draft" "$demo/profile.yaml" && echo "$demo/profile.yaml"
 
 パスが表示されなければ先に進まず、`echo "$draft"` でコピー元を確認してください。
 
-### 6-3. コピーをエディタで開き、接続先と利用者を確認する
+### 5-3. コピーをエディタで開き、接続先と利用者を確認する
 
 [サンプル API の定義](../../../examples/demo/server.py)で、注文 `order-1001` の所有者が `owner` で、`demo-owner-token` と `demo-peer-token` が別の利用者を表すことを確認します。自分で起動した隔離されたデモに限り、実行許可とデータを確認できた場合だけ次の変更を行います。実 API にこれらの値を流用しないでください。
 
@@ -207,7 +201,7 @@ target:
 | `actors` → `non_owner` | `role: user`、`tenant: tenant_a`、`fixture_status: verified` |
 | `resources` → `owner_resource` | `owner_actor: owner`、`tenant: tenant_a`、`fixture_status: verified` |
 
-### 6-4. 本人の許可と別の利用者の拒否を設定する
+### 5-4. 本人の許可と別の利用者の拒否を設定する
 
 `authorization: []` を次の内容に置き換えます。AI 経由ですでに2件ある場合は、内容を照合し、重複して追加しません。
 
@@ -243,7 +237,11 @@ python scripts/security_profile.py validate --spec examples/openapi/orders.yaml 
 
 `"valid": true` を確認します。エラーが出たら YAML の字下げや、同じ項目を二重に追加していないかを確認してください。
 
-## 7. Collection を再生成し、中身を確認する
+<a id="step-6"></a>
+
+## 6. Postman Collection を生成する
+
+ターミナル B で、手順5で検証した設定と注文の仕様書からテストを作ります。ここではまだ API にリクエストを送りません。
 
 ```bash
 python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
@@ -251,12 +249,14 @@ python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
 echo "$demo/package/security.collection.json"
 ```
 
-- `Generated scenarios: 1 (2 requests)` と表示されます。手順5から進んだ場合は、残り18件が `blocked` でも正常です。今回は1件だけを確認しました。
+- `Generated scenarios: 1 (2 requests)` と表示されます。手順4から進んだ場合は、残り18件が `blocked` でも正常です。今回は1件だけを確認しました。
 - 表示されたファイルを開き、`item` の中に `AUTHZ-OBJ-001` と、`Owner baseline`、`Non-owner access` の2つの GET リクエストがあることを確認します。
 
-0件の場合は `$demo/package/coverage-manifest.json` の `unmet_requirements` を手順5の表と照合してください。再生成時は新しい出力先を使い、手順8でも同じパスを指定します。
+**1シナリオ・2リクエスト**を確認できたら手順7へ進みます。0件なら、[Collection が空の場合](#empty-collection)を確認してください。
 
-## 8. Postman CLI でサンプル API にリクエストを送る
+<a id="step-7"></a>
+
+## 7. Postman CLI でテストを実行する
 
 ターミナル A で起動したサーバーが動いていることを確認します。
 
@@ -264,9 +264,9 @@ echo "$demo/package/security.collection.json"
 curl --noproxy '*' -fsS http://127.0.0.1:8765/health
 ```
 
-応答の `service` が `postman-api-security-kit-demo`、`mode` が `secure-404` の場合だけ進みます。通信に失敗した場合や値が違う場合はテストを実行せず、6-1 の起動状態を確認してください。
+応答の `service` が `postman-api-security-kit-demo`、`mode` が `secure-404` の場合だけ進みます。通信に失敗した場合や値が違う場合はテストを実行せず、5-1 の起動状態を確認してください。
 
-生成された環境ファイルの値は空なので、次の `--env-var` で接続先、2人の架空のトークン、注文番号、本人専用の確認用文字列を渡します。
+生成された `security.environment.json` の値は空です。値を入れたコピーは Git の管理外で非公開にしてください。今回は次の `--env-var` で接続先、2人の架空のトークン、注文番号、本人専用の確認用文字列を渡します。
 
 ```bash
 postman collection run "$demo/package/security.collection.json" \
@@ -279,7 +279,9 @@ postman collection run "$demo/package/security.collection.json" \
   --no-report-events --ignore-redirects
 ```
 
-## 9. 結果を確認し、サーバーを停止する
+<a id="step-8"></a>
+
+## 8. テスト結果を確認する
 
 ターミナル B で、2件の GET の応答と各検証の `Pass` 表示を確認します。確認用文字列の有無は Postman が自動で検証します。
 
@@ -296,9 +298,19 @@ postman collection run "$demo/package/security.collection.json" \
 | 症状 | 対処 |
 | --- | --- |
 | `Cannot assess readiness` | `echo "$spec"` でパスを確認し、別のターミナルで手順1〜2をサンプルで試します。自分のファイルだけ失敗する場合は、バージョン、YAML の構文、参照先（`$ref`）を確認します。手順4だけ失敗する場合は仕様書と設定の組み合わせを確認します。 |
-| 出力先が既にある | 編集済みの設定には `init` を再実行しません。再生成時は手順5の先頭行を `package="$work/package-2"` など未使用の名前に変更します。 |
+| 出力先が既にある | 編集済みの設定には `init` を再実行しません。手順6をやり直す場合は、手順6と7の `$demo/package` を両方とも `$demo/package-2` など未使用の名前に置き換えます。 |
 | `unbound` または `unsupported` | 前者はテスト定義に対応する設定がありません。後者は生成処理がその条件に対応していません。`reason` を読み、[テスト生成の説明](generating-tests.md)で対応範囲を確認します。 |
 | `ready` や `generated` が出た | `ready` は設定上の準備完了、`generated` はテスト作成済みです。どちらも実行許可やテスト合格を意味しません。[結果の読み方](interpreting-results.md)を確認してください。 |
+
+<a id="empty-collection"></a>
+
+### Collection が空の場合
+
+`Generated scenarios: 0 (0 requests)` と表示され、`security.collection.json` が `"item": []` なら、テストは入っていません。手順7に進まず、`$demo/package/coverage-manifest.json` を開きます。
+
+1. `"outcomes"` の中で `"test_id": "AUTHZ-OBJ-001"` を探し、対象が `GET /orders/{orderId}` か確認します。
+2. `status` が `blocked` なら `unmet_requirements` を読みます。`binding_review` は手順5-4のルール、`actor_fixture:owner` などのテストデータと `target_authorization`、`isolated_environment` は手順5-3の設定を確認します。ほかの状態は上の表と `reason` を参照してください。
+3. コピーを修正して手順5-4の検証をやり直し、手順6で新しい出力先に生成します。実際に確認できていない項目は承認しないでください。
 
 ## 補足：別の設定と比較する
 
