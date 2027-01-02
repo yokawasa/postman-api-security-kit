@@ -95,26 +95,29 @@ class DraftTests(unittest.TestCase):
             guide = (docs / "user-guide/your-openapi.md").read_text(encoding="utf-8")
             edits = guide.split("### 6-3.", 1)[1].split("## 7.", 1)[0]
             target, rules, binding = [
-                yaml.safe_load(block.split("```", 1)[0]) for block in edits.split("```yaml\n")[1:]
+                block.split("```", 1)[0] for block in edits.split("```yaml\n")[1:]
             ]
             for draft in (agent, starter):
                 with self.subTest(language=docs.name, source=draft.name):
-                    profile = yaml.safe_load(draft.read_bytes())
-                    profile.update(target)
-                    for actor in ("owner", "non_owner"):
-                        profile["actors"][actor].update(role="user", tenant="tenant_a", fixture_status="verified")
-                    profile["resources"]["owner_resource"].update(
-                        owner_actor="owner", tenant="tenant_a", fixture_status="verified")
+                    original = draft.read_text(encoding="utf-8")
+                    text = original[:original.index("target:")] + target + original[original.index("actors:"):]
+                    for key in ("owner", "non_owner", "owner_resource"):
+                        start = text.index(f"  {key}:\n")
+                        end = text.index("\n", text.index("fixture_status:", start))
+                        entry = text[start:end].replace("role: unreviewed", "role: user")
+                        entry = entry.replace("owner_actor: null", "owner_actor: owner")
+                        entry = entry.replace("tenant: null", "tenant: tenant_a")
+                        text = text[:start] + entry.replace("fixture_status: missing", "fixture_status: verified") + text[end:]
                     if draft == agent:
-                        self.assertEqual(rules["authorization"], profile["authorization"])
+                        self.assertIn(rules, text)
                     else:
-                        self.assertEqual([], profile["authorization"])
-                        profile.update(rules)
-                    first = profile["bindings"][0]
-                    self.assertEqual("AUTHZ-OBJ-001", first["test_id"])
-                    first.update(binding)
+                        text = text.replace("authorization: []\n", rules)
+                    # Paste the snippet verbatim so incorrect indentation fails validation.
+                    header = "- test_id: AUTHZ-OBJ-001\n  operation:\n    method: GET\n    path: /orders/{orderId}\n"
+                    start = text.index("  review_state: proposed", text.index(header))
+                    end = text.index("\n", text.index("  reason:", start)) + 1
                     copy = self.work / "profile.yaml"
-                    copy.write_text(yaml.safe_dump(profile), encoding="utf-8")
+                    copy.write_text(text[:start] + binding + text[end:], encoding="utf-8")
                     package = self.work / (docs.name + draft.stem)
                     subprocess.run([
                         sys.executable, str(ROOT / "scripts/generate_postman.py"),
@@ -126,7 +129,14 @@ class DraftTests(unittest.TestCase):
                     blocked = sum(row["status"] == "blocked" for row in manifest["outcomes"])
                     self.assertEqual(18 if draft == starter else 0, blocked)
                     collection = (package / "security.collection.json").read_text(encoding="utf-8")
-                    self.assertIn("const accepted = [404];", collection)
+                    owner, peer = json.loads(collection)["item"][0]["item"]
+                    self.assertIn("Owner baseline", owner["name"])
+                    self.assertIn("Non-owner access", peer["name"])
+                    self.assertEqual(3, collection.count("pm.test("))
+                    self.assertIn(").to.include(canary);", json.dumps(owner))
+                    self.assertIn(").not.to.include(canary);", json.dumps(peer))
+                    self.assertIn("const accepted = [404];", json.dumps(peer))
+                    self.assertEqual(original, draft.read_text(encoding="utf-8"))
 
     def test_tutorial_and_reuse_keep_404_and_preserve_previous_files(self):
         first = self.run_cli(*self.command[5:])
