@@ -21,13 +21,13 @@ The agent will use the project’s instructions (a Skill). The model provider ma
 
 Send this request first.
 
-> Use the api-security-testing Skill to read examples/openapi/orders.yaml. Ask me who should be able to look up one order by its order number. Use my answers to create a test configuration file and a table I can review. You may run the necessary commands on my computer, save the files in a new folder and check the configuration. Tell me where you saved them and what you checked. Do not change existing files or approvals, contact the API or run Postman.
+> Use the api-security-testing Skill to read examples/openapi/orders.yaml. Ask me who should be able to look up one order by its order number. Use my answers to create a test configuration file and a table I can review. On my computer, you may only inspect the specification (skill_workflow.py inspect) and create and validate the configuration (draft_review.py). Save files only in a new folder under .postman-security/. Tell me where you saved them and what you checked. Do not change existing files or approvals, contact the API or run Postman.
 
 When asked who may view an order, use these fictional answers. The two people are the person who placed the order and another user at the same company.
 
 > Only the person who placed the order may view it. Another user looking up the same order must always get 404 (Not Found). Both have the role user and work for the same company (tenant tenant_a). Test data is unverified and API execution is unauthorized.
 
-**If your client asks for permission**, check that the proposed commands match these steps. The agent runs them for you.
+**If your client asks for permission**, check that the proposed commands and destination match these steps. The agent runs them for you.
 
 - `skill_workflow.py inspect` reads the specification to find supported operations. `GET /orders/{orderId}` means “look up one order by its order number”.
 - `draft_review.py` builds the configuration from your answers, checks its format and consistency with the specification and saves four new files under `.postman-security/`.
@@ -51,7 +51,7 @@ Each run gets a fresh folder and keeps earlier drafts. Git ignores these files. 
 
 If your previous request prohibited commands or writes, change the scope in the same conversation.
 
-> Use my earlier answers to create a test configuration file and a table of order access rules. For this sample I now permit the necessary commands on my computer, saving files in a new folder and checking the configuration. Show the location and results. Do not change existing files or approvals, contact the API or run Postman.
+> Use my earlier answers to create a test configuration file and a table of order access rules. On my computer, you may only inspect the specification (skill_workflow.py inspect) and create and validate the configuration (draft_review.py). Save files only in a new folder under .postman-security/. Show the location and results. Do not change existing files or approvals, contact the API or run Postman.
 
 A prompt cannot enable unavailable client tools. Check [Skill discovery](agent-skill.md#skill-check) and permissions. If you prefer to keep the agent read-only but can create files locally, exit the session and run this single command in the same terminal.
 
