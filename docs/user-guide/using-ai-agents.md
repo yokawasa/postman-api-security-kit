@@ -87,10 +87,43 @@ Repeat step 3 in the new folder.
 | `answers.json` | Saved answers. In a later session, supply the same spec and the path to this file to recreate the configuration from those answers. This cannot restore direct edits to the configuration. |
 | `security-profile.yaml` | The test configuration (Security Profile) used for test generation. `proposed` means it awaits human review. |
 
-## 4. Next steps
+## 4. Choose your next step
 
-- Run tests with the supplied sample data in the [local demo](getting-started.md).
-- [Generate a Postman Collection](generating-tests.md) from a configuration reviewed by a person.
+**Pick one option. You can skip straight to B** to try the order rules you checked in step 3.
+
+### A. Explore a prepared example
+
+The [local demo](getting-started.md) compares correct access controls with faulty ones. It uses its own configuration, so you can leave your draft aside. Python-only examples are available if you do not have Postman CLI.
+
+### B. Test order access with your draft (recommended)
+
+Choose this after completing step 3 if you can authorize local sample API calls and Postman CLI execution. [Set up Postman CLI](installation.md) first.
+
+Exit the agent session. In the same terminal, run this command from the repository root. Replace `draft-xxxxxxxx` with the folder name you opened in step 3.
+
+```bash
+python examples/demo/run_order_draft.py ".postman-security/draft-xxxxxxxx"
+```
+
+The command starts a sample API on your computer (`127.0.0.1`), generates and runs a Postman Collection from your draft’s `security-profile.yaml`, then stops the server. You can skip A. Only an in-memory copy receives synthetic account and order fixtures and demo-specific approvals. Your original configuration stays unchanged, so the step 3 report still shows `blocked = 1`.
+
+**Check the result.** Look for all three lines to confirm success.
+
+```text
+Execution: passed
+Generated scenarios: 1 (2 requests)
+JUnit assertions: 3 reported, 3 passed, 0 failed, 0 errors, 0 skipped
+```
+
+The checks verify that the owner can retrieve the order, the other user receives 404 and the response to that user contains no owner-only marker. The `unknown` line refers to catalog-level scenario counts. Use the three lines above for this exercise.
+
+In the temporary folder printed after `Demo output`, open `package/security.collection.json` for the tests and `results/security-execution.json` for the results. Repeat the command for another run.
+
+The demo accepts only the unchanged configuration generated from the step 2 example. If you see `Demo stopped`, check the folder name, draft contents and Postman CLI setup. For unexpected results, see [Interpreting results](interpreting-results.md).
+
+### C. Test your project's API
+
+[Analyze your OpenAPI file offline](your-openapi.md) and review the rules with the API owner. Verify test fixtures, isolation and permission separately before [generating a Postman Collection](generating-tests.md). Never reuse demo approvals or environment files.
 
 ## If you received only a plan
 

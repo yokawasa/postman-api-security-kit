@@ -20,8 +20,8 @@ from generate_postman import GenerationError
 
 
 @contextmanager
-def demo(mode):
-    server = create_server(mode, port=0)
+def demo(mode, *, hide_order=False):
+    server = create_server(mode, port=0, hide_order=hide_order)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
     try:
@@ -77,6 +77,24 @@ class DemoAPITests(unittest.TestCase):
             self.assertNotIn(DEMO_CANARY, content)
             self.assertEqual(401, request(port, "bad-token")[0])
             self.assertEqual(401, request(port, None)[0])
+
+    def test_tutorial_hides_order_and_rejects_unreviewed_changes(self):
+        with demo("secure", hide_order=True) as port, tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(200, request(port, OWNER_TOKEN)[0])
+            status, body = request(port, PEER_TOKEN)
+            self.assertEqual(404, status)
+            self.assertNotIn(DEMO_CANARY, body)
+            folder = Path(tmp)
+            output = folder / "package"
+            with self.assertRaises(ValueError):
+                prepare(port, output, order_draft=folder)
+            (folder / "security-profile.yaml").write_bytes(
+                (ROOT / "examples/security-profile.example.yaml").read_bytes())
+            with self.assertRaisesRegex(ValueError, "unchanged"):
+                prepare(port, output, order_draft=folder)
+            with self.assertRaisesRegex(ValueError, "one demo scenario"):
+                prepare(port, output, order_draft=folder, query_id=True)
+            self.assertFalse(output.exists())
 
     def test_vulnerable_reveals_owner_record_to_peer(self):
         with demo("vulnerable") as port:

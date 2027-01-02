@@ -87,10 +87,43 @@ claude
 | `answers.json` | 回答の記録。次回、同じ仕様書とこのファイルのパスを指定すると、同じ回答から設定を再作成できます。設定に直接加えた編集は復元できません。 |
 | `security-profile.yaml` | テスト生成に使う設定ファイル（Security Profile）。`proposed` は人による確認待ちを示します。 |
 
-## 4. 次のステップ
+## 4. 次のステップを選ぶ
 
-- [ローカルデモ](getting-started.md)で、用意されたサンプルデータを使ってテストを実行する。
-- 人が確認した設定から [Postman Collection を生成する](generating-tests.md)。
+**A〜C は選択肢です。順番に進める必要はありません。** 手順3で確認した注文のルールを試すなら、B に進んでください。
+
+### A. 用意された例でテストを体験する
+
+[ローカルデモ](getting-started.md)では、アクセス制御が正しい場合と不備がある場合の違いを比較できます。専用の設定を使うので、今回の下書きは不要です。Postman CLI がない場合も、Python だけで試せる例があります。
+
+### B. 今回の下書きで注文の閲覧をテストする（推奨）
+
+手順3の確認が終わり、手元のサンプル API への通信と Postman CLI の実行を許可できる場合に選びます。[Postman CLI の準備](installation.md)を済ませてください。
+
+AI とのセッションを終了し、同じターミナルでリポジトリ直下から次のコマンドを実行します。`draft-xxxxxxxx` は手順3で開いた実際のフォルダ名に置き換えてください。
+
+```bash
+python examples/demo/run_order_draft.py ".postman-security/draft-xxxxxxxx"
+```
+
+このコマンドは、手元の PC（`127.0.0.1`）でサンプル API を起動し、下書きの `security-profile.yaml` から Postman Collection を生成・実行して、サーバーを停止します。A の起動は不要です。架空の利用者と注文データ、デモ専用の承認情報はメモリ上のコピーにだけ補います。元の設定は変更しないため、手順3のレポートは `blocked = 1` のままです。
+
+**結果の見方** — 次の3行が表示されれば成功です。
+
+```text
+Execution: passed
+Generated scenarios: 1 (2 requests)
+JUnit assertions: 3 reported, 3 passed, 0 failed, 0 errors, 0 skipped
+```
+
+本人が注文を取得できること、別の利用者には 404 が返ること、その応答に本人専用の確認用文字列が含まれないことを確認しています。`unknown` はカタログ単位の合否を集計していないという意味です。今回の判定には上の3行を使います。
+
+`Demo output` に表示された一時フォルダの `package/security.collection.json` がテスト本体、`results/security-execution.json` が実行結果です。再実行するときは同じコマンドを使います。
+
+このデモは手順2の例どおりに生成した未編集の設定だけを受け付けます。`Demo stopped` が表示されたら、フォルダ名、下書きの内容、Postman CLI の準備を確認してください。結果が期待と違う場合は[結果の読み方](interpreting-results.md)を参照してください。
+
+### C. 自分のプロジェクトの API でテストする
+
+[自分の OpenAPI ファイルをオフラインで解析](your-openapi.md)し、担当者と閲覧ルールを確認します。テスト用データ、隔離環境、実行許可を個別に確認してから、[Postman Collection を生成](generating-tests.md)します。デモの承認設定や環境ファイルは流用しないでください。
 
 ## 計画だけで終わった場合
 

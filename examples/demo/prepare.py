@@ -15,10 +15,13 @@ import sys
 from urllib.error import URLError
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from generate_postman import generate, write_package, GenerationError
 from plan_applicability import parse_yaml
+from skill_workflow import propose
 from server import ADMIN_TOKEN, MEMBER_TOKEN, REPORT_MARKER, DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
 
 
@@ -45,14 +48,40 @@ def assert_demo(port: int) -> str:
     return base
 
 
+def _tutorial_profile(folder: Path, sample: dict) -> dict:
+    actor = {"role": "user", "tenant": "tenant_a"}
+    answers = {
+        "operation": {"method": "GET", "path": "/orders/{orderId}"},
+        "policy": "owner_only", "owner": actor, "peer": actor.copy(),
+        "denial_statuses": [404],
+    }
+    expected = propose(parse_yaml(ROOT / "examples/openapi/orders.yaml"), answers, ROOT)
+    # Compare before parsing. Never take a target, credentials or arbitrary YAML
+    # from outside the fixed synthetic exercise.
+    path = folder / "security-profile.yaml"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Select the draft folder containing security-profile.yaml.")
+    reference = yaml.safe_dump(expected, allow_unicode=True, sort_keys=False)
+    with path.open(encoding="utf-8") as stream:
+        saved = stream.read(len(reference) + 1)
+    if saved != reference:
+        raise ValueError("Expected the unchanged step 3 order draft (owner only, 404 only).")
+    profile = yaml.safe_load(saved)
+    # Supply only the local demo's review metadata. Never persist the change.
+    for key in ("review_state", "oracle", "isolation_verified"):
+        profile["bindings"][0][key] = sample["bindings"][0][key]
+    return profile
+
+
 def prepare(port: int, output: Path, *, query_id: bool = False,
             tenant_id: bool = False, shared_read: bool = False, list_scope: bool = False,
-            fields: str | None = None, role_read: bool = False) -> dict:
+            fields: str | None = None, role_read: bool = False,
+            order_draft: Path | None = None) -> dict:
     base = assert_demo(port)
     tenant_id = tenant_id or shared_read
     if fields not in (None, "detail", "list"):
         raise ValueError("Invalid field scenario")
-    if sum((query_id, tenant_id, list_scope, role_read, bool(fields))) > 1:
+    if sum((query_id, tenant_id, list_scope, role_read, bool(fields), order_draft is not None)) > 1:
         raise ValueError("Select only one demo scenario")
     profile_name = ("security-profile-role.example.yaml" if role_read else
                     f"security-profile-field-{fields}.example.yaml" if fields else
@@ -70,6 +99,8 @@ def prepare(port: int, output: Path, *, query_id: bool = False,
         profile["bindings"][0]["isolation_verified"] = True
     if shared_read:
         profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
+    if order_draft is not None:
+        profile = _tutorial_profile(order_draft, profile)
     profile["target"].update(
         base_url=base, authorization_confirmed=True, isolated_environment=True,
         notes="Approved exclusively for the operator-started synthetic loopback demonstration."

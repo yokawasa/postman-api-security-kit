@@ -22,6 +22,29 @@ from plan_applicability import parse_yaml
 @unittest.skipUnless(os.environ.get("RUN_POSTMAN_SMOKE") == "1" and shutil.which("postman"),
                      "Set RUN_POSTMAN_SMOKE=1 with Postman CLI installed")
 class PostmanRuntimeTests(unittest.TestCase):
+    def test_order_draft_walkthrough(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            draft = subprocess.run([
+                sys.executable, str(ROOT / "scripts/draft_review.py"), "--spec",
+                str(ROOT / "examples/openapi/orders.yaml"), "--path", "/orders/{orderId}",
+                "--policy", "owner_only", "--owner", "user", "tenant_a",
+                "--peer", "user", "tenant_a", "--deny", "404",
+            ], cwd=tmp, capture_output=True, text=True, check=True)
+            folder = Path(json.loads(draft.stdout)["folder"])
+            original = {p.name: p.read_bytes() for p in folder.iterdir()}
+            result = subprocess.run([
+                sys.executable, str(ROOT / "examples/demo/run_order_draft.py"), str(folder),
+            ], cwd=tmp, env={**os.environ, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp},
+                capture_output=True, text=True, timeout=150)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            for line in ("Execution: passed", "Generated scenarios: 1 (2 requests)",
+                         "JUnit assertions: 3 reported, 3 passed, 0 failed, 0 errors, 0 skipped"):
+                self.assertIn(line, result.stdout.splitlines())
+                for docs in (ROOT / "docs", ROOT / "docs/ja"):
+                    guide = (docs / "user-guide/using-ai-agents.md").read_text(encoding="utf-8")
+                    self.assertIn(line, guide.splitlines())
+            self.assertEqual(original, {p.name: p.read_bytes() for p in folder.iterdir()})
+
     def test_prepared_demo_secure_passes_and_vulnerable_fails(self):
         sys.path.insert(0, str(ROOT / "examples/demo"))
         from server import create_server

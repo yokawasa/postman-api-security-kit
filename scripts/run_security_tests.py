@@ -170,6 +170,10 @@ def _verify_demo_only(package: Path, collection: dict) -> None:
                 for fixture in sample[group].values():
                     fixture["fixture_status"] = "verified"
             trusted.append(generate(parse_yaml(root / spec_name), sample, root)["security.collection.json"])
+            if spec_name == "examples/openapi/orders.yaml":
+                # The agent tutorial expects a hidden order, never a 403 fallback.
+                sample["bindings"][0]["allowed_statuses"] = [404]
+                trusted.append(generate(parse_yaml(root / spec_name), sample, root)["security.collection.json"])
             if spec_name == "examples/openapi/orders-tenant.yaml":
                 sample["bindings"][0]["shared_reader"] = "same_tenant_peer"
                 trusted.append(generate(parse_yaml(root / spec_name), sample, root)["security.collection.json"])
