@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from urllib.parse import urlsplit, parse_qs
 
+DEMO_MODES = ("secure", "secure-404", "vulnerable", "overrestricted")
 ADMIN_TOKEN = "demo-admin-token"
 MEMBER_TOKEN = "demo-member-token"
 REPORT_MARKER = "SYNTHETIC-REPORT-ONLY"
@@ -94,7 +95,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             or (cross_tenant_endpoint and authorization == f"Bearer {FOREIGN_TENANT_TOKEN}")
             or (not cross_tenant_endpoint and authorization != f"Bearer {OWNER_TOKEN}")
         ):
-            self.respond(403, {"error": "forbidden"})
+            if self.server.demo_mode == "secure-404" and parsed.path == f"/orders/{DEMO_ORDER_ID}":
+                self.respond(404, {"error": "not found"})
+            else:
+                self.respond(403, {"error": "forbidden"})
             return
         self.respond(200, {
             "id": DEMO_ORDER_ID,
@@ -117,7 +121,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 
 def create_server(mode: str, port: int = 8765) -> ThreadingHTTPServer:
-    if mode not in ("secure", "vulnerable", "overrestricted"):
+    if mode not in DEMO_MODES:
         raise ValueError("Unknown demo mode")
     if not 0 <= port <= 65535:
         raise ValueError("Invalid port")
@@ -129,7 +133,7 @@ def create_server(mode: str, port: int = 8765) -> ThreadingHTTPServer:
 
 def main():
     parser = argparse.ArgumentParser(description="Run a localhost-only BOLA demonstration API")
-    parser.add_argument("--mode", choices=("secure", "vulnerable", "overrestricted"), default="secure")
+    parser.add_argument("--mode", choices=DEMO_MODES, default="secure")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     with create_server(args.mode, args.port) as server:

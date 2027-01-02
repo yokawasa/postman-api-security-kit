@@ -84,6 +84,31 @@ class DraftTests(unittest.TestCase):
                           "Operations without rules", "Valid proposal", "Binding status"):
                 self.assertIn(f"`{label}`", checklist)
 
+    def test_documented_demo_edits_generate_two_requests(self):
+        folder = self.run_cli(*self.command[5:])
+        draft = folder / "security-profile.yaml"
+        original = draft.read_text(encoding="utf-8")
+        for docs in (ROOT / "docs", ROOT / "docs/ja"):
+            guide = (docs / "user-guide/using-ai-agents.md").read_text(encoding="utf-8")
+            edits = guide.split("#### B-3.", 1)[1].split("#### B-4.", 1)[0]
+            target, binding = [block.split("```", 1)[0] for block in edits.split("```yaml\n")[1:]]
+            profile = original[:original.index("target:")] + target
+            profile += original[original.index("actors:"):original.index("  review_state: proposed")] + binding
+            profile = profile.replace("fixture_status: missing", "fixture_status: verified")
+            copy = self.work / "profile.yaml"
+            copy.write_text(profile, encoding="utf-8")
+            package = self.work / docs.name
+            subprocess.run([
+                sys.executable, str(ROOT / "scripts/generate_postman.py"),
+                "--spec", self.command[4], "--profile", str(copy), "--output", str(package),
+            ], check=True, capture_output=True, text=True)
+            manifest = json.loads((package / "coverage-manifest.json").read_bytes())
+            self.assertEqual(1, manifest["generated_scenarios"])
+            self.assertEqual(2, manifest["generated_requests"])
+            collection = (package / "security.collection.json").read_text(encoding="utf-8")
+            self.assertIn("const accepted = [404];", collection)
+            self.assertEqual(original, draft.read_text(encoding="utf-8"))
+
     def test_tutorial_and_reuse_keep_404_and_preserve_previous_files(self):
         first = self.run_cli(*self.command[5:])
         answers = first / "answers.json"

@@ -78,6 +78,15 @@ class DemoAPITests(unittest.TestCase):
             self.assertEqual(401, request(port, "bad-token")[0])
             self.assertEqual(401, request(port, None)[0])
 
+    def test_secure_404_hides_the_order_from_the_peer(self):
+        with demo("secure-404") as port:
+            self.assertEqual(f"http://127.0.0.1:{port}", assert_demo(port))
+            self.assertEqual(200, request(port, OWNER_TOKEN)[0])
+            status, body = request(port, PEER_TOKEN)
+            self.assertEqual(404, status)
+            self.assertNotIn(DEMO_CANARY, body)
+            self.assertEqual(401, request(port, None)[0])
+
     def test_vulnerable_reveals_owner_record_to_peer(self):
         with demo("vulnerable") as port:
             status, content = request(port, PEER_TOKEN)
