@@ -125,10 +125,10 @@ class DemoAPITests(unittest.TestCase):
                     prepare(port, output, order_draft=folder)
                 self.assertFalse(output.exists())
             if os.name != "nt":
-                other = path.rename(folder / "copy.yaml")
+                other = path.rename(Path(tmp) / "copy.yaml")
                 other.write_bytes(original)
                 path.symlink_to(other)
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, "Select the draft folder"):
                     prepare(port, output, order_draft=folder)
                 self.assertFalse(output.exists())
 
