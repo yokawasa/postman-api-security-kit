@@ -16,6 +16,7 @@
 | まず動く例を試す | [はじめに：BOLA の脆弱性を検出する](getting-started.md) | 架空データを使うローカル API のテストを生成・実行する。 |
 | AI エージェントに相談する | [Claude Code・Codex を使う](using-ai-agents.md) | 1回の対話で回答、未承認の Security Profile、認可マトリクス、未確認事項を保存する。 |
 | 自分の API 仕様書を使う | [自分の OpenAPI 仕様書を使う](your-openapi.md) | オフラインでテスト候補を抽出し、Profile の初期化とテスト生成の確認を行う。 |
+| 注文のドラフトから実行まで進む | [注文サンプルの共通手順](your-openapi.md#order-demo) | OpenAPI または AI 経由のドラフトから2件のリクエストを生成し、ローカルで結果を確認する。 |
 
 ## 3. API テストの流れ
 

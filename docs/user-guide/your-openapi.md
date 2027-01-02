@@ -6,7 +6,7 @@ Imagine an API that retrieves an order by number. Its specification may say how 
 
 Use this guide to **find operations worth testing** and **identify what you need to confirm before generating tests**. For example, testing whether another user is denied access requires knowing who owns the order, who may read it and what response to expect on denial.
 
-Everything runs against local files. No AI client, Postman installation or running API is needed. **You have finished the orders example when you can explain why it generated zero tests.** To exercise a running API, try the [local demo](getting-started.md).
+Steps 1–5 run offline without an AI client, Postman or a running API. The orders sample initially produces an empty Collection. **In [steps 6–9](#order-demo), you will review one access rule, regenerate the tests and run them against a local sample API.**
 
 ## 1. Choose a specification and workspace
 
@@ -128,19 +128,168 @@ For your own API, match the step 3 `test_id`, method and path together. One test
 
 In the orders example, `security.collection.json` contains `"item": []`. The `security.environment.json` file holds runtime values and starts empty. Leave both files unchanged. Keep any populated copy private and outside Git.
 
-## 6. Decide whether you are done and what comes next
+### Check your offline assessment
 
-**For the orders example**, finish when you can check all three items.
+**For the orders example**, check all three items before continuing to step 6.
 
 - [ ] You found the single-order lookup and the proposed check denying access to another user.
 - [ ] You verified that `profile.yaml` is valid while the rule remains `proposed`.
 - [ ] You can explain one reason the Collection is empty using `unmet_requirements`.
 
-**For your own API**, counts will differ. Record the operation and missing requirements and use the table to follow up. After confirming the facts, review the [configuration fields](security-profile.md) and [example profile](../../examples/security-profile.example.yaml), edit `profile.yaml` and resume at step 4. Keep tokens and real IDs out of the file. Leave unknowns unresolved. Never change approval flags just to generate tests.
+**Stop here for your own API. Steps 6–9 are for the orders sample only.** Counts vary by specification. Record the operation and missing requirements and use the table to follow up. After confirming the facts, review the [configuration fields](security-profile.md) and [example profile](../../examples/security-profile.example.yaml), edit `profile.yaml` and resume at step 4. Keep tokens and real IDs out of the file. Leave unknowns unresolved. Never change approval flags just to generate tests.
 
 **Returning later?** Run `source .venv/bin/activate` at the repository root. Set `spec` to the specification path, `work` to your workspace and `profile` to the saved configuration path. Skip `init`, validate in step 4 and use a new output path in step 5.
 
 The workspace is temporary. Configuration and reports include operation paths. Store files you need in an approved private location.
+
+<a id="order-demo"></a>
+
+## 6. Configure the access rule and test data for the orders sample
+
+**Use only the bundled `examples/openapi/orders.yaml` and the sample API you start yourself.** The buyer may read order `order-1001` and a different user must receive 404. [Set up Postman CLI](installation.md) and proceed only if you have permission to run the local demo.
+
+Keep your current terminal open as **B**. Open a second terminal, **A**, and work from the repository root in both.
+
+### 6-1. Start the sample API in terminal A
+
+```bash
+source .venv/bin/activate
+python examples/demo/server.py --mode secure-404 --port 8765
+```
+
+Wait for `Local demo: http://127.0.0.1:8765 (mode=secure-404)` and leave the server running. The `secure-404` mode returns 404 to the other user. If startup fails, check that port 8765 is free before continuing.
+
+### 6-2. Copy your draft in terminal B
+
+Choose **one** starting point.
+
+**From step 5 on this page**, use the same `profile.yaml`.
+
+```bash
+draft="$profile"
+```
+
+**From the [AI agent guide](using-ai-agents.md)**, skip steps 1–5. Replace `draft-xxxxxxxx` with the folder name you checked.
+
+```bash
+draft=".postman-security/draft-xxxxxxxx/security-profile.yaml"
+```
+
+Both paths continue here. Make a copy in a new temporary directory and edit only the printed file. This preserves your draft and any earlier output.
+
+```bash
+source .venv/bin/activate
+demo=$(mktemp -d)
+cp "$draft" "$demo/profile.yaml" && echo "$demo/profile.yaml"
+```
+
+If no path appears, stop and check the source with `echo "$draft"`.
+
+### 6-3. Open the copy in an editor and check the target and users
+
+Check the [sample API definition](../../examples/demo/server.py) to verify that `owner` owns `order-1001` and that `demo-owner-token` and `demo-peer-token` represent different users. Make these changes only for the isolated demo you started after verifying permission and test data. Never reuse these values for a real API.
+
+**Destination** — Replace the lines from `target:` through `notes:`.
+
+```yaml
+target:
+  base_url: http://127.0.0.1:8765
+  authorization_confirmed: true
+  isolated_environment: true
+  notes: Local demo only.
+```
+
+**Test data** — Match only these three entries to the table. The `owner` placed the order and the `non_owner` is another user at the same company. Leave matching values alone.
+
+| Entry | Values after verification |
+| --- | --- |
+| `actors` → `owner` | `role: user`, `tenant: tenant_a`, `fixture_status: verified` |
+| `actors` → `non_owner` | `role: user`, `tenant: tenant_a`, `fixture_status: verified` |
+| `resources` → `owner_resource` | `owner_actor: owner`, `tenant: tenant_a`, `fixture_status: verified` |
+
+### 6-4. Allow the owner and deny the other user
+
+Replace `authorization: []` with the following. If your agent draft already has these two entries, compare them and avoid adding duplicates.
+
+```yaml
+authorization:
+- actor: non_owner
+  resource: owner_resource
+  operation: GET /orders/{orderId}
+  decision: deny
+- actor: owner
+  resource: owner_resource
+  operation: GET /orders/{orderId}
+  decision: allow
+```
+
+Under `bindings:` edit **only the entry for `test_id: AUTHZ-OBJ-001` and `GET /orders/{orderId}`**. Replace `review_state: proposed` through that entry’s `reason` with the block below. Keep the two leading spaces and leave all other candidates `proposed`.
+
+```yaml
+  review_state: confirmed
+  oracle: Only the owner can read the order.
+  isolation_verified: true
+  allowed_statuses:
+  - 404
+  reason: Reviewed for this local demo only.
+```
+
+Save, inspect the changes and validate the configuration. Exit code 1 from `diff` means the files differ.
+
+```bash
+diff -u "$draft" "$demo/profile.yaml"
+python scripts/security_profile.py validate --spec examples/openapi/orders.yaml --profile "$demo/profile.yaml"
+```
+
+Look for `"valid": true`. If validation fails, check YAML indentation and look for duplicate entries.
+
+## 7. Regenerate and inspect the Collection
+
+```bash
+python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
+  --profile "$demo/profile.yaml" --output "$demo/package"
+echo "$demo/package/security.collection.json"
+```
+
+- Expect `Generated scenarios: 1 (2 requests)`. If you came from step 5, the other 18 mappings should remain `blocked`. You reviewed only one.
+- Open the printed file. Under `item`, find `AUTHZ-OBJ-001` and the two GET requests named `Owner baseline` and `Non-owner access`.
+
+For zero requests, compare `unmet_requirements` in `$demo/package/coverage-manifest.json` with the step 5 table. When regenerating, use a fresh output directory and specify the same path in step 8.
+
+## 8. Send requests to the sample API with Postman CLI
+
+Check that the server you started in terminal A is still running.
+
+```bash
+curl --noproxy '*' -fsS http://127.0.0.1:8765/health
+```
+
+Proceed only if `service` is `postman-api-security-kit-demo` and `mode` is `secure-404`. If the request fails or the values differ, stop and check 6-1 before running any tests.
+
+The generated environment file has empty values. Use `--env-var` to supply the local address, two synthetic tokens, order number and owner-only marker for this run.
+
+```bash
+postman collection run "$demo/package/security.collection.json" \
+  -e "$demo/package/security.environment.json" \
+  --env-var "base_url=http://127.0.0.1:8765" \
+  --env-var "actor_owner_token=demo-owner-token" \
+  --env-var "actor_non_owner_token=demo-peer-token" \
+  --env-var "fixture_owner_resource_id=order-1001" \
+  --env-var "canary_owner_resource=DEMO-OWNER-CANARY-DO-NOT-SHARE" \
+  --no-report-events --ignore-redirects
+```
+
+## 9. Check the results and stop the server
+
+In terminal B, check the two GET responses and the `Pass` labels. Postman checks for the marker automatically.
+
+- [ ] The owner receives `200 OK` and the response contains the owner-only marker.
+- [ ] The other user receives `404 Not Found` without the marker.
+- [ ] The `assertions` row shows 3 executed and 0 failed.
+
+All three checks together establish the expected access behavior for this order and these two users. If the owner does not receive 200, check the order number and tokens. If the other user receives 403, check the server mode.
+
+Press **Ctrl+C** in terminal A and look for `Stopped local demo`. Stop the server even if you leave the exercise early. The results appear in terminal B only. This command does not save a report.
 
 ## Troubleshooting
 

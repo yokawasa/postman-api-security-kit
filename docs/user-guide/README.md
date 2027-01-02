@@ -16,6 +16,7 @@ Start with [Installation and requirements](installation.md). The offline workflo
 | Try a working example | [Getting Started: Detect a BOLA Vulnerability](getting-started.md) | Generate and run tests against the synthetic localhost API. |
 | Plan tests with an AI agent | [Using Claude Code or Codex](using-ai-agents.md) | Save answers, an unapproved Security Profile, a matrix and a readiness report in one session. |
 | Use your own API specification | [Your Own OpenAPI Specification](your-openapi.md) | Inspect candidates offline, initialize a profile, and preview test generation. |
+| Run the orders draft | [Shared orders walkthrough](your-openapi.md#order-demo) | Generate two requests from the OpenAPI or agent draft and check the local results. |
 
 ## 3. API testing workflow
 

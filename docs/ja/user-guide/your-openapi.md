@@ -6,7 +6,7 @@
 
 この手順では、仕様書から**どの操作をテストできそうか**を探し、**テストを作る前に何を確認すべきか**を調べます。たとえば、別の利用者が同じ注文を読めないことを検証するには、誰の注文か、誰に閲覧を許すか、拒否時に何を返すかを決める必要があります。
 
-すべて手元のファイルだけで進めます。AI、Postman、起動中の API は不要です。**注文サンプルでは、テストが0件になる理由を説明できたら完了です。** API の動作を試したい方は[ローカルデモ](getting-started.md)に進んでください。
+手順1〜5はオフラインで進めます。AI、Postman、起動中の API は不要です。注文サンプルでは、最初の Collection は空になります。**[手順6〜9](#order-demo)では、注文の閲覧ルールを1件確認し、テストを再生成して手元のサンプル API で実行します。**
 
 ## 1. 読み込む仕様書と保存先を決める
 
@@ -126,21 +126,170 @@ echo "$package"
 
 自分の API では、手順3の `test_id`、メソッド、パスがすべて一致する項目を確認します。同じテストが複数の操作に対応する場合があります。
 
-注文サンプルでは同じフォルダの `security.collection.json` は `"item": []` になります。`security.environment.json` は実行時の値を入れるファイルで、初期値は空です。今回はどちらも編集しません。後で値を入れたコピーは Git の管理外で非公開にしてください。
+注文サンプルでは同じフォルダの `security.collection.json` は `"item": []` になります。`security.environment.json` は実行時の値を入れるファイルで、初期値は空です。最初の生成結果はそのまま残します。後で値を入れたコピーは Git の管理外で非公開にしてください。
 
-## 6. 完了を判断し、次の作業を決める
+### オフライン解析の確認ポイント
 
-**注文サンプル**では、次の3つを確認できたら完了です。
+**注文サンプル**では、次の3つを確認して手順6に進みます。
 
 - [ ] 注文を1件取得する操作と、本人以外の閲覧を拒否する候補を見つけた。
 - [ ] `profile.yaml` は `valid` でも、ルールは `proposed` のままだと確認できた。
 - [ ] Collection が空の理由を `unmet_requirements` から1つ説明できる。
 
-**自分の API** では件数は変わります。対象の操作と不足項目を控え、上の表を使って確認します。回答を得たら[設定項目の説明](security-profile.md)と[記入例](../../../examples/security-profile.example.yaml)を参照して `profile.yaml` を編集し、手順4から再開します。トークンや実際の ID は書かず、不明な項目は未確定のままにします。テストを生成するためだけに承認フラグを変更しないでください。
+**自分の API を使っている場合はここで終了です。手順6〜9は注文サンプル専用です。** 件数は仕様書により変わります。対象の操作と不足項目を控え、上の表を使って確認します。回答を得たら[設定項目の説明](security-profile.md)と[記入例](../../../examples/security-profile.example.yaml)を参照して `profile.yaml` を編集し、手順4から再開します。トークンや実際の ID は書かず、不明な項目は未確定のままにします。テストを生成するためだけに承認フラグを変更しないでください。
 
 **後日再開する場合**は、リポジトリ直下で `source .venv/bin/activate` を実行します。`spec` に仕様書のパス、`work` に作業フォルダのパス、`profile` に保存した設定ファイルのパスを再設定します。`init` は繰り返さず、手順4で検証した後、手順5で新しい出力先を指定します。
 
 作業フォルダは一時保存です。設定とレポートには操作パスなどが含まれます。必要なファイルは許可された非公開の場所に保管してください。
+
+<a id="order-demo"></a>
+
+## 6. 注文サンプルの閲覧ルールとテストデータを設定する
+
+**ここからは、付属の `examples/openapi/orders.yaml` と自分で起動するサンプル API だけを使います。** 注文 `order-1001` は本人だけが閲覧でき、別の利用者には 404 を返すルールをテストします。[Postman CLI の準備](installation.md)を済ませ、ローカルでの実行が許可されている場合だけ進めてください。
+
+以降、今使っているターミナルを **B** と呼びます。**A** をもう1つ開き、どちらもリポジトリ直下で操作します。
+
+### 6-1. ターミナル A でサンプル API を起動する
+
+```bash
+source .venv/bin/activate
+python examples/demo/server.py --mode secure-404 --port 8765
+```
+
+`Local demo: http://127.0.0.1:8765 (mode=secure-404)` と表示されたら、起動したままにします。`secure-404` は別の利用者に 404 を返すモードです。起動できなかった場合は先に進まず、ポート 8765 が空いているか確認してください。
+
+### 6-2. ターミナル B でドラフトをコピーする
+
+自分の開始地点に合う **どちらか一方** を実行します。
+
+**このページの手順5から来た場合**は、先ほどの `profile.yaml` を使います。
+
+```bash
+draft="$profile"
+```
+
+**[AI エージェントのガイド](using-ai-agents.md)から来た場合**は、手順1〜5を省略します。`draft-xxxxxxxx` を確認済みのフォルダ名に置き換えます。
+
+```bash
+draft=".postman-security/draft-xxxxxxxx/security-profile.yaml"
+```
+
+ここからは共通です。新しい一時フォルダにコピーし、表示されたファイルだけを編集します。元のドラフトと最初の生成結果は残ります。
+
+```bash
+source .venv/bin/activate
+demo=$(mktemp -d)
+cp "$draft" "$demo/profile.yaml" && echo "$demo/profile.yaml"
+```
+
+パスが表示されなければ先に進まず、`echo "$draft"` でコピー元を確認してください。
+
+### 6-3. コピーをエディタで開き、接続先と利用者を確認する
+
+[サンプル API の定義](../../../examples/demo/server.py)で、注文 `order-1001` の所有者が `owner` で、`demo-owner-token` と `demo-peer-token` が別の利用者を表すことを確認します。自分で起動した隔離されたデモに限り、実行許可とデータを確認できた場合だけ次の変更を行います。実 API にこれらの値を流用しないでください。
+
+**接続先** — `target:` から `notes:` までを置き換えます。
+
+```yaml
+target:
+  base_url: http://127.0.0.1:8765
+  authorization_confirmed: true
+  isolated_environment: true
+  notes: Local demo only.
+```
+
+**テストデータ** — 次の3項目だけを表の値に合わせます。`owner` は注文した本人、`non_owner` は同じ会社の別の利用者です。すでに一致する値はそのままにします。
+
+| 編集する場所 | 確認後の値 |
+| --- | --- |
+| `actors` → `owner` | `role: user`、`tenant: tenant_a`、`fixture_status: verified` |
+| `actors` → `non_owner` | `role: user`、`tenant: tenant_a`、`fixture_status: verified` |
+| `resources` → `owner_resource` | `owner_actor: owner`、`tenant: tenant_a`、`fixture_status: verified` |
+
+### 6-4. 本人の許可と別の利用者の拒否を設定する
+
+`authorization: []` を次の内容に置き換えます。AI 経由ですでに2件ある場合は、内容を照合し、重複して追加しません。
+
+```yaml
+authorization:
+- actor: non_owner
+  resource: owner_resource
+  operation: GET /orders/{orderId}
+  decision: deny
+- actor: owner
+  resource: owner_resource
+  operation: GET /orders/{orderId}
+  decision: allow
+```
+
+次に `bindings:` の中で **`test_id: AUTHZ-OBJ-001` かつ `GET /orders/{orderId}` の項目だけ**を編集します。`review_state: proposed` からその項目の `reason` までを次の内容に置き換えます。行頭の半角スペース2つを残し、ほかの候補は `proposed` のままにします。
+
+```yaml
+  review_state: confirmed
+  oracle: Only the owner can read the order.
+  isolation_verified: true
+  allowed_statuses:
+  - 404
+  reason: Reviewed for this local demo only.
+```
+
+保存後に差分を確認し、設定を検証します。`diff` の終了コード 1 は差分があるという意味です。
+
+```bash
+diff -u "$draft" "$demo/profile.yaml"
+python scripts/security_profile.py validate --spec examples/openapi/orders.yaml --profile "$demo/profile.yaml"
+```
+
+`"valid": true` を確認します。エラーが出たら YAML の字下げや、同じ項目を二重に追加していないかを確認してください。
+
+## 7. Collection を再生成し、中身を確認する
+
+```bash
+python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
+  --profile "$demo/profile.yaml" --output "$demo/package"
+echo "$demo/package/security.collection.json"
+```
+
+- `Generated scenarios: 1 (2 requests)` と表示されます。手順5から進んだ場合は、残り18件が `blocked` でも正常です。今回は1件だけを確認しました。
+- 表示されたファイルを開き、`item` の中に `AUTHZ-OBJ-001` と、`Owner baseline`、`Non-owner access` の2つの GET リクエストがあることを確認します。
+
+0件の場合は `$demo/package/coverage-manifest.json` の `unmet_requirements` を手順5の表と照合してください。再生成時は新しい出力先を使い、手順8でも同じパスを指定します。
+
+## 8. Postman CLI でサンプル API にリクエストを送る
+
+ターミナル A で起動したサーバーが動いていることを確認します。
+
+```bash
+curl --noproxy '*' -fsS http://127.0.0.1:8765/health
+```
+
+応答の `service` が `postman-api-security-kit-demo`、`mode` が `secure-404` の場合だけ進みます。通信に失敗した場合や値が違う場合はテストを実行せず、6-1 の起動状態を確認してください。
+
+生成された環境ファイルの値は空なので、次の `--env-var` で接続先、2人の架空のトークン、注文番号、本人専用の確認用文字列を渡します。
+
+```bash
+postman collection run "$demo/package/security.collection.json" \
+  -e "$demo/package/security.environment.json" \
+  --env-var "base_url=http://127.0.0.1:8765" \
+  --env-var "actor_owner_token=demo-owner-token" \
+  --env-var "actor_non_owner_token=demo-peer-token" \
+  --env-var "fixture_owner_resource_id=order-1001" \
+  --env-var "canary_owner_resource=DEMO-OWNER-CANARY-DO-NOT-SHARE" \
+  --no-report-events --ignore-redirects
+```
+
+## 9. 結果を確認し、サーバーを停止する
+
+ターミナル B で、2件の GET の応答と各検証の `Pass` 表示を確認します。確認用文字列の有無は Postman が自動で検証します。
+
+- [ ] 本人の注文取得は `200 OK` で、本人専用の確認用文字列が含まれます。
+- [ ] 別の利用者には `404 Not Found` が返り、確認用文字列は含まれません。
+- [ ] 集計表の `assertions` 行が実行3件、失敗0件です。
+
+すべて一致すれば、今回の注文と2人の利用者について、設定どおりに閲覧が制限されました。本人が 200 にならなければ注文番号とトークンを、別の利用者が 403 なら起動モードを確認してください。
+
+テストが終わったら、ターミナル A で **Ctrl+C** を押します。`Stopped local demo` が表示されたら終了です。途中で作業をやめる場合も停止してください。実行結果はターミナル B に表示されます。ファイルには保存されません。
 
 ## 困ったとき
 
