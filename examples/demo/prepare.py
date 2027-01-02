@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from generate_postman import generate, write_package, GenerationError
 from plan_applicability import parse_yaml
-from server import ADMIN_TOKEN, MEMBER_TOKEN, REPORT_MARKER, DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
+from server import DEMO_MODES, ADMIN_TOKEN, MEMBER_TOKEN, REPORT_MARKER, DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -40,7 +40,7 @@ def assert_demo(port: int) -> str:
             payload = json.loads(response.read(4096).decode("utf-8"))
     except (OSError, URLError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError("Local demo server is not available: start server.py first") from exc
-    if not isinstance(payload, dict) or payload.get("service") != "postman-api-security-kit-demo" or payload.get("mode") not in ("secure", "vulnerable", "overrestricted"):
+    if not isinstance(payload, dict) or payload.get("service") != "postman-api-security-kit-demo" or payload.get("mode") not in DEMO_MODES:
         raise ValueError("The process on this port is not the local demo API")
     return base
 

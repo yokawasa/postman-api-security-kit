@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from urllib.parse import urlsplit, parse_qs
 
+DEMO_MODES = ("secure", "secure-404", "vulnerable", "overrestricted")
 ADMIN_TOKEN = "demo-admin-token"
 MEMBER_TOKEN = "demo-member-token"
 REPORT_MARKER = "SYNTHETIC-REPORT-ONLY"
@@ -120,7 +121,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 
 def create_server(mode: str, port: int = 8765) -> ThreadingHTTPServer:
-    if mode not in ("secure", "secure-404", "vulnerable", "overrestricted"):
+    if mode not in DEMO_MODES:
         raise ValueError("Unknown demo mode")
     if not 0 <= port <= 65535:
         raise ValueError("Invalid port")
@@ -132,7 +133,7 @@ def create_server(mode: str, port: int = 8765) -> ThreadingHTTPServer:
 
 def main():
     parser = argparse.ArgumentParser(description="Run a localhost-only BOLA demonstration API")
-    parser.add_argument("--mode", choices=("secure", "secure-404", "vulnerable", "overrestricted"), default="secure")
+    parser.add_argument("--mode", choices=DEMO_MODES, default="secure")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     with create_server(args.mode, args.port) as server:

@@ -169,6 +169,14 @@ python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
 
 #### B-5. Postman CLI で実行する
 
+ターミナル A で起動したサーバーが動いていることを確認します。
+
+```bash
+curl --noproxy '*' -fsS http://127.0.0.1:8765/health
+```
+
+応答の `service` が `postman-api-security-kit-demo`、`mode` が `secure-404` の場合だけ進みます。通信に失敗した場合や値が違う場合はテストを実行せず、B-1 の起動状態を確認してください。
+
 `$work/package/security.collection.json` を開き、本人と別の利用者が同じ注文を取得する2件の GET リクエストを確認します。生成された環境ファイルの値は空なので、次の `--env-var` で接続先、2人の架空のトークン、注文番号、本人専用の確認用文字列を渡します。
 
 ```bash

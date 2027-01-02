@@ -169,6 +169,14 @@ Look for `Generated scenarios: 1 (2 requests)`. If the count is zero, stop and c
 
 #### B-5. Run the Collection with Postman CLI
 
+Check that the server you started in terminal A is still running.
+
+```bash
+curl --noproxy '*' -fsS http://127.0.0.1:8765/health
+```
+
+Proceed only if `service` is `postman-api-security-kit-demo` and `mode` is `secure-404`. If the request fails or the values differ, stop and check B-1 before running any tests.
+
 Open `$work/package/security.collection.json` and check the two GET requests for the same order, one for each user. The generated environment file has empty values. Use `--env-var` to supply the local address, two synthetic tokens, order number and owner-only marker for this run.
 
 ```bash
