@@ -1,8 +1,10 @@
-# Create an authorization draft with Claude Code or Codex
+# Prepare a test for who can view an order with Claude Code or Codex
 
 [User Guide](README.md) · [Japanese](../ja/user-guide/using-ai-agents.md)
 
-Use the included orders API to **save a Security Profile and an authorization matrix** from your answers. You need one terminal. No Postman installation or running API is required.
+Should customers see their own orders but get “Not Found” for someone else’s order? Use the sample orders API to decide **who should be able to view an order and what response each person should get**.
+
+You will save a draft test configuration (the Security Profile) and supporting files that record your answers and the checks on that configuration. You need one terminal. No Postman installation or API connection is required.
 
 ## 1. Start a session
 
@@ -13,36 +15,43 @@ source .venv/bin/activate
 claude
 ```
 
-Allow Skill use, reading the sample, the local steps below and new files under `.postman-security/` in your client. Check the commands and destination when prompted. The model provider may receive conversation and tool output. Keep secrets, customer data and private specifications out of the session.
+The agent will use the project’s instructions (a Skill). The model provider may receive conversation and tool output. Keep secrets, customer data and private specifications out of the session.
 
-## 2. Send this request first
+## 2. Decide who can view an order
 
-> Use the api-security-testing Skill to draft a check for GET /orders/{orderId} in examples/openapi/orders.yaml. I authorize local inspect and draft_review.py commands, creation of new files under .postman-security/ and validation. Ask only for missing policy facts. Once you have the answers, save the files and report the location and validation result. Do not overwrite files, change approvals, contact the API or run Postman.
+Send this request first.
 
-When asked who can read an order, give these fictional answers. You can also include them in the first request.
+> Use the api-security-testing Skill to read examples/openapi/orders.yaml. Ask me who should be able to look up one order by its order number. Use my answers to create a test configuration file and a table I can review. You may run the necessary commands on my computer, save the files in a new folder and check the configuration. Tell me where you saved them and what you checked. Do not change existing files or approvals, contact the API or run Postman.
 
-> Only the owner may read it. Both users have role user and tenant tenant_a. A different user must receive 404 only. Fixtures are unverified and API execution is unauthorized.
+When asked who may view an order, use these fictional answers. The two people are the person who placed the order and another user at the same company.
+
+> Only the person who placed the order may view it. Another user looking up the same order must always get 404 (Not Found). Both have the role user and work for the same company (tenant tenant_a). Test data is unverified and API execution is unauthorized.
+
+**If your client asks for permission**, check that the proposed commands match these steps. The agent runs them for you.
+
+- `skill_workflow.py inspect` reads the specification to find supported operations. `GET /orders/{orderId}` means “look up one order by its order number”.
+- `draft_review.py` builds the configuration from your answers, checks its format and consistency with the specification and saves four new files under `.postman-security/`.
 
 ## 3. Check the files
 
-Open the returned `.postman-security/draft-…/` directory in your editor. Each run gets a fresh directory and keeps earlier drafts. Git ignores these files. Keep sensitive data out of them.
+Open the returned `.postman-security/draft-…/` folder and start with **`authorization-matrix.md`**. Look for `allow` for the person who placed the order (`owner`) and `deny` with only 404 for the other user (`non_owner`).
 
 | File | What to check in this example |
 | --- | --- |
 | `answers.json` | Owner only, denial codes exactly `[404]` |
-| `security-profile.yaml` | `AUTHZ-OBJ-001` is `proposed` with no approval |
-| `authorization-matrix.md` | Owner allowed, other user denied and other operations without rules listed |
+| `security-profile.yaml` | Draft test configuration. `proposed` means it awaits human review |
+| `authorization-matrix.md` | Expected results for each person and operations without rules |
 | `readiness-report.md` | `ready = 0`, `blocked = 1` and the reasons |
 
-**A valid draft still needs review.** Binding review, fixtures, isolation and execution authorization are outstanding. No Collection is saved. Use separately reviewed settings for [generation](generating-tests.md). The [local demo](getting-started.md) uses its own data.
+**Expect `blocked = 1` in this example.** The configuration can be valid while review, fixtures, isolation and execution authorization are outstanding. No API behavior has been tested. [Generate the Postman tests](generating-tests.md) from a separately reviewed configuration. The [local demo](getting-started.md) uses its own data.
 
-In another session, supply the same spec and the previous `answers.json` path and request a new draft from those answers. This cannot restore edits made directly to the profile.
+Each run gets a fresh folder and keeps earlier drafts. Git ignores these files. Keep sensitive data out of them. In another session, supply the same spec and the previous `answers.json` path and request a new configuration from those answers. This cannot restore edits made directly to the profile.
 
 ## If you received only a plan
 
 If your previous request prohibited commands or writes, change the scope in the same conversation.
 
-> For this sample I now permit local inspect and draft_review.py commands, new files under .postman-security/ and validation. Reuse my answers, ask only for missing facts and save the draft. The restrictions on API traffic, Postman execution and approval changes remain in effect.
+> Use my earlier answers to create a test configuration file and a table of order access rules. For this sample I now permit the necessary commands on my computer, saving files in a new folder and checking the configuration. Show the location and results. Do not change existing files or approvals, contact the API or run Postman.
 
 A prompt cannot enable unavailable client tools. Check [Skill discovery](agent-skill.md#skill-check) and permissions. If you prefer to keep the agent read-only but can create files locally, exit the session and run this single command in the same terminal.
 
