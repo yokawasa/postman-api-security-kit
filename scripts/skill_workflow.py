@@ -56,6 +56,9 @@ def _guided(plan):
             plain = path.replace("{" + name + "}", "", 1) if location == "path" else path
             if (location == "path" and plain == path) or any(c in plain for c in "{}?#"):
                 continue
+            # Candidates are copied onto command lines. Leave out paths with shell syntax.
+            if not re.fullmatch(r"[\w.~{}/:@,=+-]+", path):
+                continue
             candidates.setdefault((item["method"], path), []).append(ident)
     return [{"operation": {"method": method, "path": path}, "test_ids": ids}
             for (method, path), ids in candidates.items()]
