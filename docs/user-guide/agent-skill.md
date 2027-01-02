@@ -74,6 +74,8 @@ The check copies only five Skill Markdown files and the bundled orders sample to
 
 ## Inspect supported candidates offline
 
+For the standard [guided draft](using-ai-agents.md), the agent runs `scripts/draft_review.py` once the policy is clear and local commands and writes are authorized. The helper saves a new review under `.postman-security/` relative to the current directory. Run it at the repository root where Git ignores this directory. Use only non-sensitive labels. Arguments may appear in shell history. To reuse unchanged answers, replace the policy flags with `--answers` and the saved JSON path. The following lower-level commands are for inspecting the individual steps or choosing custom paths.
+
 ```bash
 python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
 ```

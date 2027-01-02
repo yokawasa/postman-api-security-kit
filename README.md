@@ -8,7 +8,7 @@ You can also review an existing Postman Collection offline, link candidate check
 
 ## Getting Started
 
-**[User Guide](docs/user-guide/README.md)** — install the toolkit, try the local sample API, plan tests with Claude Code or Codex, work with your own OpenAPI specification, or try a five-minute change review in your browser.
+**[User Guide](docs/user-guide/README.md)** — install the toolkit, try the local sample API, save a draft and review reports with Claude Code or Codex, work with your own OpenAPI specification, or try a five-minute change review in your browser.
 
 The API Security Testing Agent Skill guides offline analysis and the creation of **unapproved** Security Profile drafts. The Skill supports execution of the synthetic localhost demo only, after separate user approval. A generated test or successful local exercise does not establish authorization to test a real API.
 

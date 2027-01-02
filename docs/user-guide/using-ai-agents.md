@@ -1,71 +1,53 @@
-# Plan an authorization test with Claude Code or Codex
+# Create an authorization draft with Claude Code or Codex
 
 [User Guide](README.md) · [Japanese](../ja/user-guide/using-ai-agents.md)
 
-Use the included orders example to decide who should be able to read an order. You can stop after the conversation or create a proposed Security Profile, a file describing the access rule and the facts that still need review. No Postman installation is required.
+Use the included orders API to **save a Security Profile and an authorization matrix** from your answers. You need one terminal. No Postman installation or running API is required.
 
-## 1. Start a session in the project
+## 1. Start a session
 
-Complete [setup](installation.md) and sign in to one client. Start at the repository root. For Codex replace `claude` with `codex`.
+After [setup](installation.md), start at the repository root. For Codex replace `claude` with `codex`.
 
 ```bash
 source .venv/bin/activate
 claude
 ```
 
-Look for `api-security-testing` in the Skill list. After the first request, check the history for successful Skill use and a read of the spec. If either is missing, [check the layout and invocation](agent-skill.md#skill-check).
+Allow Skill use, reading the sample, the local steps below and new files under `.postman-security/` in your client. Check the commands and destination when prompted. The model provider may receive conversation and tool output. Keep secrets, customer data and private specifications out of the session.
 
-Use the client's permission controls to limit the first exchange to Skill use and reading the sample. The model provider receives conversation context. Keep secrets, customer data and private specs out of the chat.
+## 2. Send this request first
 
-## 2. Ask about one operation
+> Use the api-security-testing Skill to draft a check for GET /orders/{orderId} in examples/openapi/orders.yaml. I authorize local inspect and draft_review.py commands, creation of new files under .postman-security/ and validation. Ask only for missing policy facts. Once you have the answers, save the files and report the location and validation result. Do not overwrite files, change approvals, contact the API or run Postman.
 
-The following is an illustrative conversation. Send the first message and wait for a question.
+When asked who can read an order, give these fictional answers. You can also include them in the first request.
 
-**You**
+> Only the owner may read it. Both users have role user and tenant tenant_a. A different user must receive 404 only. Fixtures are unverified and API execution is unauthorized.
 
-> Use the api-security-testing Skill. Read examples/openapi/orders.yaml and help me plan a test for reading a single order. Ask about missing access rules. Do not write files, run commands or contact the API.
+## 3. Check the files
 
-**Possible reply**
+Open the returned `.postman-security/draft-…/` directory in your editor. Each run gets a fresh directory and keeps earlier drafts. Git ignores these files. Keep sensitive data out of them.
 
-> I see GET /orders/{orderId}. Can another user in the same tenant read this order? Which roles and denial responses should we expect?
-
-**You**, using only the fictional policy for this sample
-
-> Only the owner can read it. Both users have role user and tenant tenant_a. A different user should receive 403 or 404. We have no verified test data or permission to run tests.
-
-Check that the summary preserves both denial codes and the missing prerequisites. With read-only tools, stop here. The agent should say which checks it could not run.
-
-| If your actual answer is… | What to do |
+| File | What to check in this example |
 | --- | --- |
-| I don't know | Ask for one question to take to the API owner. Leave the rule open. |
-| People in the same tenant may share orders | Skip the owner-only draft. Review the [tenant example](../../examples/security-profile-tenant.example.yaml) manually. |
-| Only owners may read their orders | Continue below with the sample if local drafting is permitted. |
+| `answers.json` | Owner only, denial codes exactly `[404]` |
+| `security-profile.yaml` | `AUTHZ-OBJ-001` is `proposed` with no approval |
+| `authorization-matrix.md` | Owner allowed, other user denied and other operations without rules listed |
+| `readiness-report.md` | `ready = 0`, `blocked = 1` and the reasons |
 
-**Separate drafting from execution.** With the policy, labels and denial codes established, local command and write permissions suffice to create and validate an unapproved draft. Verified fixtures and target authorization are execution requirements. End a read-only conversation at the summary. Execution approval cannot enable missing tools.
+**A valid draft still needs review.** Binding review, fixtures, isolation and execution authorization are outstanding. No Collection is saved. Use separately reviewed settings for [generation](generating-tests.md). The [local demo](getting-started.md) uses its own data.
 
-**If you know only part of the policy**, try “Only the owner may read it. Denials use 404 only. I still need to check role and tenant labels.” Only the labels remain open. If the access rule itself is unclear, settle who can read before collecting labels.
+In another session, supply the same spec and the previous `answers.json` path and request a new draft from those answers. This cannot restore edits made directly to the profile.
 
-## 3. Optionally save a local draft
+## If you received only a plan
 
-In a second terminal at the repository root, activate the environment with `source .venv/bin/activate`. Keep this terminal open. Create a private work directory.
+If your previous request prohibited commands or writes, change the scope in the same conversation.
 
-```bash
-work=$(mktemp -d)
-echo "$work"
-```
+> For this sample I now permit local inspect and draft_review.py commands, new files under .postman-security/ and validation. Reuse my answers, ask only for missing facts and save the draft. The restrictions on API traffic, Postman execution and approval changes remain in effect.
 
-Replace `<folder>` below with the printed path. Allow only the necessary local commands and writes to that directory. If the client cannot use it, keep the restrictions and use the [manual draft steps](agent-skill.md#inspect-supported-candidates-offline) yourself.
-
-> For the sample only, run local inspect, write the answers to <folder>/answers.json, propose <folder>/draft.yaml, validate it and check its status. Show what actually ran. Do not change approvals, send HTTP requests or run Postman.
-
-If the file exists, check it yourself in the second terminal.
+A prompt cannot enable unavailable client tools. Check [Skill discovery](agent-skill.md#skill-check) and permissions. If you prefer to keep the agent read-only but can create files locally, exit the session and run this single command in the same terminal.
 
 ```bash
-spec=examples/openapi/orders.yaml
-python scripts/security_profile.py validate --spec "$spec" --profile "$work/draft.yaml"
-python scripts/profile_review.py status --spec "$spec" --profile "$work/draft.yaml"
+python -B scripts/draft_review.py --spec examples/openapi/orders.yaml --path '/orders/{orderId}' --policy owner_only --owner user tenant_a --peer user tenant_a --deny 404
 ```
 
-For this example expect `"valid": true` and counts of `ready: 0`, `blocked: 1`. Check the roles, tenant and denial codes in the YAML too. A valid file can still describe the wrong policy. Missing fixtures and authorization must remain unresolved.
-
-The draft does not feed the [localhost demo](getting-started.md), which uses its own fixed data. For a private specification, start with [the offline workflow](your-openapi.md). To compare clients, use the [manual evaluation sheet](manual-evaluation.md).
+For a read-only conversation, explicitly request a plan without commands, writes or API calls. Expect no files. Leave unknown policies open and check [supported conditions](agent-skill.md) for tenant sharing. Use the [offline workflow](your-openapi.md) for private specs. [Manual client evaluation](manual-evaluation.md) has separate instructions.
