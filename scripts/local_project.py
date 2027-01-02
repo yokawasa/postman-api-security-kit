@@ -75,7 +75,7 @@ def project(spec=None):
         else:
             try:
                 state = json.loads(STATE.read_bytes())
-                if (state["version"] != VERSION or "spec" not in state["files"]
+                if (type(state["version"]) is not int or state["version"] != VERSION or "spec" not in state["files"]
                         or state["step"] not in ("init", "draft", "review", "skip", "unresolved")
                         or (state["step"] != "init" and "draft" not in state["files"])
                         or (state["step"] == "review" and "reviewed" not in state["files"])):

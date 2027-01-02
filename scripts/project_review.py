@@ -10,31 +10,11 @@ import yaml
 from authorization_matrix import markdown, matrix
 from local_project import STORE, ProjectError, current, project, reference, save, stale, status
 from plan_applicability import parse_yaml
-from read_policy import SHAPES, guided
+from read_policy import guided
 from security_profile import scaffold, validate_profile
 from skill_workflow import _actor, guided_candidates, propose, read_answers, readiness
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def register(commands):
-    for name, help_text in [
-        ("init", "Track a local spec in a new private project."),
-        ("status", "Resume and check for changed inputs."),
-        ("draft", "Draft one read interactively or from agent answers."),
-        ("review", "Preview and save a policy decision in a new copy."),
-    ]:
-        parser = commands.add_parser(name, help=help_text, allow_abbrev=False)
-        if name == "init":
-            parser.add_argument("--spec", required=True, type=Path)
-        if name == "draft":
-            parser.add_argument("--shared-reader-role", help="Explicit same-tenant reader for tenant sharing")
-            group = parser.add_mutually_exclusive_group()
-            group.add_argument("--policy", choices=SHAPES)
-            group.add_argument("--answers", type=Path)
-            group.add_argument("--inventory", action="store_true", help="Full inventory for manual YAML review")
-        if name == "review":
-            parser.add_argument("--index", type=int, default=0, help="Zero-based binding index")
 
 
 def ask(spec):
@@ -63,7 +43,7 @@ def snapshot(state, spec, profile, step):
         raise ProjectError("Invalid profile. Check the selected rule and operation.")
     report = readiness(spec, ROOT, profile)
     table = markdown(matrix(spec, profile))
-    folder = Path(tempfile.mkdtemp(dir=STORE, prefix="snapshot-")).relative_to(Path.cwd())
+    folder = STORE / Path(tempfile.mkdtemp(dir=STORE, prefix="snapshot-")).name
     key = "reviewed" if step == "review" else "draft"
     for name, filename, text in [
         (key, "profile.yaml", yaml.safe_dump(profile, sort_keys=False)),
@@ -135,7 +115,7 @@ def run(args):
                 else:
                     answers = read_answers(args.answers) if args.answers else ask(spec)
                     profile = propose(spec, answers, ROOT)
-                if args.shared_reader_role:
+                if args.shared_reader_role is not None:
                     binding = profile["bindings"][0]
                     if args.inventory or binding["test_id"] != "AUTHZ-TENANT-001":
                         raise ProjectError("A shared reader requires an explicit tenant sharing policy.")

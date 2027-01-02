@@ -18,7 +18,7 @@ In a fresh terminal at the same root run `.venv/bin/python scripts/pask.py statu
 
 ## Seven synthetic reads
 
-Use a separate directory per example, with absolute paths to the checkout interpreter and script if needed. Choose the spec from `examples/openapi/`. Each row gives the draft options and successive answers. Confirm the displayed policy only if it matches. These examples remain blocked on fixture and target review.
+Use a separate directory per example, with absolute paths to the interpreter, script and spec. In other repositories add `.postman-security/` to `.gitignore` first. Choose the spec from `examples/openapi/`. Each row gives the draft options and successive answers. Confirm the displayed policy only if it matches. These examples remain blocked on fixture and target review.
 
 | Spec | Draft options | Answers in order |
 | --- | --- | --- |

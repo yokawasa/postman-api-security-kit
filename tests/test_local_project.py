@@ -103,8 +103,21 @@ class Projects(unittest.TestCase):
         self.assertEqual(19, len(yaml.safe_load(self.files()["draft"].read_bytes())["bindings"]))
         self.call("review", answers="confirm", code=2)
 
+    def test_state_guards(self):
+        self.init()
+        for version in (True, 2):
+            data = {"version": version, "step": "init", "files": {"spec": local.reference(self.spec)}}
+            local.STATE.write_text(json.dumps(data))
+            self.call("status", code=2)
+            self.assertEqual(data, json.loads(local.STATE.read_text()))
+        local.STATE.unlink()
+        local.STATE.symlink_to(self.spec)
+        self.call("status", code=2)
+
     def test_explicit_shared_reader(self):
         self.init("orders-tenant")
+        self.call("draft", "--shared-reader-role", "", code=2,
+                  answers="tenant_shared_cross_denied\nuser\na\nuser\nb\n404")
         self.call("draft", "--shared-reader-role", "reader",
                   answers="tenant_shared_cross_denied\nuser\na\nuser\nb\n404")
         self.call("review", answers="confirm\nsave")
