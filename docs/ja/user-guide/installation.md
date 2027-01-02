@@ -60,7 +60,7 @@ python scripts/pask.py inspect --spec examples/openapi/orders.yaml
 
 両コマンドとも `--json` で機械可読形式になります。終了コード 0 はレポートの出力成功です。候補なしや準備不足も含むため、`next_steps` を確認してください。入力エラーは標準エラー出力に表示され、終了コードは 2 です。テストの実行や承認は行いません。
 
-`yaml` が見つからない場合は、`python -m pip --version` の出力に `.venv` が含まれるかを確認して手順 2 をやり直します。
+`Missing Python dependencies` が表示されたら、`python -m pip --version` の出力に `.venv` が含まれるかを確認して手順 2 をやり直します。
 
 ## 次に試すこと
 

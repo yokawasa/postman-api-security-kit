@@ -60,7 +60,7 @@ With `spec` and `profile` set to your local file paths, check either draft with 
 
 Both commands accept `--json`. Exit 0 means a report was produced, including when there are no guided reads or a profile is blocked. Check `next_steps`. Input errors go to stderr with exit 2. Neither command runs or approves tests.
 
-If Python cannot import `yaml`, check that `python -m pip --version` points inside `.venv` and repeat step 2.
+If you see `Missing Python dependencies`, check that `python -m pip --version` points inside `.venv` and repeat step 2.
 
 ## Choose the next step
 
