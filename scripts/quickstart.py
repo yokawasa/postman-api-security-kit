@@ -62,7 +62,7 @@ def main(argv=None):
                        cwd=ROOT, check=True)
         subprocess.run([python, "-I", "-B", "-u", "scripts/check_samples.py"], cwd=ROOT, check=True)
         print("Next: source .venv/bin/activate")
-        print("Then: python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml")
+        print("Then: python scripts/pask.py inspect --spec examples/openapi/orders.yaml")
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
