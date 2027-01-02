@@ -136,7 +136,8 @@ The workspace is temporary. Configuration and reports include operation paths. S
 | --- | --- |
 | `Invalid arguments` | Check the options with `python scripts/pask.py readiness --help`. |
 | `Offline analysis failed` | Check the local setup with `python3 scripts/quickstart.py`. |
-| `Cannot read --spec` / `Cannot read --profile` / `Invalid --spec input` / `Invalid --profile input` | Use `echo "$spec"` to check the path and try steps 1–2 with the sample in another terminal. If only your file fails, check the version, YAML syntax and references (`$ref`). If only step 4 fails, check that the profile matches your spec. |
+| `Cannot read --spec` / `Invalid --spec input` | Check the path with `echo "$spec"`, then check read permissions, the OpenAPI version, YAML syntax and references (`$ref`). |
+| `Cannot read --profile` / `Invalid --profile input` | Check the path with `echo "$profile"`, verify read permissions and repeat step 4 to validate the profile against the selected spec. |
 
 ## Optional comparison with a different profile
 

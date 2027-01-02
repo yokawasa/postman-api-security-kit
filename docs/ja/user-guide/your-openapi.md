@@ -136,7 +136,8 @@ Distinct unverified fixtures: 20
 | --- | --- |
 | `Invalid arguments` | `python scripts/pask.py readiness --help` でオプションを確認します。 |
 | `Offline analysis failed` | `python3 scripts/quickstart.py` でローカル環境を確認します。 |
-| `Cannot read --spec` / `Cannot read --profile` / `Invalid --spec input` / `Invalid --profile input` | `echo "$spec"` でパスを確認し、別のターミナルで手順1〜2をサンプルで試します。自分のファイルだけ失敗する場合は、バージョン、YAML の構文、参照先（`$ref`）を確認します。手順4だけ失敗する場合は仕様書と設定の組み合わせを確認します。 |
+| `Cannot read --spec` / `Invalid --spec input` | `echo "$spec"` でパスを確認し、読み取り権限、OpenAPI のバージョン、YAML の構文、参照先（`$ref`）を確認します。 |
+| `Cannot read --profile` / `Invalid --profile input` | `echo "$profile"` でパスと対象ファイルを確認し、読み取り権限を確認してから、手順4で仕様書と設定の組み合わせを検証します。 |
 
 ## 補足：別の設定と比較する
 
