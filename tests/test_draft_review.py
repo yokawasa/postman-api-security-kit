@@ -53,6 +53,25 @@ class DraftTests(unittest.TestCase):
                           "readiness-report.md"}, {p.name for p in folder.iterdir()})
         return folder
 
+    def test_tutorial_checklists_match_the_saved_reports(self):
+        folder = self.run_cli(*self.command[5:])
+        matrix = (folder / "authorization-matrix.md").read_text(encoding="utf-8")
+        report = (folder / "readiness-report.md").read_text(encoding="utf-8")
+        rows = [line for line in matrix.splitlines() if line.startswith("| ")][2:]
+        self.assertEqual(2, len(rows))
+        for actor, decision, result in (("owner", "allow", "owner baseline 2xx"),
+                                        ("non_owner", "deny", "denial 404")):
+            row = next(line for line in rows if f"| {actor} (user, tenant_a) |" in line)
+            self.assertIn("| GET /orders/{orderId} |", row)
+            self.assertIn(f"| {decision} ", row)
+            self.assertIn(result, row)
+        for token in ("Operation", "Actor (role, tenant)", "Current decision and checks",
+                      "Operations without rules"):
+            self.assertIn(token, matrix)
+        for token in ("Valid proposal", "Binding status", "ready = 0", "blocked = 1",
+                      "not_applicable = 0"):
+            self.assertIn(token, report)
+
     def test_tutorial_and_reuse_keep_404_and_preserve_previous_files(self):
         first = self.run_cli(*self.command[5:])
         answers = first / "answers.json"

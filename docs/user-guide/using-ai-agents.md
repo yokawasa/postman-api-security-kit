@@ -44,13 +44,15 @@ Open the `.postman-security/draft-…/` folder the agent reported and make sure 
 └── readiness-report.md
 ```
 
+Earlier drafts remain available. Git ignores these files. Keep sensitive data out of them.
+
 **Open only the last two files.** Use the matrix to check that the rules match your answers and the report to check that the configuration passed validation. You can leave all files unchanged.
 
 ### 3-1. Check the order access rules against your answers
 
 Open **`authorization-matrix.md`** and check the table.
 
-- [ ] Two rows list `GET /orders/{orderId}` in the `Operation` column.
+- [ ] The table has exactly two data rows, both with `GET /orders/{orderId}` in the `Operation` column.
 - [ ] The `Actor (role, tenant)` column lists `owner (user, tenant_a)` and `non_owner (user, tenant_a)` once each.
 - [ ] In the owner row, `Current decision and checks` contains `allow` and `owner baseline 2xx`. The person who placed the order should be able to retrieve it.
 - [ ] In the other user's row, the same column contains `deny` and `denial 404`, with 404 as the only denial code. This user should receive “Not Found”.
@@ -76,7 +78,7 @@ If a file is missing or a result differs, tell the agent in the same conversatio
 
 > The matrix also lists 403. The other user should receive only 404. Within the same permissions as before, correct the answers, recreate the configuration and validate it. Save the files in a new folder under .postman-security/ and tell me the location and results. Do not change existing files or approvals, contact the API or run Postman.
 
-Repeat step 3 in the new folder. Earlier drafts remain available. Git ignores these files. Keep sensitive data out of them.
+Repeat step 3 in the new folder.
 
 ### Reference for the other two files
 
