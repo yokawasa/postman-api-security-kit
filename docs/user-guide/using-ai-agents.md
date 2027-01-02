@@ -32,20 +32,63 @@ When asked who may view an order, use these fictional answers. The two people ar
 - `skill_workflow.py inspect` reads the specification to find supported operations. `GET /orders/{orderId}` means “look up one order by its order number”.
 - `draft_review.py` builds the configuration from your answers, checks its format and consistency with the specification and saves four new files under `.postman-security/`.
 
-## 3. Check the files
+## 3. Check the test configuration
 
-Open the returned `.postman-security/draft-…/` folder and start with **`authorization-matrix.md`**. Look for `allow` for the person who placed the order (`owner`) and `deny` with only 404 for the other user (`non_owner`).
+Open the `.postman-security/draft-…/` folder the agent reported and make sure all four files are present.
 
-| File | What to check in this example |
+```text
+.postman-security/draft-xxxxxxxx/
+├── answers.json
+├── security-profile.yaml
+├── authorization-matrix.md
+└── readiness-report.md
+```
+
+**Open only the last two files.** Use the matrix to check that the rules match your answers and the report to check that the configuration passed validation. You can leave all files unchanged.
+
+### 3-1. Check the order access rules against your answers
+
+Open **`authorization-matrix.md`** and check the table.
+
+- [ ] Two rows list `GET /orders/{orderId}` in the `Operation` column.
+- [ ] The `Actor (role, tenant)` column lists `owner (user, tenant_a)` and `non_owner (user, tenant_a)` once each.
+- [ ] In the owner row, `Current decision and checks` contains `allow` and `owner baseline 2xx`. The person who placed the order should be able to retrieve it.
+- [ ] In the other user's row, the same column contains `deny` and `denial 404`, with 404 as the only denial code. This user should receive “Not Found”.
+
+The `Operations without rules` section below the table lists operations without an access rule. This example covers only single-order lookup, so other operations such as listing orders (`GET /orders`) can remain there.
+
+### 3-2. Check the validation result
+
+Open **`readiness-report.md`** and check the opening text and the `Binding status` section.
+
+- [ ] The opening text includes `Valid proposal`. The draft passed configuration validation.
+- [ ] `ready = 0`. No test configuration is ready to run.
+- [ ] `blocked = 1`. One test configuration still has outstanding prerequisites.
+- [ ] `not_applicable = 0`. No test configuration was marked inapplicable.
+
+**Expect `blocked = 1` in this example.** The two rows for the owner and the other user correspond to one test configuration. Running it still requires rule review, test accounts and order data, an isolated environment and permission to run.
+
+### 3-3. Decide whether you are done
+
+**You have completed the tutorial if all four files are present and every item in 3-1 and 3-2 matches.** You have saved the order access rules as a test configuration. No Postman Collection has been created and the API's actual behavior remains untested.
+
+If a file is missing or a result differs, tell the agent in the same conversation which file is missing or what you expected. For example, if the denial codes also include 403, send this request.
+
+> The matrix also lists 403. The other user should receive only 404. Within the same permissions as before, correct the answers, recreate the configuration and validate it. Save the files in a new folder under .postman-security/ and tell me the location and results. Do not change existing files or approvals, contact the API or run Postman.
+
+Repeat step 3 in the new folder. Earlier drafts remain available. Git ignores these files. Keep sensitive data out of them.
+
+### Reference for the other two files
+
+| File | Purpose |
 | --- | --- |
-| `answers.json` | Owner only, denial codes exactly `[404]` |
-| `security-profile.yaml` | Draft test configuration. `proposed` means it awaits human review |
-| `authorization-matrix.md` | Expected results for each person and operations without rules |
-| `readiness-report.md` | `ready = 0`, `blocked = 1` and the reasons |
+| `answers.json` | Saved answers. In a later session, supply the same spec and the path to this file to recreate the configuration from those answers. This cannot restore direct edits to the configuration. |
+| `security-profile.yaml` | The test configuration (Security Profile) used for test generation. `proposed` means it awaits human review. |
 
-**Expect `blocked = 1` in this example.** The configuration can be valid while review, fixtures, isolation and execution authorization are outstanding. No API behavior has been tested. [Generate the Postman tests](generating-tests.md) from a separately reviewed configuration. The [local demo](getting-started.md) uses its own data.
+## 4. Next steps
 
-Each run gets a fresh folder and keeps earlier drafts. Git ignores these files. Keep sensitive data out of them. In another session, supply the same spec and the previous `answers.json` path and request a new configuration from those answers. This cannot restore edits made directly to the profile.
+- Run tests with the supplied sample data in the [local demo](getting-started.md).
+- [Generate a Postman Collection](generating-tests.md) from a configuration reviewed by a person.
 
 ## If you received only a plan
 
