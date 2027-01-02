@@ -100,24 +100,38 @@ class DraftTests(unittest.TestCase):
             for draft in (agent, starter):
                 with self.subTest(language=docs.name, source=draft.name):
                     original = draft.read_text(encoding="utf-8")
-                    text = original[:original.index("target:")] + target + original[original.index("actors:"):]
+                    notes_end = original.index("\n", original.index("  notes:")) + 1
+                    text = original[:original.index("target:")] + target + original[notes_end:]
                     for key in ("owner", "non_owner", "owner_resource"):
                         start = text.index(f"  {key}:\n")
                         end = text.index("\n", text.index("fixture_status:", start))
+                        self.assertIn("fixture_status: missing", text[start:end])
                         entry = text[start:end].replace("role: unreviewed", "role: user")
                         entry = entry.replace("owner_actor: null", "owner_actor: owner")
                         entry = entry.replace("tenant: null", "tenant: tenant_a")
                         text = text[:start] + entry.replace("fixture_status: missing", "fixture_status: verified") + text[end:]
+                    expected_rules = yaml.safe_load(rules)["authorization"]
+                    before = yaml.safe_load(original)
                     if draft == agent:
-                        self.assertIn(rules, text)
+                        self.assertEqual(expected_rules, before["authorization"])
                     else:
+                        self.assertEqual([], before["authorization"])
+                        self.assertIn("authorization: []\n", text)
                         text = text.replace("authorization: []\n", rules)
                     # Paste the snippet verbatim so incorrect indentation fails validation.
                     header = "- test_id: AUTHZ-OBJ-001\n  operation:\n    method: GET\n    path: /orders/{orderId}\n"
-                    start = text.index("  review_state: proposed", text.index(header))
-                    end = text.index("\n", text.index("  reason:", start)) + 1
+                    prefix, entry = text.split(header, 1)
+                    entry, separator, rest = entry.partition("\n- test_id:")
+                    start = entry.index("  review_state: proposed")
+                    end = entry.index("  reason:", start)
+                    _, newline, tail = entry[end:].partition("\n")
+                    edited = prefix + header + entry[:start] + binding.rstrip("\n") + newline + tail + separator + rest
+                    after = yaml.safe_load(edited)
+                    self.assertEqual(expected_rules, after["authorization"])
+                    self.assertEqual(before["bindings"][1:], after["bindings"][1:])
+                    self.assertEqual("confirmed", after["bindings"][0]["review_state"])
                     copy = self.work / "profile.yaml"
-                    copy.write_text(text[:start] + binding + text[end:], encoding="utf-8")
+                    copy.write_text(edited, encoding="utf-8")
                     package = self.work / (docs.name + draft.stem)
                     subprocess.run([
                         sys.executable, str(ROOT / "scripts/generate_postman.py"),
