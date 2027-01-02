@@ -130,9 +130,9 @@ The `Missing` line lists gaps across the profile. Use the table to decide what t
 
 **For the orders sample, expect `ready=0` here.** In the next step you will supply the rule and test data for just one of the 19 candidates, the single-order lookup.
 
-**Stop here for your own API. Steps 5–8 are for the orders sample only.** Counts vary by specification. Record the operation and missing requirements and use the table to follow up. After confirming the facts, review the [configuration fields](security-profile.md) and [example profile](../../examples/security-profile.example.yaml), edit `profile.yaml` and resume at step 4. Keep tokens and real IDs out of the file. Leave unknowns unresolved. Never change approval flags just to generate tests.
+**Stop here for your own API. Steps 5–8 are for the orders sample only.** Counts vary by specification. Record the operation and missing requirements and use the table to follow up. After confirming the facts, review the [configuration fields](security-profile.md) and [example profile](../../examples/security-profile.example.yaml), edit `profile.yaml` and repeat step 4. Once you confirm the prerequisites for your test, continue to [test generation for your API](generating-tests.md). Keep tokens and real IDs out of the file. Leave unknowns unresolved. Never change approval flags just to generate tests.
 
-**Returning later?** Run `source .venv/bin/activate` at the repository root. Set `spec` to the specification path, `work` to your workspace and `profile` to the saved configuration path. Skip `init`, repeat step 4 and follow [test generation for your API](generating-tests.md) once the prerequisites are confirmed.
+**Returning later?** Run `source .venv/bin/activate` at the repository root. Set `spec` to the specification path, `work` to your workspace and `profile` to the saved configuration path. Skip `init` and repeat step 4.
 
 The workspace is temporary. Configuration and reports include operation paths. Store files you need in an approved private location.
 
@@ -310,7 +310,8 @@ If you see `Generated scenarios: 0 (0 requests)` and `"item": []` in `security.c
 
 1. Under `"outcomes"`, find `"test_id": "AUTHZ-OBJ-001"` for `GET /orders/{orderId}`.
 2. If `status` is `blocked`, read `unmet_requirements`. For `binding_review`, check the rule in step 5-4. For fixture gaps such as `actor_fixture:owner`, `target_authorization` or `isolated_environment`, check step 5-3. For other statuses, see the table above and `reason`.
-3. Correct the copy, repeat validation in step 5-4 and generate into a fresh directory in step 6. Leave anything you cannot verify unapproved.
+3. Correct the copy, repeat validation in step 5-4 and generate into a fresh directory such as `$demo/package-2` in step 6. Leave anything you cannot verify unapproved.
+4. Once you see **one scenario and two requests**, use the new directory for both the Collection and the environment file in step 7. If the count is still zero, check `coverage-manifest.json` in the new directory.
 
 ## Optional comparison with a different profile
 
