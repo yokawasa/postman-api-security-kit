@@ -36,7 +36,7 @@ echo "$work"
 まず仕様書だけを読みます。結果はターミナルに表示されます。
 
 ```bash
-python scripts/skill_workflow.py readiness --spec "$spec"
+python scripts/pask.py readiness --spec "$spec"
 ```
 
 注文サンプルの出力から、次の行を探してください。
@@ -97,7 +97,7 @@ python scripts/security_profile.py validate --spec "$spec" --profile "$profile"
 `"valid": true` が表示されたら、次は同じ設定を使い、テストを作る前に何が不足しているかを調べます。エラーが出たら、表示された項目を修正してから再度 `validate` を実行します。
 
 ```bash
-python scripts/skill_workflow.py readiness --spec "$spec" --profile "$profile"
+python scripts/pask.py readiness --spec "$spec" --profile "$profile"
 ```
 
 注文サンプルの未編集のドラフトでは次のように表示されます。
@@ -134,14 +134,17 @@ Distinct unverified fixtures: 20
 
 | 症状 | 対処 |
 | --- | --- |
-| `Cannot assess readiness` | `echo "$spec"` でパスを確認し、別のターミナルで手順1〜2をサンプルで試します。自分のファイルだけ失敗する場合は、バージョン、YAML の構文、参照先（`$ref`）を確認します。手順4だけ失敗する場合は仕様書と設定の組み合わせを確認します。 |
+| `Invalid arguments` | `python scripts/pask.py readiness --help` でオプションを確認します。 |
+| `Offline analysis failed` | `python3 scripts/quickstart.py` でローカル環境を確認します。 |
+| `Cannot read --spec` / `Invalid --spec input` | `echo "$spec"` でパスを確認し、読み取り権限、OpenAPI のバージョン、YAML の構文、参照先（`$ref`）を確認します。 |
+| `Cannot read --profile` / `Invalid --profile input` | `echo "$profile"` でパスと対象ファイルを確認し、読み取り権限を確認してから、手順4で仕様書と設定の組み合わせを検証します。 |
 
 ## 補足：別の設定と比較する
 
 同じ注文仕様書に、付属の設定例を組み合わせるとどうなるでしょうか。次のコマンドは手順3で作ったファイルを変更しません。
 
 ```bash
-python scripts/skill_workflow.py readiness --spec examples/openapi/orders.yaml \
+python scripts/pask.py readiness --spec examples/openapi/orders.yaml \
   --profile examples/security-profile.example.yaml
 ```
 

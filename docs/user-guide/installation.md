@@ -50,10 +50,17 @@ source .venv/bin/activate
 ## 3. Check the sample offline
 
 ```bash
-python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
+python scripts/pask.py --help
+python scripts/pask.py inspect --spec examples/openapi/orders.yaml
 ```
 
-Look for `"supported": true`, `GET` and `/orders/{orderId}`. The sample has a candidate operation. `"execution": "not_authorized"` is expected. If Python cannot import `yaml`, check that `python -m pip --version` points inside `.venv` and repeat step 2.
+Look for `GET "/orders/{orderId}"` and the question about who may read it. OpenAPI alone cannot answer that question. Record the rule in a Security Profile [with an agent](using-ai-agents.md) or [offline by editing YAML](your-openapi.md), then [review either draft](reviewing-security-profile.md).
+
+With `spec` and `profile` set to your local file paths, check either draft with `python scripts/pask.py readiness --spec "$spec" --profile "$profile"`. Omit `--profile` for a spec-only report. Existing scripts remain available.
+
+Both commands accept `--json`. Exit 0 means a report was produced, including when there are no guided reads or a profile is blocked. Check `next_steps`. Input errors go to stderr with exit 2. Neither command runs or approves tests.
+
+If you see `Missing Python dependencies`, check that `python -m pip --version` points inside `.venv` and repeat step 2.
 
 ## Choose the next step
 

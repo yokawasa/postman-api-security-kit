@@ -50,10 +50,17 @@ source .venv/bin/activate
 ## 3. サンプルをオフラインで解析する
 
 ```bash
-python scripts/skill_workflow.py inspect --spec examples/openapi/orders.yaml
+python scripts/pask.py --help
+python scripts/pask.py inspect --spec examples/openapi/orders.yaml
 ```
 
-`"supported": true`、`GET`、`/orders/{orderId}` があれば、テスト候補を検出できています。`"execution": "not_authorized"` は正常です。`yaml` が見つからない場合は、`python -m pip --version` の出力に `.venv` が含まれるかを確認して手順 2 をやり直します。
+`GET "/orders/{orderId}"` と、誰が注文を読めるかを尋ねる質問が表示されます。仕様書だけでは認可ルールを決められません。[AI との対話](using-ai-agents.md)または[オフライン解析と YAML 編集](your-openapi.md)で Security Profile にルールを記録し、[共通のレビュー](reviewing-security-profile.md)に進みます。
+
+どちらのドラフトも `python scripts/pask.py readiness --spec "$spec" --profile "$profile"` で確認できます。各変数には手元のファイルのパスを指定します。`--profile` を省くと仕様書だけを解析します。既存のスクリプトも引き続き使えます。
+
+両コマンドとも `--json` で機械可読形式になります。終了コード 0 はレポートの出力成功です。候補なしや準備不足も含むため、`next_steps` を確認してください。入力エラーは標準エラー出力に表示され、終了コードは 2 です。テストの実行や承認は行いません。
+
+`Missing Python dependencies` が表示されたら、`python -m pip --version` の出力に `.venv` が含まれるかを確認して手順 2 をやり直します。
 
 ## 次に試すこと
 

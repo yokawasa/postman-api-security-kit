@@ -36,7 +36,7 @@ echo "$work"
 Inspect the specification alone first. The results appear in your terminal.
 
 ```bash
-python scripts/skill_workflow.py readiness --spec "$spec"
+python scripts/pask.py readiness --spec "$spec"
 ```
 
 Find these lines in the orders example.
@@ -97,7 +97,7 @@ python scripts/security_profile.py validate --spec "$spec" --profile "$profile"
 When you see `"valid": true`, use the same configuration to check what is still missing. If validation fails, correct the reported fields and repeat `validate` before continuing.
 
 ```bash
-python scripts/skill_workflow.py readiness --spec "$spec" --profile "$profile"
+python scripts/pask.py readiness --spec "$spec" --profile "$profile"
 ```
 
 Expect these lines for the unedited orders draft.
@@ -134,14 +134,17 @@ The workspace is temporary. Configuration and reports include operation paths. S
 
 | Symptom | What to do |
 | --- | --- |
-| `Cannot assess readiness` | Use `echo "$spec"` to check the path and try steps 1–2 with the sample in another terminal. If only your file fails, check the version, YAML syntax and references (`$ref`). If only step 4 fails, check that the profile matches your spec. |
+| `Invalid arguments` | Check the options with `python scripts/pask.py readiness --help`. |
+| `Offline analysis failed` | Check the local setup with `python3 scripts/quickstart.py`. |
+| `Cannot read --spec` / `Invalid --spec input` | Check the path with `echo "$spec"`, then check read permissions, the OpenAPI version, YAML syntax and references (`$ref`). |
+| `Cannot read --profile` / `Invalid --profile input` | Check the path with `echo "$profile"`, verify read permissions and repeat step 4 to validate the profile against the selected spec. |
 
 ## Optional comparison with a different profile
 
 Try the bundled example profile with the same orders specification. This command leaves your step 3 file unchanged.
 
 ```bash
-python scripts/skill_workflow.py readiness --spec examples/openapi/orders.yaml \
+python scripts/pask.py readiness --spec examples/openapi/orders.yaml \
   --profile examples/security-profile.example.yaml
 ```
 
