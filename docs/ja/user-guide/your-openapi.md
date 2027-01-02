@@ -126,7 +126,7 @@ Distinct unverified fixtures: 20
 
 **次は[共通手順2で Security Profile を確認・編集・検証](reviewing-security-profile.md)します。** ターミナルは開いたままにしてください。注文サンプルでは「1-B」を選び、自分の仕様書では「自分の API」を選びます。
 
-**後日再開する場合**は、リポジトリ直下で `source .venv/bin/activate` を実行します。`spec` に仕様書のパス、`work` に作業フォルダのパス、`profile` に保存した設定ファイルのパスを再設定します。`init` は繰り返さず、手順4で再検証します。
+**後日再開する場合**は、リポジトリ直下で `source .venv/bin/activate` を実行します。`spec` に仕様書のパス、`work` に作業フォルダのパス、`profile` に保存した設定ファイルのパスを再設定します。`init` は繰り返さず、[このページの手順4で Security Profile を再検証](#step-4)します。
 
 作業フォルダは一時保存です。設定とレポートには操作パスなどが含まれます。必要なファイルは許可された非公開の場所に保管してください。
 

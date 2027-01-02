@@ -126,7 +126,7 @@ The `Missing` line lists gaps across the profile. Use the table to decide what t
 
 **Continue to [shared step 2 to review, edit and validate the Security Profile](reviewing-security-profile.md).** Keep this terminal open. Choose 1-B for the orders example or follow the instructions for your own API.
 
-**Returning later?** Run `source .venv/bin/activate` at the repository root. Set `spec` to the specification path, `work` to your workspace and `profile` to the saved configuration path. Skip `init` and repeat step 4.
+**Returning later?** Run `source .venv/bin/activate` at the repository root. Set `spec` to the specification path, `work` to your workspace and `profile` to the saved configuration path. Skip `init` and repeat [profile validation in step 4 on this page](#step-4).
 
 The workspace is temporary. Configuration and reports include operation paths. Store files you need in an approved private location.
 

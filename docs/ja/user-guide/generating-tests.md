@@ -129,7 +129,7 @@ echo "$demo/package/security.collection.json"
 | 症状 | 対処 |
 | --- | --- |
 | 出力先が既にある | 編集済みの設定には `init` を再実行しません。手順3をやり直す場合は、手順3と4の `$demo/package` を両方とも `$demo/package-2` など未使用の名前に置き換えます。 |
-| `unbound` または `unsupported` | 前者はテスト定義に対応する設定がありません。後者は生成処理がその条件に対応していません。`reason` を読み、[テスト生成の説明](generating-tests.md)で対応範囲を確認します。 |
+| `unbound` または `unsupported` | 前者はテスト定義に対応する設定がありません。後者は生成処理がその条件に対応していません。`reason` を読み、`bindings` のテスト ID、メソッド、パスが対象の操作と一致するか確認します。 |
 | `ready` や `generated` が出た | `ready` は設定上の準備完了、`generated` はテスト作成済みです。どちらも実行許可やテスト合格を意味しません。[結果の読み方](interpreting-results.md)を確認してください。 |
 
 <a id="empty-collection"></a>
