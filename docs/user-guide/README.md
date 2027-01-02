@@ -8,6 +8,8 @@ For example, an API may let you fetch an order by number. The profile records wh
 
 Start with [installation and requirements](installation.md).
 
+[Start a focused review and resume later](project.md)
+
 ## 1. Choose how to create a Security Profile
 
 **Choose either 1-A or 1-B.** Both guides use the bundled orders example.

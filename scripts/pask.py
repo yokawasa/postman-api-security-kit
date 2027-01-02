@@ -36,6 +36,11 @@ def main(argv=None):
         if name == "readiness":
             command.add_argument("--profile", type=Path, help="Local Security Profile")
         command.add_argument("--json", action="store_true", help="Print a machine-readable report")
+    try:
+        import project_review
+        project_review.register(commands)
+    except ModuleNotFoundError:
+        project_review = None
     if not argv:
         parser.print_help()
         return 0
@@ -51,6 +56,18 @@ def main(argv=None):
     except ModuleNotFoundError:
         return failure(args.json, "dependencies", "Missing Python dependencies.",
                        "Follow docs/user-guide/installation.md and use .venv/bin/python.")
+
+    if args.command not in ("inspect", "readiness"):
+        from local_project import ProjectError
+        try:
+            return project_review.run(args)
+        except ProjectError as exc:
+            print(str(exc), file=sys.stderr)
+        except (EOFError, KeyboardInterrupt):
+            print("Cancelled.", file=sys.stderr)
+        except (ValueError, OSError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
+            print("Check local files, operation, actor labels and exact statuses. Run status.", file=sys.stderr)
+        return 2
 
     source = "spec"
     action = "Check YAML or JSON, OpenAPI 3.0/3.1 paths and local references."
