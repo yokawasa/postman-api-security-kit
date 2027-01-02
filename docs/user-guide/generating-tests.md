@@ -125,7 +125,8 @@ echo "$demo/package/security.collection.json"
 | Symptom | What to do |
 | --- | --- |
 | Output already exists | Do not repeat `init` on an edited file. To repeat step 3, replace `$demo/package` in both steps 3 and 4 with an unused path such as `$demo/package-2`. |
-| `unbound` or `unsupported` | The former means no profile entry maps to this test definition. The latter means the generator cannot handle this case. Read `reason` and check the test ID, method and path in `bindings` against the intended operation. |
+| `unbound` | No profile entry maps to this test definition. If you intended to include it, check for its test ID in the Security Profile’s `bindings`. |
+| `unsupported` | The generator cannot handle this case. Read `reason` for the operation in `coverage-manifest.json` and compare the stated limitation with your specification. |
 | `ready` or `generated` | `ready` describes declared prerequisites. `generated` means a test was created. Neither establishes permission to execute or a passing test. See [Interpreting results](interpreting-results.md). |
 
 <a id="empty-collection"></a>
