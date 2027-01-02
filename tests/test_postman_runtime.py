@@ -32,10 +32,24 @@ class PostmanRuntimeTests(unittest.TestCase):
             ], cwd=tmp, capture_output=True, text=True, check=True)
             folder = Path(json.loads(draft.stdout)["folder"])
             original = {p.name: p.read_bytes() for p in folder.iterdir()}
-            result = subprocess.run([
-                sys.executable, str(ROOT / "examples/demo/run_order_draft.py"), str(folder),
-            ], cwd=tmp, env={**os.environ, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp},
-                capture_output=True, text=True, timeout=150)
+            with subprocess.Popen([
+                sys.executable, str(ROOT / "examples/demo/server.py"),
+                "--mode", "secure-404", "--port", "0",
+            ], cwd=tmp, stdout=subprocess.PIPE, text=True) as server:
+                try:
+                    port = server.stdout.readline().split("127.0.0.1:")[1].split()[0]
+                    prepared = subprocess.run([
+                        sys.executable, str(ROOT / "examples/demo/prepare.py"),
+                        "--port", port, "--order-draft", str(folder), "--output", "package",
+                    ], cwd=tmp, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(0, prepared.returncode, prepared.stderr)
+                    self.assertIn("Prepared 1 scenario(s), 2 requests", prepared.stdout)
+                    result = subprocess.run([
+                        sys.executable, str(ROOT / "scripts/run_security_tests.py"),
+                        "--demo-local", "--package", "package", "--output", "results",
+                    ], cwd=tmp, capture_output=True, text=True, timeout=150)
+                finally:
+                    server.terminate()
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
             for line in ("Execution: passed", "Generated scenarios: 1 (2 requests)",
                          "JUnit assertions: 3 reported, 3 passed, 0 failed, 0 errors, 0 skipped"):

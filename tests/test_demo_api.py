@@ -23,8 +23,8 @@ from run_security_tests import _verify_demo_only, inspect_package
 
 
 @contextmanager
-def demo(mode, *, hide_order=False):
-    server = create_server(mode, port=0, hide_order=hide_order)
+def demo(mode):
+    server = create_server(mode, port=0)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
     try:
@@ -81,8 +81,15 @@ class DemoAPITests(unittest.TestCase):
             self.assertEqual(401, request(port, "bad-token")[0])
             self.assertEqual(401, request(port, None)[0])
 
+    def test_order_draft_requires_the_404_demo(self):
+        with demo("secure") as port, tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "package"
+            with self.assertRaisesRegex(ValueError, "secure-404"):
+                prepare(port, output, order_draft=Path(tmp))
+            self.assertFalse(output.exists())
+
     def test_tutorial_hides_order_and_rejects_unreviewed_changes(self):
-        with demo("secure", hide_order=True) as port, tempfile.TemporaryDirectory() as tmp:
+        with demo("secure-404") as port, tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(200, request(port, OWNER_TOKEN)[0])
             status, body = request(port, PEER_TOKEN)
             self.assertEqual(404, status)
@@ -106,7 +113,7 @@ class DemoAPITests(unittest.TestCase):
             "owner": {"role": "user", "tenant": "tenant_a"},
             "peer": {"role": "user", "tenant": "tenant_a"},
         }
-        with demo("secure", hide_order=True) as port, tempfile.TemporaryDirectory() as tmp:
+        with demo("secure-404") as port, tempfile.TemporaryDirectory() as tmp:
             spec = parse_yaml(ROOT / "examples/openapi/orders.yaml")
             folder = Path(save_review(spec, answers, Path(tmp))["folder"])
             path = folder / "security-profile.yaml"

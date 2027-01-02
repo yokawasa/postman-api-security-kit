@@ -27,7 +27,7 @@ python3 scripts/quickstart.py --install
 python3 scripts/quickstart.py
 ```
 
-`Offline checks passed` が表示されたら、`source .venv/bin/activate` を実行して手順 3 に進みます。依存関係、Skill の配置、下書き、合成データの読み取り例、レポートを確認します。対象 API への通信やエージェントの応答品質の評価は行いません。失敗したら、下の手順で Python と依存関係を確認してください。既存の仮想環境は自動で作り直しません。
+`Offline checks passed` が表示されたら、`source .venv/bin/activate` を実行して手順 3 に進みます。依存関係、Skill の配置、ドラフト、合成データの読み取り例、レポートを確認します。対象 API への通信やエージェントの応答品質の評価は行いません。失敗したら、下の手順で Python と依存関係を確認してください。既存の仮想環境は自動で作り直しません。
 
 ## 2. 初回のみ依存パッケージを導入する
 

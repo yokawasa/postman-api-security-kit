@@ -4,7 +4,7 @@
 
 Should customers see their own orders but get “Not Found” for someone else’s order? Use the sample orders API to decide **who should be able to view an order and what response each person should get**.
 
-You will save a draft test configuration (the Security Profile) and supporting files that record your answers and the checks on that configuration. You need one terminal. No Postman installation or API connection is required.
+You will save a draft test configuration (the Security Profile) and supporting files that record your answers and the checks on that configuration. Steps 1–3 need one terminal and require no Postman installation or API connection.
 
 ## 1. Start a session
 
@@ -97,17 +97,48 @@ The [local demo](getting-started.md) compares correct access controls with fault
 
 ### B. Test order access with your draft (recommended)
 
-Choose this after completing step 3 if you can authorize local sample API calls and Postman CLI execution. [Set up Postman CLI](installation.md) first.
+Use the draft you checked in step 3 to request the same order as the owner and as another user. You can skip A. [Set up Postman CLI](installation.md) and proceed only if you have permission to contact the local sample API and run Postman CLI.
 
-Exit the agent session. In the same terminal, run this command from the repository root. Replace `draft-xxxxxxxx` with the folder name you opened in step 3.
+Exit the agent session. Run the following commands yourself in two terminals, both at the repository root.
+
+#### B-1. Start the sample API in terminal A
 
 ```bash
-python examples/demo/run_order_draft.py ".postman-security/draft-xxxxxxxx"
+source .venv/bin/activate
+python examples/demo/server.py --mode secure-404 --port 8765
 ```
 
-The command starts a sample API on your computer (`127.0.0.1`), generates and runs a Postman Collection from your draft’s `security-profile.yaml`, then stops the server. You can skip A. The command adds demo approvals to an in-memory copy and saves synthetic account and order values in a temporary environment file. Your original configuration stays unchanged, so the step 3 report still shows `blocked = 1`.
+Wait for `Local demo: http://127.0.0.1:8765 (mode=secure-404)` and leave the server running. The `secure-404` mode returns 404 to the other user. If startup fails, check that port 8765 is free before continuing.
 
-**Check the result.** Look for all three lines to confirm success.
+#### B-2. Generate the Postman Collection in terminal B
+
+Replace `draft-xxxxxxxx` with the folder name you opened in step 3. The `draft` variable points to your input folder and `work` holds a new temporary output directory.
+
+```bash
+source .venv/bin/activate
+draft=".postman-security/draft-xxxxxxxx"
+work=$(mktemp -d)
+echo "$work"
+python examples/demo/prepare.py --port 8765 --order-draft "$draft" --output "$work/package"
+```
+
+`prepare.py` checks the sample API mode and generates tests from `$draft/security-profile.yaml`. It accepts only the unchanged draft from the step 2 example. Demo approvals apply to an in-memory copy. The original configuration and its step 3 status of `blocked = 1` stay unchanged.
+
+Look for `Prepared 1 scenario(s), 2 requests`. The following files should now be in `$work/package`.
+
+- `security.collection.json` contains the requests and checks for both users.
+- `security.environment.json` contains the local address and synthetic account and order values.
+- `coverage-manifest.json` records which tests were generated.
+
+#### B-3. Run the tests in the same terminal B
+
+This command calls Postman CLI to send the two requests. Use `--demo-local` only for the local demo.
+
+```bash
+python scripts/run_security_tests.py --demo-local --package "$work/package" --output "$work/results"
+```
+
+Look for all three lines to confirm success.
 
 ```text
 Execution: passed
@@ -115,11 +146,11 @@ Generated scenarios: 1 (2 requests)
 JUnit assertions: 3 reported, 3 passed, 0 failed, 0 errors, 0 skipped
 ```
 
-The checks verify that the owner can retrieve the order, the other user receives 404 and the response to that user contains no owner-only marker. The `unknown` line refers to catalog-level scenario counts. Use the three lines above for this exercise.
+The checks verify that the owner can retrieve the order, the other user receives 404 and the response to that user contains no owner-only marker. The `unknown` line refers to catalog-level scenario counts. The execution summary is saved to `$work/results/security-execution.json`. See [Interpreting results](interpreting-results.md) for details.
 
-In the temporary folder printed after `Demo output`, open `package/security.collection.json` for the tests and `results/security-execution.json` for the results. Repeat the command for another run.
+#### B-4. Stop the server in terminal A
 
-The demo accepts only the unchanged configuration generated from the step 2 example. If you see `Demo stopped`, check the folder name, draft contents and Postman CLI setup. For unexpected results, see [Interpreting results](interpreting-results.md).
+Press **Ctrl+C** in terminal A and look for `Stopped local demo`. Stop the server even if you leave the exercise early. To repeat the exercise with fresh output folders, start again at B-1.
 
 ### C. Test your project's API
 
