@@ -15,13 +15,10 @@ import sys
 from urllib.error import URLError
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from generate_postman import generate, write_package, GenerationError
 from plan_applicability import parse_yaml
-from skill_workflow import propose
 from server import ADMIN_TOKEN, MEMBER_TOKEN, REPORT_MARKER, DEMO_CANARY, DEMO_ORDER_ID, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
 
 
@@ -30,7 +27,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def assert_demo(port: int, *, order_draft: bool = False) -> str:
+def assert_demo(port: int) -> str:
     if not 1 <= port <= 65535:
         raise ValueError("Port must be between 1 and 65535")
     base = f"http://127.0.0.1:{port}"
@@ -43,47 +40,19 @@ def assert_demo(port: int, *, order_draft: bool = False) -> str:
             payload = json.loads(response.read(4096).decode("utf-8"))
     except (OSError, URLError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError("Local demo server is not available: start server.py first") from exc
-    if not isinstance(payload, dict) or payload.get("service") != "postman-api-security-kit-demo" or payload.get("mode") not in ("secure", "secure-404", "vulnerable", "overrestricted"):
+    if not isinstance(payload, dict) or payload.get("service") != "postman-api-security-kit-demo" or payload.get("mode") not in ("secure", "vulnerable", "overrestricted"):
         raise ValueError("The process on this port is not the local demo API")
-    if order_draft and payload["mode"] != "secure-404":
-        raise ValueError("Restart the sample API with --mode secure-404 for the order draft.")
     return base
-
-
-def _tutorial_profile(folder: Path, sample: dict) -> dict:
-    actor = {"role": "user", "tenant": "tenant_a"}
-    answers = {
-        "operation": {"method": "GET", "path": "/orders/{orderId}"},
-        "policy": "owner_only", "owner": actor, "peer": actor.copy(),
-        "denial_statuses": [404],
-    }
-    expected = propose(parse_yaml(ROOT / "examples/openapi/orders.yaml"), answers, ROOT)
-    # Compare before parsing. Never take a target, credentials or arbitrary YAML
-    # from outside the fixed synthetic exercise.
-    path = folder / "security-profile.yaml"
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("Select the draft folder containing security-profile.yaml.")
-    reference = yaml.safe_dump(expected, allow_unicode=True, sort_keys=False)
-    with path.open(encoding="utf-8") as stream:
-        saved = stream.read(len(reference) + 1)
-    if saved != reference:
-        raise ValueError("Expected the unchanged step 3 order draft (owner only, 404 only).")
-    profile = yaml.safe_load(saved)
-    # Supply only the local demo's review metadata. Never persist the change.
-    for key in ("review_state", "oracle", "isolation_verified"):
-        profile["bindings"][0][key] = sample["bindings"][0][key]
-    return profile
 
 
 def prepare(port: int, output: Path, *, query_id: bool = False,
             tenant_id: bool = False, shared_read: bool = False, list_scope: bool = False,
-            fields: str | None = None, role_read: bool = False,
-            order_draft: Path | None = None) -> dict:
-    base = assert_demo(port, order_draft=order_draft is not None)
+            fields: str | None = None, role_read: bool = False) -> dict:
+    base = assert_demo(port)
     tenant_id = tenant_id or shared_read
     if fields not in (None, "detail", "list"):
         raise ValueError("Invalid field scenario")
-    if sum((query_id, tenant_id, list_scope, role_read, bool(fields), order_draft is not None)) > 1:
+    if sum((query_id, tenant_id, list_scope, role_read, bool(fields))) > 1:
         raise ValueError("Select only one demo scenario")
     profile_name = ("security-profile-role.example.yaml" if role_read else
                     f"security-profile-field-{fields}.example.yaml" if fields else
@@ -101,8 +70,6 @@ def prepare(port: int, output: Path, *, query_id: bool = False,
         profile["bindings"][0]["isolation_verified"] = True
     if shared_read:
         profile["bindings"][0]["shared_reader"] = "same_tenant_peer"
-    if order_draft is not None:
-        profile = _tutorial_profile(order_draft, profile)
     profile["target"].update(
         base_url=base, authorization_confirmed=True, isolated_environment=True,
         notes="Approved exclusively for the operator-started synthetic loopback demonstration."
@@ -146,8 +113,6 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--output", type=Path, required=True)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--order-draft", type=Path, metavar="FOLDER",
-                       help="Generate from the unchanged owner-only 404 tutorial draft")
     group.add_argument("--query-id", action="store_true", help="Use AUTHZ-OBJ-004 query-ID scenario")
     group.add_argument("--tenant-id", action="store_true", help="Use AUTHZ-TENANT-001 cross-tenant scenario")
     group.add_argument("--shared-read", action="store_true", help="Include a same-tenant reader in the tenant demo")
@@ -158,7 +123,7 @@ def main() -> int:
     try:
         result = prepare(args.port, args.output, query_id=args.query_id,
                          tenant_id=args.tenant_id, shared_read=args.shared_read, list_scope=args.list_scope,
-                         fields=args.fields, role_read=args.role_read, order_draft=args.order_draft)
+                         fields=args.fields, role_read=args.role_read)
     except (ValueError, GenerationError, OSError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
