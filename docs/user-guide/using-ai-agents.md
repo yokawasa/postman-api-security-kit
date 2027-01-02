@@ -105,7 +105,7 @@ Exit the agent session. In the same terminal, run this command from the reposito
 python examples/demo/run_order_draft.py ".postman-security/draft-xxxxxxxx"
 ```
 
-The command starts a sample API on your computer (`127.0.0.1`), generates and runs a Postman Collection from your draft’s `security-profile.yaml`, then stops the server. You can skip A. Only an in-memory copy receives synthetic account and order fixtures and demo-specific approvals. Your original configuration stays unchanged, so the step 3 report still shows `blocked = 1`.
+The command starts a sample API on your computer (`127.0.0.1`), generates and runs a Postman Collection from your draft’s `security-profile.yaml`, then stops the server. You can skip A. The command adds demo approvals to an in-memory copy and saves synthetic account and order values in a temporary environment file. Your original configuration stays unchanged, so the step 3 report still shows `blocked = 1`.
 
 **Check the result.** Look for all three lines to confirm success.
 

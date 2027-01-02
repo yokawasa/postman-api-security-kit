@@ -17,6 +17,9 @@ sys.path.insert(0, str(ROOT / "examples/demo"))
 from server import create_server, DEMO_CANARY, OWNER_TOKEN, PEER_TOKEN, FOREIGN_TENANT_TOKEN
 from prepare import assert_demo, prepare
 from generate_postman import GenerationError
+from draft_review import save_review
+from plan_applicability import parse_yaml
+from run_security_tests import _verify_demo_only, inspect_package
 
 
 @contextmanager
@@ -95,6 +98,39 @@ class DemoAPITests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "one demo scenario"):
                 prepare(port, output, order_draft=folder, query_id=True)
             self.assertFalse(output.exists())
+
+    def test_tutorial_accepts_only_the_original_404_profile_without_postman(self):
+        answers = {
+            "operation": {"method": "GET", "path": "/orders/{orderId}"},
+            "policy": "owner_only", "denial_statuses": [404],
+            "owner": {"role": "user", "tenant": "tenant_a"},
+            "peer": {"role": "user", "tenant": "tenant_a"},
+        }
+        with demo("secure", hide_order=True) as port, tempfile.TemporaryDirectory() as tmp:
+            spec = parse_yaml(ROOT / "examples/openapi/orders.yaml")
+            folder = Path(save_review(spec, answers, Path(tmp))["folder"])
+            path = folder / "security-profile.yaml"
+            original = path.read_bytes()
+            package = Path(tmp) / "package"
+            prepare(port, package, order_draft=folder)
+            _, collection = inspect_package(package)
+            _verify_demo_only(package, collection)
+            self.assertIn("const accepted = [404];", json.dumps(collection))
+            self.assertEqual(original, path.read_bytes())
+
+            output = Path(tmp) / "rejected"
+            for edited in (original + b"# extra", original.replace(b"404", b"403")):
+                path.write_bytes(edited)
+                with self.assertRaisesRegex(ValueError, "unchanged"):
+                    prepare(port, output, order_draft=folder)
+                self.assertFalse(output.exists())
+            if os.name != "nt":
+                other = path.rename(folder / "copy.yaml")
+                other.write_bytes(original)
+                path.symlink_to(other)
+                with self.assertRaises(ValueError):
+                    prepare(port, output, order_draft=folder)
+                self.assertFalse(output.exists())
 
     def test_vulnerable_reveals_owner_record_to_peer(self):
         with demo("vulnerable") as port:
