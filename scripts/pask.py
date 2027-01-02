@@ -71,12 +71,15 @@ def main(argv=None):
                 action = "Validate the Security Profile against the selected OpenAPI file."
                 profile = parse_yaml(args.profile)
             report = readiness(spec, ROOT, profile)
-    except (ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError, OverflowError) as exc:
+    except (ValueError, RecursionError, OverflowError) as exc:
         # Parser messages can contain input fragments. Never echo them.
         if isinstance(exc.__cause__, OSError):
             return failure(args.json, "unreadable_" + source, f"Cannot read --{source}.",
                            "Check the local file path and read permissions. Quote paths with spaces.")
         return failure(args.json, "invalid_" + source, f"Invalid --{source} input.", action)
+    except (KeyError, TypeError, AttributeError, IndexError, OSError):
+        return failure(args.json, "analysis_failed", "Offline analysis failed.",
+                       "Run python3 scripts/quickstart.py to check the checkout and dependencies.")
 
     if args.json:
         print(json.dumps(report, indent=2))

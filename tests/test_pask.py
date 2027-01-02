@@ -1,5 +1,5 @@
 """Exercise the checkout CLI with synthetic local files."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -27,6 +27,7 @@ class CheckoutCLI(unittest.TestCase):
         result = subprocess.run([sys.executable, ROOT / f"scripts/{script}.py", *args],
                                 cwd=self.spec.parent, capture_output=True, text=True)
         self.assertEqual(result.returncode, code, result.stderr)
+        self.assertEqual("", result.stdout if code else result.stderr)
         return result.stderr if code else result.stdout
 
     def test_discovery_and_inspection(self):
@@ -53,6 +54,8 @@ class CheckoutCLI(unittest.TestCase):
         self.profile.write_text("invalid: [private-marker")
         for args, reason in [
             (["inspect"], "usage"),
+            (["inspect", "--spec", self.spec, "--private-marker"], "usage"),
+            (["readiness", "--spec", self.spec, "--profile", "missing"], "unreadable_profile"),
             (["inspect", "--spec", "missing file"], "unreadable_spec"),
             (["inspect", "--spec", self.profile], "invalid_spec"),
             (["readiness", "--spec", self.spec, "--profile", self.profile], "invalid_profile"),
@@ -61,6 +64,25 @@ class CheckoutCLI(unittest.TestCase):
             self.assertNotIn("private-marker", output)
             self.assertEqual(reason, json.loads(output)["error"])
             self.assertTrue(json.loads(output)["next_steps"])
+
+        for content in ("invalid: [private-marker", "- private-marker"):
+            self.spec.write_text(content)
+            error = self.cli("inspect", "--spec", self.spec, code=2)
+            self.assertIn("Invalid --spec", error)
+            self.assertIn("Next:", error)
+            self.assertNotIn("private-marker", error)
+            self.assertNotIn("Traceback", error)
+
+    def test_internal_errors(self):
+        args = ["inspect", "--spec", str(self.spec), "--json"]
+        for guard, reason in [
+            (patch.dict(sys.modules, {"skill_workflow": None}), "dependencies"),
+            (patch("skill_workflow.inspect", side_effect=KeyError("private-marker")), "analysis_failed"),
+        ]:
+            with guard, redirect_stderr(io.StringIO()) as stream:
+                self.assertEqual(2, pask.main(args))
+                self.assertEqual(reason, json.loads(stream.getvalue())["error"])
+                self.assertNotIn("private-marker", stream.getvalue())
 
     def test_unsupported(self):
         self.spec.write_text("openapi: 3.1.0\npaths: {/orders: {post: {}}}")
