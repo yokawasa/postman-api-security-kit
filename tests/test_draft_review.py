@@ -85,29 +85,72 @@ class DraftTests(unittest.TestCase):
                 self.assertIn(f"`{label}`", checklist)
 
     def test_documented_demo_edits_generate_two_requests(self):
-        folder = self.run_cli(*self.command[5:])
-        draft = folder / "security-profile.yaml"
-        original = draft.read_text(encoding="utf-8")
+        agent = self.run_cli(*self.command[5:]) / "security-profile.yaml"
+        starter = self.work / "starter.yaml"
+        subprocess.run([
+            sys.executable, str(ROOT / "scripts/security_profile.py"), "init",
+            "--spec", self.command[4], "--output", str(starter),
+        ], check=True)
         for docs in (ROOT / "docs", ROOT / "docs/ja"):
-            guide = (docs / "user-guide/using-ai-agents.md").read_text(encoding="utf-8")
-            edits = guide.split("#### B-3.", 1)[1].split("#### B-4.", 1)[0]
-            target, binding = [block.split("```", 1)[0] for block in edits.split("```yaml\n")[1:]]
-            profile = original[:original.index("target:")] + target
-            profile += original[original.index("actors:"):original.index("  review_state: proposed")] + binding
-            profile = profile.replace("fixture_status: missing", "fixture_status: verified")
-            copy = self.work / "profile.yaml"
-            copy.write_text(profile, encoding="utf-8")
-            package = self.work / docs.name
-            subprocess.run([
-                sys.executable, str(ROOT / "scripts/generate_postman.py"),
-                "--spec", self.command[4], "--profile", str(copy), "--output", str(package),
-            ], check=True, capture_output=True, text=True)
-            manifest = json.loads((package / "coverage-manifest.json").read_bytes())
-            self.assertEqual(1, manifest["generated_scenarios"])
-            self.assertEqual(2, manifest["generated_requests"])
-            collection = (package / "security.collection.json").read_text(encoding="utf-8")
-            self.assertIn("const accepted = [404];", collection)
-            self.assertEqual(original, draft.read_text(encoding="utf-8"))
+            guide = (docs / "user-guide/reviewing-security-profile.md").read_text(encoding="utf-8")
+            edits = guide[guide.index("### 2-3."):]
+            target, rules, binding = [
+                block.split("```", 1)[0] for block in edits.split("```yaml\n")[1:]
+            ]
+            for draft in (agent, starter):
+                with self.subTest(language=docs.name, source=draft.name):
+                    original = draft.read_text(encoding="utf-8")
+                    notes_end = original.index("\n", original.index("  notes:")) + 1
+                    text = original[:original.index("target:")] + target + original[notes_end:]
+                    for key in ("owner", "non_owner", "owner_resource"):
+                        start = text.index(f"  {key}:\n")
+                        end = text.index("\n", text.index("fixture_status:", start))
+                        self.assertIn("fixture_status: missing", text[start:end])
+                        entry = text[start:end].replace("role: unreviewed", "role: user")
+                        entry = entry.replace("owner_actor: null", "owner_actor: owner")
+                        entry = entry.replace("tenant: null", "tenant: tenant_a")
+                        text = text[:start] + entry.replace("fixture_status: missing", "fixture_status: verified") + text[end:]
+                    expected_rules = yaml.safe_load(rules)["authorization"]
+                    before = yaml.safe_load(original)
+                    if draft == agent:
+                        self.assertEqual(expected_rules, before["authorization"])
+                    else:
+                        self.assertEqual([], before["authorization"])
+                        self.assertIn("authorization: []\n", text)
+                        text = text.replace("authorization: []\n", rules)
+                    # Paste the snippet verbatim so incorrect indentation fails validation.
+                    header = "- test_id: AUTHZ-OBJ-001\n  operation:\n    method: GET\n    path: /orders/{orderId}\n"
+                    prefix, entry = text.split(header, 1)
+                    entry, separator, rest = entry.partition("\n- test_id:")
+                    start = entry.index("  review_state: proposed")
+                    end = entry.index("  reason:", start)
+                    _, newline, tail = entry[end:].partition("\n")
+                    edited = prefix + header + entry[:start] + binding.rstrip("\n") + newline + tail + separator + rest
+                    after = yaml.safe_load(edited)
+                    self.assertEqual(expected_rules, after["authorization"])
+                    self.assertEqual(before["bindings"][1:], after["bindings"][1:])
+                    self.assertEqual("confirmed", after["bindings"][0]["review_state"])
+                    copy = self.work / "profile.yaml"
+                    copy.write_text(edited, encoding="utf-8")
+                    package = self.work / (docs.name + draft.stem)
+                    subprocess.run([
+                        sys.executable, str(ROOT / "scripts/generate_postman.py"),
+                        "--spec", self.command[4], "--profile", str(copy), "--output", str(package),
+                    ], check=True, capture_output=True, text=True)
+                    manifest = json.loads((package / "coverage-manifest.json").read_bytes())
+                    self.assertEqual(1, manifest["generated_scenarios"])
+                    self.assertEqual(2, manifest["generated_requests"])
+                    blocked = sum(row["status"] == "blocked" for row in manifest["outcomes"])
+                    self.assertEqual(18 if draft == starter else 0, blocked)
+                    collection = (package / "security.collection.json").read_text(encoding="utf-8")
+                    owner, peer = json.loads(collection)["item"][0]["item"]
+                    self.assertIn("Owner baseline", owner["name"])
+                    self.assertIn("Non-owner access", peer["name"])
+                    self.assertEqual(3, collection.count("pm.test("))
+                    self.assertIn(").to.include(canary);", json.dumps(owner))
+                    self.assertIn(").not.to.include(canary);", json.dumps(peer))
+                    self.assertIn("const accepted = [404];", json.dumps(peer))
+                    self.assertEqual(original, draft.read_text(encoding="utf-8"))
 
     def test_tutorial_and_reuse_keep_404_and_preserve_previous_files(self):
         first = self.run_cli(*self.command[5:])

@@ -1,75 +1,150 @@
-# Inspect your own OpenAPI file offline
+# 1-B. Draft a Security Profile from OpenAPI offline
 
 [User Guide](README.md) · [Japanese](../ja/user-guide/your-openapi.md)
 
-Use a local file you are allowed to process. No AI client, Postman installation or running API is needed. You will get a list of candidate operations, a Security Profile to review and a report explaining which tests can be generated.
+Use the orders sample or your own specification to identify candidate tests and missing information. These steps need no AI, Postman or running API. Already have an agent draft? Go to [shared step 2](reviewing-security-profile.md).
 
-## 1. Select your file
+| Step | Task |
+| --- | --- |
+| 1 | [Choose an OpenAPI specification](#step-1) |
+| 2 | [Identify candidate tests](#step-2) |
+| 3 | [Create a draft Security Profile](#step-3) |
+| 4 | [Validate the Security Profile and identify missing information](#step-4) |
 
-Finish [setup](installation.md). Run the commands from the repository root in one terminal. Try the sample unchanged first. For your own run, replace the `spec=` line with a path such as `spec="$HOME/Documents/My API/openapi.yaml"`. Keep private files outside Git. Use a local copy stripped of credentials, personal information and live identifiers.
+<a id="step-1"></a>
+
+## 1. Choose an OpenAPI specification
+
+Complete [setup](installation.md) and open a terminal at the repository root. Use the same terminal throughout.
+
+- **First time here?** Run the commands below unchanged.
+- **Using your own API?** Replace only the `spec=` line with a path such as `spec="$HOME/Documents/My API/openapi.yaml"`. Use an OpenAPI 3.0.x or 3.1.x file you have permission to process locally. Keep a copy outside Git with credentials, personal data and live identifiers removed.
 
 ```bash
 source .venv/bin/activate
 spec=examples/openapi/orders.yaml
 work=$(mktemp -d)
 echo "$work"
+```
+
+`$spec` points to your input file. `$work` is a new temporary folder. Keep the printed path. When switching specifications, start again at step 1 to keep the outputs separate.
+
+<a id="step-2"></a>
+
+## 2. Identify candidate tests
+
+Inspect the specification alone first. The results appear in your terminal.
+
+```bash
 python scripts/skill_workflow.py readiness --spec "$spec"
 ```
 
-Keep the printed directory path. It contains temporary files. Store reviewed work in an approved private location before leaving the session.
+Find these lines in the orders example.
 
-Of five operations in the sample, only `GET /orders/{orderId}` qualifies for guided planning. Nineteen of 55 definitions have structural matches. Two template IDs match this one read. The specification cannot tell you whether owner-only access or tenant sharing applies. If the intended operation is missing, stop the guided draft and review scope.
+```text
+Operations analyzed: 5
+Catalog definitions with structural matches: 19 of 55
+Guided operations: 1
+Matching template IDs: AUTHZ-OBJ-001, AUTHZ-TENANT-001
+  GET "/orders/{orderId}"  AUTHZ-OBJ-001, AUTHZ-TENANT-001
+Profile: not supplied. Review and fixture counts unknown.
+```
 
-## Check readiness at a glance
+| Output | What it means here |
+| --- | --- |
+| `Operations analyzed: 5` | The specification has five HTTP method and path combinations. |
+| `19 of 55` | Nineteen of the 55 catalog definitions match the shape of the API. No tests have been generated yet. |
+| `Guided operations: 1` | Only the single-order lookup, `GET /orders/{orderId}`, supports the guided question workflow. |
+| Two `AUTHZ-` IDs | The same operation could need an owner-only check or a check denying access across tenants. |
+| `Profile: not supplied` | Review counts are unknown because you have not supplied a configuration yet. This is expected on the first run. |
 
-Without a profile, review and fixture counts are unknown. Try the bundled orders sample with its matching profile.
+`Guided operations` counts operations, while `19 of 55` counts test definitions. Several definitions can apply to one operation.
+
+Follow **`AUTHZ-OBJ-001` (deny access to a user other than the owner)** through the rest of the example. Ask the API owner which rule actually applies.
+
+**If your operation is missing**, step 3 lets you inspect a broader set of candidates. Avoid borrowing a rule from a similar operation.
+
+<a id="step-3"></a>
+
+## 3. Create a draft Security Profile
+
+A Security Profile records access rules and test data requirements. Use `init` to create a draft from the specification.
+
+```bash
+profile="$work/profile.yaml"
+python scripts/security_profile.py init --spec "$spec" --output "$profile"
+echo "$profile"
+```
+
+Open the printed `profile.yaml` path in an editor and search for `bindings:`. Each entry pairs a test with an operation. In the sample, find `test_id: AUTHZ-OBJ-001`.
+
+- `method: GET` and `path: /orders/{orderId}` identify the operation.
+- `actor: non_owner` and `decision: deny` propose denying access to a different user.
+- `review_state: proposed` means the rule awaits human review.
+
+**Leave the file unchanged on your first pass.** For your API, look for both the method and the path. If the operation is missing here too, the tool has no automatic proposal for it. Check `paths` in the specification and [supported tests](generating-tests.md) before confirming any rules.
+
+<a id="step-4"></a>
+
+## 4. Validate the Security Profile and identify missing information
+
+First check the configuration format and its consistency with the specification.
+
+```bash
+python scripts/security_profile.py validate --spec "$spec" --profile "$profile"
+```
+
+When you see `"valid": true`, use the same configuration to check what is still missing. If validation fails, correct the reported fields and repeat `validate` before continuing.
+
+```bash
+python scripts/skill_workflow.py readiness --spec "$spec" --profile "$profile"
+```
+
+Expect these lines for the unedited orders draft.
+
+```text
+Bindings: ready=0, blocked=19, not_applicable=0
+Pending binding reviews: 19
+Distinct unverified fixtures: 20
+```
+
+All 19 test-to-operation mappings await review and none are ready. Fixtures are test data such as accounts and orders. Each unverified fixture counts once even when several checks use it. **A valid configuration can still contain unconfirmed rules and missing test data.**
+
+The `Missing` line lists gaps across the profile. Use the table to decide what to check.
+
+| Missing requirement | What to ask the API owner or test environment administrator |
+| --- | --- |
+| `binding_review` | Can only the buyer read this order, or is it shared within the company? Should denial return 403, 404 or either? |
+| `actor_fixture` | Are there separate test accounts for the buyer and the other user with known roles and tenants? |
+| `resource_fixture` | Can we use a test order owned by the buyer? |
+| `isolated_environment`, `target_authorization` | Is the environment isolated? Who authorized testing and what scope did they approve? |
+| `mutation_isolation_review` | Can you isolate data for changes or deletions? This does not apply to the order read in this example. |
+
+**For the orders sample, expect `ready=0` here.**
+
+<a id="order-demo"></a>
+
+**Continue to [shared step 2 to review, edit and validate the Security Profile](reviewing-security-profile.md).** Keep this terminal open. Choose 1-B for the orders example or follow the instructions for your own API.
+
+**Returning later?** Run `source .venv/bin/activate` at the repository root. Set `spec` to the specification path, `work` to your workspace and `profile` to the saved configuration path. Skip `init` and repeat [profile validation in step 4 on this page](#step-4).
+
+The workspace is temporary. Configuration and reports include operation paths. Store files you need in an approved private location.
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| `Cannot assess readiness` | Use `echo "$spec"` to check the path and try steps 1–2 with the sample in another terminal. If only your file fails, check the version, YAML syntax and references (`$ref`). If only step 4 fails, check that the profile matches your spec. |
+
+## Optional comparison with a different profile
+
+Try the bundled example profile with the same orders specification. This command leaves your step 3 file unchanged.
 
 ```bash
 python scripts/skill_workflow.py readiness --spec examples/openapi/orders.yaml \
   --profile examples/security-profile.example.yaml
 ```
 
-Here no binding awaits review, but one is `blocked`. Two actors and one resource are unverified, and authorization and isolation remain outstanding. Replace both paths together for your files. Counts cover the entire profile and shared fixture requirements count once.
+This gives `blocked=1` and `Pending binding reviews: 0`. The example profile contains one reviewed mapping. Two users, one order, isolation and authorization remain unverified.
 
-Add `--json` to find each original rule by its zero-based `profile.bindings[].index` and see its `missing` categories. Operations without a matching binding are marked separately from those with only excluded bindings. Keep reports private because they include operation paths. Exit code 0 means the check completed. A declared `ready` binding still needs a separate generation check and execution approval.
-
-Try asking an agent, “Check readiness locally for this specification and profile. Summarize remaining gaps and give me one next step. Do not change files or contact an API.”
-
-## 2. Review the starter profile
-
-```bash
-profile="$work/profile.yaml"
-python scripts/security_profile.py init --spec "$spec" --output "$profile"
-python scripts/security_profile.py validate --spec "$spec" --profile "$profile"
-python scripts/profile_review.py status --spec "$spec" --profile "$profile"
-```
-
-Open the printed directory's `profile.yaml` locally. The profile records facts the specification cannot establish. Ask the API owner these questions before editing.
-
-| Question | What to review |
-| --- | --- |
-| Who owns the resource? | Match the owner and resource fixture aliases to controlled test data. |
-| Who else can read it? | Confirm user roles, tenant boundaries and sharing rules. |
-| What should a denied read return? | Record only documented responses. The supported denial codes are 403 and 404. |
-| Who authorized testing and where? | Check the approved scope, isolated environment and verified test fixtures separately. |
-
-Never paste tokens or real object IDs into the profile. Keep unknowns unresolved. After edits rerun only `validate` and `status`. Running `init` again starts another profile. See [Security Profile](security-profile.md) for the fields and [the example](../../examples/security-profile.example.yaml) for structure.
-
-## 3. Preview generation
-
-Use the unchanged sample profile for this check. For your own specification, review the paired profile first. Use a fresh output directory each time.
-
-```bash
-python scripts/generate_postman.py --spec "$spec" --profile "$profile" --output "$work/package"
-python -m json.tool "$work/package/coverage-manifest.json" | sed -n '1,40p'
-```
-
-For the unedited orders sample, expect a valid profile with zero ready bindings and an empty Collection. A typical summary line is `Generated scenarios: 0 (0 requests)`.
-
-| File inside `package/` | What to check |
-| --- | --- |
-| `coverage-manifest.json` | Find your operation in `outcomes` and review why it was blocked or skipped. |
-| `security.collection.json` | An empty `item` array means no runnable scenario was generated. |
-| `security.environment.json` | Blank values are intentional. Keep any populated copy private. |
-
-Do not change approval flags just to populate the Collection. A generated scenario still has no pass/fail result. For a runnable example use the separate [localhost demo](getting-started.md). For further context see [generation](generating-tests.md) and [results](interpreting-results.md).
+For individual gaps, add `--json` to the step 4 `readiness` command and inspect the zero-based `index` and `missing` in `profile.bindings`. You can also inspect each entry with `python scripts/profile_review.py status --spec "$spec" --profile "$profile"`.

@@ -48,11 +48,26 @@ class DocumentationLinksTests(unittest.TestCase):
                         nav = f"[ユーザーガイド](README.md) · [English](../../user-guide/{name})"
                     self.assertIn(nav, header)
 
+    def test_shared_orders_walkthrough(self):
+        pages = ["reviewing-security-profile.md", "generating-tests.md",
+                 "running-tests.md", "interpreting-results.md"]
+        for directory in ("docs/user-guide", "docs/ja/user-guide"):
+            guide = ROOT / directory
+            for entry in ("using-ai-agents.md", "your-openapi.md"):
+                self.assertIn(f"]({pages[0]})", (guide / entry).read_text(encoding="utf-8"))
+            for step, page in enumerate(pages, 2):
+                text = (guide / page).read_text(encoding="utf-8")
+                self.assertTrue(text.startswith(f"# {step}. "), page)
+                sample = text.split('<a id="order-demo"></a>')[1]
+                if step < 5:
+                    self.assertIn(f"]({pages[step - 1]}#order-demo)", sample)
+
     def test_onboarding_command_pairs(self):
         blocks = re.compile(r"```(?:bash|json)\n(.*?)\n```", re.S)
         for name in ("authorization-matrix.md", "authorization-regression.md", "postman-reuse.md",
                      "installation.md", "getting-started.md", "using-ai-agents.md",
-                     "external-pilot.md", "your-openapi.md", "manual-evaluation.md", "agent-skill.md"):
+                     "external-pilot.md", "your-openapi.md", "reviewing-security-profile.md",
+                     "manual-evaluation.md", "agent-skill.md"):
             with self.subTest(file=name):
                 english = (ROOT / "docs/user-guide" / name).read_text(encoding="utf-8")
                 japanese = (ROOT / "docs/ja/user-guide" / name).read_text(encoding="utf-8")

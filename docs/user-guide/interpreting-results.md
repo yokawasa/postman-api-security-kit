@@ -1,6 +1,8 @@
-# Interpreting Results
+# 5. Interpreting Results
 
 [User Guide](README.md) · [Japanese](../ja/user-guide/interpreting-results.md)
+
+Continuing the walkthrough? Jump to the [orders sample](#order-demo).
 
 Do not mix up **generated**, **executed**, and **passed**.
 
@@ -69,3 +71,17 @@ After running the generated Collection with `scripts/run_security_tests.py`, ins
 | Skipped or no report | No verified result; resolve the execution issue before retesting. |
 
 The CLI prints defined catalog tests, generated scenarios and requests, and reported JUnit assertion results separately. Executed/passed catalog scenarios remain unknown; do not substitute assertion counts for these values. No report means unknown, not zero failures. See [Agent Skill evaluation](../evaluation/acceptance-protocol.md) for a separate matrix about agent behavior, not API security coverage.
+
+<a id="order-demo"></a>
+
+## Orders sample
+
+In terminal B, check the two GET responses and the `Pass` labels. Postman checks for the marker automatically.
+
+- [ ] The owner receives `200 OK` and the response contains the owner-only marker.
+- [ ] The other user receives `404 Not Found` without the marker.
+- [ ] The `assertions` row shows 3 executed and 0 failed.
+
+All three checks together establish the expected access behavior for this order and these two users. If the owner does not receive 200, check the order number and tokens. If the other user receives 403, check the server mode.
+
+Press **Ctrl+C** in terminal A and look for `Stopped local demo`. Stop the server even if you leave the exercise early. The results appear in terminal B only. This command does not save a report.
