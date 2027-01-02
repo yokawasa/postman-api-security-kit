@@ -101,7 +101,7 @@ All 19 test-to-operation mappings await review and none are ready. Fixtures are 
 
 ## 5. Try generating tests and inspect the results
 
-See how much of a Postman Collection the current configuration can produce. This sends no requests to the API.
+See how much of a Postman Collection the current configuration can produce. This sends no requests to the API. **For each repeat, change the first line to use a new directory, for example `package="$work/package-2"`.**
 
 ```bash
 package="$work/package"
@@ -126,7 +126,7 @@ Open **`coverage-manifest.json`** in the printed folder using your editor.
 
 For your own API, match the step 3 `test_id`, method and path together. One test can apply to several operations.
 
-In the orders example, `security.collection.json` contains `"item": []`. The `security.environment.json` file holds runtime values and starts empty. Leave both files unchanged.
+In the orders example, `security.collection.json` contains `"item": []`. The `security.environment.json` file holds runtime values and starts empty. Leave both files unchanged. Keep any populated copy private and outside Git.
 
 ## 6. Decide whether you are done and what comes next
 
@@ -137,6 +137,8 @@ In the orders example, `security.collection.json` contains `"item": []`. The `se
 - [ ] You can explain one reason the Collection is empty using `unmet_requirements`.
 
 **For your own API**, counts will differ. Record the operation and missing requirements and use the table to follow up. After confirming the facts, review the [configuration fields](security-profile.md) and [example profile](../../examples/security-profile.example.yaml), edit `profile.yaml` and resume at step 4. Keep tokens and real IDs out of the file. Leave unknowns unresolved. Never change approval flags just to generate tests.
+
+**Returning later?** Run `source .venv/bin/activate` at the repository root. Set `spec` to the specification path, `work` to your workspace and `profile` to the saved configuration path. Skip `init`, validate in step 4 and use a new output path in step 5.
 
 The workspace is temporary. Configuration and reports include operation paths. Store files you need in an approved private location.
 

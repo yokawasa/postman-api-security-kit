@@ -101,7 +101,7 @@ Distinct unverified fixtures: 20
 
 ## 5. テストの生成を試し、結果を確認する
 
-今の設定から Postman 用のテスト一式（Collection）をどこまで作れるか確認します。API にリクエストは送りません。
+今の設定から Postman 用のテスト一式（Collection）をどこまで作れるか確認します。API にリクエストは送りません。**再生成するときは、先頭行を `package="$work/package-2"` など、まだ存在しないフォルダ名に変更してください。**
 
 ```bash
 package="$work/package"
@@ -126,7 +126,7 @@ echo "$package"
 
 自分の API では、手順3の `test_id`、メソッド、パスがすべて一致する項目を確認します。同じテストが複数の操作に対応する場合があります。
 
-注文サンプルでは同じフォルダの `security.collection.json` は `"item": []` になります。`security.environment.json` は実行時の値を入れるファイルで、初期値は空です。今回はどちらも編集しません。
+注文サンプルでは同じフォルダの `security.collection.json` は `"item": []` になります。`security.environment.json` は実行時の値を入れるファイルで、初期値は空です。今回はどちらも編集しません。後で値を入れたコピーは Git の管理外で非公開にしてください。
 
 ## 6. 完了を判断し、次の作業を決める
 
@@ -137,6 +137,8 @@ echo "$package"
 - [ ] Collection が空の理由を `unmet_requirements` から1つ説明できる。
 
 **自分の API** では件数は変わります。対象の操作と不足項目を控え、上の表を使って確認します。回答を得たら[設定項目の説明](security-profile.md)と[記入例](../../../examples/security-profile.example.yaml)を参照して `profile.yaml` を編集し、手順4から再開します。トークンや実際の ID は書かず、不明な項目は未確定のままにします。テストを生成するためだけに承認フラグを変更しないでください。
+
+**後日再開する場合**は、リポジトリ直下で `source .venv/bin/activate` を実行します。`spec` に仕様書のパス、`work` に作業フォルダのパス、`profile` に保存した設定ファイルのパスを再設定します。`init` は繰り返さず、手順4で検証した後、手順5で新しい出力先を指定します。
 
 作業フォルダは一時保存です。設定とレポートには操作パスなどが含まれます。必要なファイルは許可された非公開の場所に保管してください。
 
