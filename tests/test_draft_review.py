@@ -76,7 +76,10 @@ class DraftTests(unittest.TestCase):
             self.assertIn(f"- {count}", report.splitlines())
         for docs in (ROOT / "docs", ROOT / "docs/ja"):
             guide = (docs / "user-guide/using-ai-agents.md").read_text(encoding="utf-8")
-            checklist = guide.split("## 3. ", 1)[1].split("## 4. ", 1)[0]
+            start = guide.index("\n## 3. ")
+            end = guide.index("\n## ", start + 1)
+            self.assertTrue(guide.startswith("\n## 4. ", end), str(docs))
+            checklist = guide[start:end]
             for label in (*columns, *counts, "owner baseline 2xx", "denial 404",
                           "Operations without rules", "Valid proposal", "Binding status"):
                 self.assertIn(f"`{label}`", checklist)
