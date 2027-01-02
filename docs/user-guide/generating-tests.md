@@ -1,6 +1,8 @@
-# Generating Tests
+# 3. Generating Tests
 
 [User Guide](README.md) · [Japanese](../ja/user-guide/generating-tests.md)
+
+Continuing the walkthrough? Jump to the [orders sample](#order-demo).
 
 For an authorized API with an operator-reviewed Security Profile:
 
@@ -10,6 +12,8 @@ python scripts/generate_postman.py \
   --profile /tmp/your-profile.yaml \
   --output /tmp/my-security-tests
 ```
+
+For your API, substitute your specification, reviewed copy and a fresh output path above. Once the intended tests are generated and execution is authorized, [continue to step 4](running-tests.md).
 
 The generator writes a Postman Collection v2.1, a **blank** environment template, and a coverage manifest. It refuses to overwrite an existing directory; use a new destination each time.
 
@@ -96,3 +100,41 @@ python scripts/coverage_report.py --package "$work/package" --execution "$work/r
 Both accounts request the same report. The administrator must receive 200 with the expected string in `canary`. The member must receive 403 without the marker. Expect three passing assertions. Restart with `--mode vulnerable` to see the member rule fail, or `--mode overrestricted` to see the administrator fail and member access remain unknown. Repeat in a fresh directory and run the report even after exit code 1.
 
 For a manually reviewed `AUTHZ-FUNC-008` binding, compare the [contract](../../examples/openapi/role-read.yaml) and [unapproved profile](../../examples/security-profile-role.example.yaml). Use a static bearer GET without parameters or a body. Verify the two active accounts, their admin and member roles, and the isolated report in one tenant before setting `isolation_verified`. Supply separate tokens and an independently seeded, unique synthetic `canary_report` in the private environment. Use the generated names for multiple reports. Accept only documented 403 or 404 denials. A marker check cannot detect unrelated data leaks or prove that a credential is active. Real targets require [independent approval](running-tests.md).
+
+<a id="order-demo"></a>
+
+## Orders sample
+
+Use the [copy validated in step 2](reviewing-security-profile.md#order-demo).
+
+In terminal B, use the configuration you validated in step 2 and the orders specification to generate tests. This sends no API requests.
+
+```bash
+python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
+  --profile "$demo/profile.yaml" --output "$demo/package"
+echo "$demo/package/security.collection.json"
+```
+
+- Expect `Generated scenarios: 1 (2 requests)`. If you used 1-B, the other 18 mappings should remain `blocked`. You reviewed only one.
+- Open the printed file. Under `item`, find `AUTHZ-OBJ-001` and the two GET requests named `Owner baseline` and `Non-owner access`.
+
+[Continue to step 4](running-tests.md#order-demo) once you see **one scenario and two requests**. For zero requests, see [Empty Collection](#empty-collection).
+
+### Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| Output already exists | Do not repeat `init` on an edited file. To repeat step 3, replace `$demo/package` in both steps 3 and 4 with an unused path such as `$demo/package-2`. |
+| `unbound` or `unsupported` | The former means no profile entry maps to this test definition. The latter means the generator cannot handle this case. Read `reason` and check [generation support](generating-tests.md). |
+| `ready` or `generated` | `ready` describes declared prerequisites. `generated` means a test was created. Neither establishes permission to execute or a passing test. See [Interpreting results](interpreting-results.md). |
+
+<a id="empty-collection"></a>
+
+### Empty Collection
+
+If you see `Generated scenarios: 0 (0 requests)` and `"item": []` in `security.collection.json`, no tests were generated. Before step 4, open `$demo/package/coverage-manifest.json`.
+
+1. Under `"outcomes"`, find `"test_id": "AUTHZ-OBJ-001"` for `GET /orders/{orderId}`.
+2. If `status` is `blocked`, read `unmet_requirements`. For `binding_review`, check the rule in step 2-4. For fixture gaps such as `actor_fixture:owner`, `target_authorization` or `isolated_environment`, check step 2-3. For other statuses, see the table above and `reason`.
+3. Correct the copy, repeat validation in step 2-4 and generate into a fresh directory such as `$demo/package-2` in step 3. Leave anything you cannot verify unapproved.
+4. Once you see **one scenario and two requests**, use the new directory for both the Collection and the environment file in step 4. If the count is still zero, check `coverage-manifest.json` in the new directory.

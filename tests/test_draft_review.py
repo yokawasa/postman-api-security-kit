@@ -92,9 +92,8 @@ class DraftTests(unittest.TestCase):
             "--spec", self.command[4], "--output", str(starter),
         ], check=True)
         for docs in (ROOT / "docs", ROOT / "docs/ja"):
-            guide = (docs / "user-guide/your-openapi.md").read_text(encoding="utf-8")
-            start = guide.index("### 5-3.")
-            edits = guide[start:guide.index("\n## 6.", start)]
+            guide = (docs / "user-guide/reviewing-security-profile.md").read_text(encoding="utf-8")
+            edits = guide[guide.index("### 2-3."):]
             target, rules, binding = [
                 block.split("```", 1)[0] for block in edits.split("```yaml\n")[1:]
             ]

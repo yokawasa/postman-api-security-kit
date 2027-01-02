@@ -1,6 +1,8 @@
-# セキュリティテストの実行
+# 4. セキュリティテストの実行
 
 [ユーザーガイド](README.md) · [English](../../user-guide/running-tests.md)
+
+注文サンプルを続ける場合は[このページの注文サンプル](#order-demo)へ進んでください。
 
 実際のAPIを検証するときは、ソース管理の外にあるPostman環境ファイルへ、許可されたベースURL、所有者と別ユーザーの有効なトークン、確認済みの所有者リソースID、所有者の応答に含まれる固有の確認用文字列を設定します。
 
@@ -52,3 +54,32 @@ RUN_POSTMAN_SMOKE=1 python -m unittest discover -s tests -p test_postman_runtime
 このテストは実際のデモ用パッケージを用意し、正常なAPIで成功することと、脆弱なAPIで失敗することを確認します。通常の単体テストでは、この追加テストは明示的に有効化しない限りスキップされます。GitHub ActionsのBOLAデモ用ワークフローでも正常・脆弱の両状態を検証します。
 
 [結果の読み方](interpreting-results.md)
+
+<a id="order-demo"></a>
+
+## 注文サンプル
+
+手順3で1シナリオ・2リクエストを確認してから、同じターミナル B で実行します。
+
+ターミナル A で起動したサーバーが動いていることを確認します。
+
+```bash
+curl --noproxy '*' -fsS http://127.0.0.1:8765/health
+```
+
+応答の `service` が `postman-api-security-kit-demo`、`mode` が `secure-404` の場合だけ進みます。通信に失敗した場合や値が違う場合はテストを実行せず、2-1 の起動状態を確認してください。
+
+生成された `security.environment.json` の値は空です。値を入れたコピーは Git の管理外で非公開にしてください。今回は次の `--env-var` で接続先、2人の架空のトークン、注文番号、本人専用の確認用文字列を渡します。
+
+```bash
+postman collection run "$demo/package/security.collection.json" \
+  -e "$demo/package/security.environment.json" \
+  --env-var "base_url=http://127.0.0.1:8765" \
+  --env-var "actor_owner_token=demo-owner-token" \
+  --env-var "actor_non_owner_token=demo-peer-token" \
+  --env-var "fixture_owner_resource_id=order-1001" \
+  --env-var "canary_owner_resource=DEMO-OWNER-CANARY-DO-NOT-SHARE" \
+  --no-report-events --ignore-redirects
+```
+
+[手順5で結果を確認し、サーバーを停止](interpreting-results.md#order-demo)します。

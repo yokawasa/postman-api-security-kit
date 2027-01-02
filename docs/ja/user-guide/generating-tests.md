@@ -1,6 +1,8 @@
-# Postmanテストの生成
+# 3. Postmanテストの生成
 
 [ユーザーガイド](README.md) · [English](../../user-guide/generating-tests.md)
+
+注文サンプルを続ける場合は[このページの注文サンプル](#order-demo)へ進んでください。
 
 許可されたAPIと、担当者による確認が済んだSecurity Profileを用意して実行します。
 
@@ -10,6 +12,8 @@ python scripts/generate_postman.py \
   --profile /tmp/your-profile.yaml \
   --output /tmp/my-security-tests
 ```
+
+自分の API では、例のパスを自分の仕様書、検証したコピー、未使用の出力先に置き換えます。予定したテストが生成され、実行許可を確認できたら[手順4](running-tests.md)へ進みます。
 
 生成されるのは、Postman Collection v2.1、**値が空の環境変数ファイル**、生成状況を記録する `coverage-manifest.json` の3ファイルです。既存の出力ディレクトリは上書きしないため、別の保存先を指定してください。
 
@@ -100,3 +104,41 @@ python scripts/coverage_report.py --package "$work/package" --execution "$work/r
 同じレポートを2つのアカウントで取得します。管理者には 200 と `canary` に想定した文字列が返り、一般メンバーにはその文字列を含まない 403 が返れば、3件のアサーションが成功します。`--mode vulnerable` で再起動すると一般メンバーのルールが失敗します。`--mode overrestricted` では管理者のルールが失敗し、一般メンバーの判定は不明になります。新しいディレクトリで手順を繰り返し、終了コードが 1 でもレポートを確認してください。
 
 `AUTHZ-FUNC-008` は[仕様](../../../examples/openapi/role-read.yaml)と[未承認のプロファイル](../../../examples/security-profile-role.example.yaml)を参考に手動で設定します。Bearer 認証の固定パスの GET で、パラメータとリクエストボディは使いません。同一テナントの有効な2アカウント、管理者と一般メンバーのロール、レポートの隔離を確認してから `isolation_verified` を設定します。非公開の実行環境に別々のトークンと、事前に用意した一意の合成文字列 `canary_report` を設定します。複数のレポートでは生成された変数名を使ってください。拒否は仕様で定めた 403 または 404 に限ります。この文字列の検査だけでは他のデータの漏えいや認証情報の有効性は確認できません。実環境には[独立した承認](running-tests.md)が必要です。
+
+<a id="order-demo"></a>
+
+## 注文サンプル
+
+[手順2で検証したコピー](reviewing-security-profile.md#order-demo)を使います。
+
+ターミナル B で、コピーと注文の仕様書からテストを作ります。ここではまだ API にリクエストを送りません。
+
+```bash
+python scripts/generate_postman.py --spec examples/openapi/orders.yaml \
+  --profile "$demo/profile.yaml" --output "$demo/package"
+echo "$demo/package/security.collection.json"
+```
+
+- `Generated scenarios: 1 (2 requests)` と表示されます。1-B から進んだ場合は、残り18件が `blocked` でも正常です。今回は1件だけを確認しました。
+- 表示されたファイルを開き、`item` の中に `AUTHZ-OBJ-001` と、`Owner baseline`、`Non-owner access` の2つの GET リクエストがあることを確認します。
+
+**1シナリオ・2リクエスト**を確認できたら[手順4（テストの実行）](running-tests.md#order-demo)に進みます。0件なら、[Collection が空の場合](#empty-collection)を確認してください。
+
+### 困ったとき
+
+| 症状 | 対処 |
+| --- | --- |
+| 出力先が既にある | 編集済みの設定には `init` を再実行しません。手順3をやり直す場合は、手順3と4の `$demo/package` を両方とも `$demo/package-2` など未使用の名前に置き換えます。 |
+| `unbound` または `unsupported` | 前者はテスト定義に対応する設定がありません。後者は生成処理がその条件に対応していません。`reason` を読み、[テスト生成の説明](generating-tests.md)で対応範囲を確認します。 |
+| `ready` や `generated` が出た | `ready` は設定上の準備完了、`generated` はテスト作成済みです。どちらも実行許可やテスト合格を意味しません。[結果の読み方](interpreting-results.md)を確認してください。 |
+
+<a id="empty-collection"></a>
+
+### Collection が空の場合
+
+`Generated scenarios: 0 (0 requests)` と表示され、`security.collection.json` が `"item": []` なら、テストは入っていません。手順4に進まず、`$demo/package/coverage-manifest.json` を開きます。
+
+1. `"outcomes"` の中で `"test_id": "AUTHZ-OBJ-001"` を探し、対象が `GET /orders/{orderId}` か確認します。
+2. `status` が `blocked` なら `unmet_requirements` を読みます。`binding_review` は手順2-4のルール、`actor_fixture:owner` などのテストデータと `target_authorization`、`isolated_environment` は手順2-3の設定を確認します。ほかの状態は上の表と `reason` を参照してください。
+3. コピーを修正して手順2-4の検証をやり直し、手順3で新しい出力先（例：`$demo/package-2`）に生成します。実際に確認できていない項目は承認しないでください。
+4. **1シナリオ・2リクエスト**が生成されたら、手順4の Collection と環境ファイルの両方に新しい出力先を指定します。再び0件なら、新しい出力先の `coverage-manifest.json` を確認します。

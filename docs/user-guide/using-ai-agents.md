@@ -1,4 +1,4 @@
-# Prepare a test for who can view an order with Claude Code or Codex
+# 1-A. Draft a Security Profile with an AI agent
 
 [User Guide](README.md) · [Japanese](../ja/user-guide/using-ai-agents.md)
 
@@ -87,23 +87,11 @@ Repeat step 3 in the new folder.
 | `answers.json` | Saved answers. In a later session, supply the same spec and the path to this file to recreate the configuration from those answers. This cannot restore direct edits to the configuration. |
 | `security-profile.yaml` | The test configuration (Security Profile) used for test generation. `proposed` means it awaits human review. |
 
-## 4. Choose your next step
+## 4. Continue to the shared workflow
 
-**Pick one option. You can skip straight to B** to try the order rules you checked in step 3.
+After checking the order draft in step 3, exit the agent session. Keep the terminal open and [review, edit and validate the Security Profile in step 2](reviewing-security-profile.md). Choose 1-A when copying the draft. You can skip CLI draft creation.
 
-### A. Explore a prepared example
-
-The [local demo](getting-started.md) compares correct access controls with faulty ones. It uses its own configuration, so you can leave your draft aside. Python-only examples are available if you do not have Postman CLI.
-
-### B. Test order access with your draft (recommended)
-
-Use the draft you checked in step 3 to request the same order as the owner and as another user. You can skip A. [Set up Postman CLI](installation.md) and proceed only if you have permission to contact the local sample API and run Postman CLI.
-
-Exit the agent session and follow [steps 5–8 of the shared orders walkthrough](your-openapi.md#order-demo). In step 5-2 choose the AI agent starting point. Use a copy of your draft to generate the Collection, run it and check the results.
-
-### C. Test your project's API
-
-[Analyze your OpenAPI file offline](your-openapi.md) and review the rules with the API owner. Verify test fixtures, isolation and permission separately before [generating a Postman Collection](generating-tests.md). Never reuse demo approvals or environment files.
+To compare outcomes with a prepared configuration, try the [local demo](getting-started.md). For a different API, [create a draft from its own specification](your-openapi.md). Never reuse the orders demo settings.
 
 ## If you received only a plan
 

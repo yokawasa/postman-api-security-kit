@@ -2,33 +2,53 @@
 
 [Documentation](../README.md) · [Japanese](../ja/user-guide/README.md)
 
-Learn how to plan authorization tests, create and review a Security Profile, generate Postman tests, and run tests against an explicitly authorized target.
+This tool turns authorization rules that OpenAPI alone cannot establish into runnable Postman security tests. Record those rules in a **Security Profile**.
 
-## 1. Installation
+For example, an API may let you fetch an order by number. The profile records whether only the buyer may read it, whether another user should receive 404 and which users and order to use for the test.
 
-Start with [Installation and requirements](installation.md). The offline workflow needs neither a Postman account nor target API credentials.
+Start with [installation and requirements](installation.md).
 
-## 2. Choose a tutorial
+## 1. Choose how to create a Security Profile
+
+**Choose either 1-A or 1-B.** Both guides use the bundled orders example.
+
+| Comparison | 1-A · AI agent | 1-B · Offline OpenAPI analysis |
+| --- | --- | --- |
+| Guide | [Draft with an agent](using-ai-agents.md) | [Draft with the CLI](your-openapi.md) |
+| Interaction | Talk to Claude Code or Codex | Run terminal commands |
+| Candidate tests | The agent helps select from inspection results | The tool extracts candidates from the specification |
+| Authorization rules | The agent asks questions and records your answers | You edit YAML |
+| Output | Draft Security Profile, answers, authorization matrix and readiness report | Draft Security Profile |
+| AI required | Yes | No |
+
+Choose **1-A** to discuss an owner-only read rule or **1-B** to inspect multiple candidates without sending your specification to an external service.
+
+## 2–5. Continue from either draft
+
+A person reviews the draft in both workflows. In the orders example, check that a second user cannot read the buyer’s order.
+
+| Step | Task | What to check |
+| --- | --- | --- |
+| 2 | [Review, edit and validate the Security Profile](reviewing-security-profile.md) | Who may read what? Have you verified test data and permission to run? |
+| 3 | [Generate the Postman Collection](generating-tests.md) | Does it contain the expected requests? |
+| 4 | [Run the tests with Postman CLI](running-tests.md) | Did both users receive responses in the authorized environment? |
+| 5 | [Check the results](interpreting-results.md) | Do the responses and returned data match the rules? |
+
+## Try a prepared example
 
 | Goal | Tutorial | What you will learn |
 | --- | --- | --- |
 | Try one command | [Compare six offline examples](getting-started.md#compare-six-offline-examples) | See how missing controls change results with Python alone. |
 | Try a working example | [Getting Started: Detect a BOLA Vulnerability](getting-started.md) | Generate and run tests against the synthetic localhost API. |
-| Plan tests with an AI agent | [Using Claude Code or Codex](using-ai-agents.md) | Save answers, an unapproved Security Profile, a matrix and a readiness report in one session. |
-| Use your own API specification | [Your Own OpenAPI Specification](your-openapi.md) | Inspect candidates offline, create a draft profile and identify missing information. |
-| Run the orders draft | [Shared orders walkthrough](your-openapi.md#order-demo) | Generate two requests from the OpenAPI or agent draft and check the local results. |
 
-## 3. API testing workflow
+## Configuration and change review
 
-1. [Security Profile](security-profile.md) — define and review authorization rules and fixtures.
-2. [Authorization Matrix](authorization-matrix.md) — compare decisions and find gaps before execution.
-   - [Reuse Postman checks](postman-reuse.md) — review existing tests and time fixture preparation.
-   - [Review authorization changes](authorization-regression.md) — identify lost checks and open questions in a pull request.
-3. [Generating Tests](generating-tests.md) — create the Postman Collection, environment and coverage manifest.
-4. [Running Tests](running-tests.md) — execute only with explicit authorization and verified prerequisites.
-5. [Interpreting Results](interpreting-results.md) — compare [sample reports](interpreting-results.md#sample-reports) for a blocked binding, a passing run and a failing run.
+- [Security Profile](security-profile.md) — define and review authorization rules and fixtures.
+- [Authorization Matrix](authorization-matrix.md) — compare decisions and find gaps before execution.
+- [Reuse Postman checks](postman-reuse.md) — review existing tests and time fixture preparation.
+- [Review authorization changes](authorization-regression.md) — identify lost checks and open questions in a pull request.
 
-## 4. Further guidance
+## Further guidance
 
 - [Try a change review with your team](external-pilot.md) — read a sample in the browser and measure review effort privately.
 - [Agent Skill reference](agent-skill.md) — discovery, supported policies, permissions and manual draft workflow.
