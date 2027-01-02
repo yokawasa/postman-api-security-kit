@@ -57,7 +57,7 @@ class DraftTests(unittest.TestCase):
         folder = self.run_cli(*self.command[5:])
         matrix = (folder / "authorization-matrix.md").read_text(encoding="utf-8")
         report = (folder / "readiness-report.md").read_text(encoding="utf-8")
-        rows = [line for line in matrix.splitlines() if line.startswith("| ")][2:]
+        header, _, *rows = [line for line in matrix.splitlines() if line.startswith("| ")]
         self.assertEqual(2, len(rows))
         for actor, decision, result in (("owner", "allow", "owner baseline 2xx"),
                                         ("non_owner", "deny", "denial 404")):
@@ -65,12 +65,21 @@ class DraftTests(unittest.TestCase):
             self.assertIn("| GET /orders/{orderId} |", row)
             self.assertIn(f"| {decision} ", row)
             self.assertIn(result, row)
-        for token in ("Operation", "Actor (role, tenant)", "Current decision and checks",
-                      "Operations without rules"):
-            self.assertIn(token, matrix)
-        for token in ("Valid proposal", "Binding status", "ready = 0", "blocked = 1",
-                      "not_applicable = 0"):
-            self.assertIn(token, report)
+        columns = ("Operation", "Actor (role, tenant)", "Current decision and checks")
+        for column in columns:
+            self.assertIn(f"| {column} |", header)
+        self.assertIn("## Operations without rules", matrix.splitlines())
+        self.assertIn("Valid proposal.", report)
+        self.assertIn("## Binding status", report.splitlines())
+        counts = ("ready = 0", "blocked = 1", "not_applicable = 0")
+        for count in counts:
+            self.assertIn(f"- {count}", report.splitlines())
+        for docs in (ROOT / "docs", ROOT / "docs/ja"):
+            guide = (docs / "user-guide/using-ai-agents.md").read_text(encoding="utf-8")
+            checklist = guide.split("## 3. ", 1)[1].split("## 4. ", 1)[0]
+            for label in (*columns, *counts, "owner baseline 2xx", "denial 404",
+                          "Operations without rules", "Valid proposal", "Binding status"):
+                self.assertIn(f"`{label}`", checklist)
 
     def test_tutorial_and_reuse_keep_404_and_preserve_previous_files(self):
         first = self.run_cli(*self.command[5:])
